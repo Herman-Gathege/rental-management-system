@@ -84,6 +84,33 @@ export const uploadUnitsCSV = (file) =>
 export const uploadTenantsCSV = (file) =>
   postFile("/bulk-uploads/tenants", file);
 
+// ─── Historical import (Sprint 7.5) ─────────────────────────────────
+// Preview and commit both send the same file + cut-off date. The server
+// re-validates on commit, so the client can't commit a stale preview.
+
+export const downloadHistoricalTemplate = async () => {
+  const response = await API.get("/bulk-uploads/historical/template.xlsx", {
+    responseType: "blob",
+  });
+  return response.data;
+};
+
+const postHistorical = async (url, file, cutoffDate) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("cutoff_date", cutoffDate);
+  const { data } = await API.post(url, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data;
+};
+
+export const previewHistoricalImport = (file, cutoffDate) =>
+  postHistorical("/bulk-uploads/historical/preview", file, cutoffDate);
+
+export const commitHistoricalImport = (file, cutoffDate) =>
+  postHistorical("/bulk-uploads/historical/commit", file, cutoffDate);
+
 // ─── Browser download helper ────────────────────────────────────────
 
 // Wraps a Blob in the standard "create link, click, revoke" download

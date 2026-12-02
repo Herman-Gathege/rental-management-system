@@ -42,6 +42,7 @@ import {
   downloadBlob,
 } from "../../api/bulkUploads";
 import { exportFailedRows } from "../../utils/csvExport";
+import HistoricalImportPanel from "./HistoricalImportPanel";
 
 /* ─── Shared formatters ───────────────────────────────────────────── */
 
@@ -161,6 +162,12 @@ export default function BulkUpload() {
           templateXlsxFn={downloadTenantsTemplateXlsx}
           templateXlsxFilename="tenants-template.xlsx"
         />
+      </div>
+
+      {/* Sprint 7.5 (A): historical import — former tenants, dated leases,
+          generated rent charges, deposits and payments up to a cut-off. */}
+      <div className="card detail-card mt-md">
+        <HistoricalImportPanel />
       </div>
     </section>
   );

@@ -15,10 +15,14 @@ Landlord only. Three entities supported now: properties, units, tenants.
   GET  /bulk-uploads/tenants/template.xlsx      → download Excel template
   POST /bulk-uploads/tenants/preview            → validate, no writes
   POST /bulk-uploads/tenants                    → upload tenants CSV or XLSX
+  GET  /bulk-uploads/historical/template.xlsx   → historical import template (Sprint 7.5)
+  POST /bulk-uploads/historical/preview         → validate history, no writes (Sprint 7.5)
+  POST /bulk-uploads/historical/commit          → import history, all-or-nothing (Sprint 7.5)
 """
 import uuid
+from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, File
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -28,6 +32,7 @@ from app.core.roles import LANDLORD
 from app.models.users import User
 from app.models.organization_member import OrganizationMember
 from app.services import bulk_upload_service
+from app.services import historical_import_service
 from app.services.audit_service import log_action
 
 router = APIRouter(prefix="/bulk-uploads", tags=["Bulk Uploads"])
@@ -311,3 +316,101 @@ async def upload_tenants(
 
     db.commit()
     return result.to_dict()
+
+
+# ─── Historical import (Sprint 7.5, workstream A) ────────────────────────
+#
+# Past tenants, dated leases, generated rent charges, deposits and payments
+# from the AlphaOne historical template (.xlsx). Preview writes nothing.
+# Commit re-validates the same file server-side and refuses if ANY row has
+# an error — all-or-nothing, one transaction. No tenant notifications.
+
+def _check_cutoff(cutoff_date: date) -> None:
+    if cutoff_date > date.today():
+        raise HTTPException(
+            status_code=400,
+            detail="The cut-off date can't be in the future.",
+        )
+
+
+@router.get("/historical/template.xlsx")
+def download_historical_template(deps=Depends(require_landlord)):
+    xlsx_bytes = historical_import_service.get_historical_template_xlsx()
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": 'attachment; filename="historical-import-template.xlsx"'
+        },
+    )
+
+
+@router.post("/historical/preview")
+async def preview_historical(
+    file: UploadFile = File(...),
+    cutoff_date: date = Form(...),
+    deps=Depends(require_landlord),
+):
+    user, membership, db = deps
+    _check_cutoff(cutoff_date)
+    contents = await _read_upload(file)
+    try:
+        return historical_import_service.build_preview(
+            db, membership.organization_id, contents, cutoff_date
+        )
+    except historical_import_service.ImportFileError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/historical/commit")
+async def commit_historical(
+    file: UploadFile = File(...),
+    cutoff_date: date = Form(...),
+    deps=Depends(require_landlord),
+):
+    user, membership, db = deps
+    _check_cutoff(cutoff_date)
+    contents = await _read_upload(file)
+
+    try:
+        result = historical_import_service.commit_import(
+            db, membership.organization_id, user.id, contents, cutoff_date
+        )
+    except (
+        historical_import_service.ImportFileError,
+        historical_import_service.ImportBlocked,
+    ) as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception:
+        db.rollback()
+        raise
+
+    log_action(
+        db=db,
+        organization_id=membership.organization_id,
+        user_id=user.id,
+        action="bulk_create",
+        entity_type="historical_import",
+        entity_id=str(uuid.uuid4()),
+        description=(
+            f"Historical import (cut-off {cutoff_date}, file {file.filename}): "
+            f"{result['leases_created']} leases, {result['rent_charges_created']} rent charges, "
+            f"{result['payments_created']} payments, {result['tenants_created']} new tenants"
+        ),
+        new_values={
+            "cutoff_date": cutoff_date.isoformat(),
+            "filename": file.filename,
+            "tenants_created": result["tenants_created"],
+            "leases_created": result["leases_created"],
+            "leases_existing_updated": result["leases_existing_updated"],
+            "rent_charges_created": result["rent_charges_created"],
+            "deposit_charges_created": result["deposit_charges_created"],
+            "payments_created": result["payments_created"],
+            "payments_skipped_duplicate": result["payments_skipped_duplicate"],
+            "totals": result["totals"],
+        },
+    )
+
+    db.commit()
+    return result
