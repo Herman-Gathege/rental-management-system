@@ -1,4 +1,4 @@
-//frontend\src\features\bulk-upload\BulkUpload.jsx
+//frontend/src/features/bulk-upload/BulkUpload.jsx
 //
 // Bulk Upload page (Sprint 7 cleanup, Batch 2).
 //
@@ -12,8 +12,15 @@
 // per-row validation (missing required column, duplicate, bad number,
 // unknown property, etc.). We surface every reason verbatim so the user
 // can fix the file and re-upload rather than guess.
+//
+// Sprint 7.5 (Dec 2026) — upload UX polish:
+//   - "Download skipped rows" button in each panel's result block AND in the
+//     tenant preview's error state. Clicking it hands back the failed rows as
+//     a CSV with the original columns plus an "Error" column — user fixes and
+//     re-uploads. Fallback shape (Row/Identifier/Error) when the upload was
+//     XLSX, since we don't re-parse spreadsheets in the browser.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   downloadPropertiesTemplate,
@@ -28,6 +35,7 @@ import {
   previewTenantsCSV,
   downloadBlob,
 } from "../../api/bulkUploads";
+import { exportFailedRows } from "../../utils/csvExport";
 
 export default function BulkUpload() {
   return (
@@ -52,6 +60,7 @@ export default function BulkUpload() {
       <div className="card detail-card mt-md">
         <BulkUploadPanel
           title="Properties"
+          failedRowsFilename="properties-failed-rows.csv"
           description={
             "Import multiple properties at once. Each property needs a name, " +
             "address, city, and country. Property names must be unique within " +
@@ -68,6 +77,7 @@ export default function BulkUpload() {
       <div className="card detail-card mt-md">
         <BulkUploadPanel
           title="Units"
+          failedRowsFilename="units-failed-rows.csv"
           description={
             "Import multiple units at once. Each unit references its property " +
             "by name (property_name column), so make sure the property already " +
@@ -114,7 +124,9 @@ function BulkUploadPanel({
   templateXlsxFn,
   templateXlsxFilename,
   uploadFn,
+  failedRowsFilename,
 }) {
+  const fileInputRef = useRef(null);
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [result, setResult] = useState(null);
@@ -155,6 +167,14 @@ function BulkUploadPanel({
     }
   };
 
+  // Sprint 7.5: download the skipped rows as a CSV the user can fix. Pulls the
+  // original row content back out of the uploaded CSV (when CSV) and appends
+  // an Error column; XLSX falls back to a minimal Row/Identifier/Error shape.
+  const handleDownloadFailedRows = async () => {
+    if (!result || !result.skipped || result.skipped.length === 0) return;
+    await exportFailedRows(file, result.skipped, failedRowsFilename || "failed-rows.csv");
+  };
+
   return (
     <div>
       <h3>{title}</h3>
@@ -182,6 +202,7 @@ function BulkUploadPanel({
           accept=".csv,.xlsx"
           onChange={handleFileChange}
           disabled={uploading}
+          ref={fileInputRef}
         />
 
         <button
@@ -241,6 +262,16 @@ function BulkUploadPanel({
                   </li>
                 ))}
               </ul>
+              <div className="mt-sm">
+                <button
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleDownloadFailedRows}
+                  title="Download the skipped rows as a CSV you can fix and re-upload"
+                >
+                  Download {result.skipped.length} skipped row
+                  {result.skipped.length === 1 ? "" : "s"}
+                </button>
+              </div>
             </details>
           )}
 
@@ -265,6 +296,7 @@ function TenantBulkUploadPanel({
   templateXlsxFn,
   templateXlsxFilename,
 }) {
+  const fileInputRef = useRef(null);
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -342,6 +374,26 @@ function TenantBulkUploadPanel({
     });
   };
 
+  // Sprint 7.5: download the preview failures as CSV. Pulls error rows out of
+  // the preview response and ships them through the shared exporter.
+  const handleDownloadPreviewFailures = async () => {
+    if (!preview) return;
+    const errorRows = preview.rows.filter((r) => r.status === "error");
+    if (errorRows.length === 0) return;
+    const forExport = errorRows.map((r) => ({
+      row_number: r.row_number,
+      identifier: r.identifier,
+      reason: r.reason,
+    }));
+    await exportFailedRows(file, forExport, "tenants-preview-failed-rows.csv");
+  };
+
+  // Download post-upload skipped rows (same shape as the other panels).
+  const handleDownloadResultFailures = async () => {
+    if (!result || !result.skipped || result.skipped.length === 0) return;
+    await exportFailedRows(file, result.skipped, "tenants-failed-rows.csv");
+  };
+
   return (
     <div>
       <h3>{title}</h3>
@@ -369,6 +421,7 @@ function TenantBulkUploadPanel({
           accept=".csv,.xlsx"
           onChange={handleFileChange}
           disabled={uploading || previewing}
+          ref={fileInputRef}
         />
 
         <button
@@ -402,6 +455,19 @@ function TenantBulkUploadPanel({
             </strong>{" "}
             errors · {preview.total_rows} data row{preview.total_rows === 1 ? "" : "s"} in file
           </div>
+
+          {preview.error_count > 0 && (
+            <div className="mb-sm">
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={handleDownloadPreviewFailures}
+                title="Download the rows with errors as a CSV you can fix and re-upload"
+              >
+                Download {preview.error_count} error row
+                {preview.error_count === 1 ? "" : "s"}
+              </button>
+            </div>
+          )}
 
           {preview.rows.length > 0 && (
             <div style={{ overflowX: "auto" }}>
@@ -494,6 +560,16 @@ function TenantBulkUploadPanel({
                   </li>
                 ))}
               </ul>
+              <div className="mt-sm">
+                <button
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleDownloadResultFailures}
+                  title="Download the skipped rows as a CSV you can fix and re-upload"
+                >
+                  Download {result.skipped.length} skipped row
+                  {result.skipped.length === 1 ? "" : "s"}
+                </button>
+              </div>
             </details>
           )}
 

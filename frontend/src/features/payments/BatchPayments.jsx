@@ -11,10 +11,6 @@
 //     "Saved 0" doesn't look like a bug when it's really dedup working.
 //   - "Clear" button next to the file picker — retract a picked file
 //     before previewing, or wipe an in-progress preview to start over.
-//     Clears the file, preview, selections, lease choices, and any
-//     error / result / saveResult banners. Also resets the underlying
-//     <input type="file"> so the visible filename disappears (setting
-//     state alone doesn't do this — the DOM element holds its own copy).
 //
 // Sprint 6.2 (#7) — deposit awareness:
 //   - New status `insufficient_first_payment`: row matched a lease with an
@@ -25,6 +21,18 @@
 //   - Matched rows on leases with an outstanding deposit show a small
 //     "will be split" hint so the landlord knows the payment will be
 //     recorded as deposit + rent.
+//
+// Sprint 7.5 (Dec 2026) — payment upload UX polish:
+//   - "Download failed rows" button in BOTH the preview panel (shows
+//     parse_error / insufficient_first_payment / unmatched / no_active_lease
+//     etc.) AND the commit result panel (shows duplicates and server-side
+//     skips). Users can fix the file and re-upload rather than hunting through
+//     a long list manually.
+//   - "Total processed" KES amount in the commit result banner, part of the
+//     wider "upload confirmation summaries" improvement in this release.
+//   - Both buttons route through utils/csvExport.js which rebuilds the
+//     original row + an "Error" column when the upload was CSV, or falls back
+//     to a minimal format for XLSX.
 
 import { useRef, useState } from "react";
 import {
@@ -34,6 +42,7 @@ import {
   downloadBlob,
 } from "../../api/paymentBatch";
 import { saveReviewItems } from "../../api/paymentReconciliation";
+import { exportFailedRows } from "../../utils/csvExport";
 
 const money = (n) =>
   "KES " + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -54,6 +63,37 @@ const SAVABLE_STATUSES = new Set([
   "no_active_lease",
   "insufficient_first_payment",
 ]);
+
+// Preview-side statuses that are "problems the user should fix" — these are
+// what the "Download failed rows" button in the preview panel exports. Matched
+// and multiple_leases are not failures; the user resolves them in-UI.
+const PREVIEW_FAILURE_STATUSES = new Set([
+  "unmatched",
+  "no_active_lease",
+  "duplicate",
+  "parse_error",
+  "insufficient_first_payment",
+]);
+
+// Human-readable reason text for preview failures. Used when assembling the
+// download; mirrors what the status badge says so the user isn't re-decoding
+// jargon from the exported CSV.
+function previewFailureReason(row) {
+  switch (row.status) {
+    case "unmatched":
+      return "No tenant matched this phone or reference";
+    case "no_active_lease":
+      return "Tenant found but has no active lease";
+    case "duplicate":
+      return "This M-Pesa reference is already recorded as a payment";
+    case "parse_error":
+      return "Couldn't read the amount from this row";
+    case "insufficient_first_payment":
+      return `Deposit not covered — balance is ${money(row.deposit_outstanding || 0)}`;
+    default:
+      return row.status || "Could not process this row";
+  }
+}
 
 export default function BatchPayments() {
   const fileInputRef = useRef(null);
@@ -144,6 +184,11 @@ export default function BatchPayments() {
     ? preview.rows.filter((r) => SAVABLE_STATUSES.has(r.status))
     : [];
 
+  // Preview-side failures — the ones a user should fix in the source file.
+  const previewFailures = preview
+    ? preview.rows.filter((r) => PREVIEW_FAILURE_STATUSES.has(r.status))
+    : [];
+
   const runCommit = async () => {
     if (toRecord.length === 0) return;
     setCommitting(true);
@@ -192,6 +237,41 @@ export default function BatchPayments() {
       setSavingForReview(false);
     }
   };
+
+  // Download preview-side failures as CSV. Fed through utils/csvExport which
+  // rebuilds "original row + Error" from the uploaded CSV, or falls back to a
+  // minimal format if we can't re-parse the file.
+  const handleDownloadPreviewFailures = async () => {
+    if (previewFailures.length === 0) return;
+    const failedForExport = previewFailures.map((r) => ({
+      row_number: r.row,
+      identifier: r.reference || r.phone || `(row ${r.row})`,
+      reference: r.reference,
+      reason: previewFailureReason(r),
+    }));
+    await exportFailedRows(file, failedForExport, "payment-preview-failed-rows.csv");
+  };
+
+  // Download commit-side failures (server rejected them — duplicates, tenant
+  // not found, invalid amount, insufficient first payment, etc.).
+  const handleDownloadCommitFailures = async () => {
+    if (!result || !result.skipped || result.skipped.length === 0) return;
+    // Server returns {reference, reason} — we don't have row_number for these
+    // (they went through the commit by reference, not by row). Fall through to
+    // the minimal export shape.
+    const failedForExport = result.skipped.map((s, idx) => ({
+      row_number: null,
+      identifier: s.reference || `(skipped ${idx + 1})`,
+      reference: s.reference,
+      reason: s.reason,
+    }));
+    await exportFailedRows(null, failedForExport, "payment-commit-failed-rows.csv");
+  };
+
+  // Total KES processed (committed) — part of the upload summary improvement.
+  const totalProcessed = result
+    ? result.created.reduce((sum, c) => sum + Number(c.amount || 0), 0)
+    : 0;
 
   const renderCheckbox = (r, canCommit) => (
     <input
@@ -325,14 +405,30 @@ export default function BatchPayments() {
               : ""}
             .
           </div>
+          {result.created_count > 0 && (
+            <div className="text-sm text-muted mt-xs">
+              Total processed: <strong>{money(totalProcessed)}</strong>
+            </div>
+          )}
           {result.skipped_count > 0 && (
-            <ul className="text-sm text-muted mt-sm">
-              {result.skipped.map((s, i) => (
-                <li key={i}>
-                  {s.reference || "—"}: {s.reason}
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="text-sm text-muted mt-sm">
+                {result.skipped.map((s, i) => (
+                  <li key={i}>
+                    {s.reference || "—"}: {s.reason}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-sm">
+                <button
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleDownloadCommitFailures}
+                  title="Download the skipped rows as a CSV you can fix and re-upload"
+                >
+                  Download skipped rows
+                </button>
+              </div>
+            </>
           )}
         </div>
       )}
@@ -509,6 +605,17 @@ export default function BatchPayments() {
                 {savingForReview
                   ? "Saving…"
                   : `Save ${savableRows.length} for review`}
+              </button>
+            )}
+
+            {previewFailures.length > 0 && (
+              <button
+                className="btn btn-secondary"
+                onClick={handleDownloadPreviewFailures}
+                title="Download the rows that couldn't be processed as a CSV you can correct and re-upload"
+              >
+                Download {previewFailures.length} failed row
+                {previewFailures.length === 1 ? "" : "s"}
               </button>
             )}
           </div>
