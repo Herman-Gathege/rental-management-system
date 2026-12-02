@@ -23,6 +23,9 @@
 //     Picking a different file clears the preview, so a stale preview can't
 //     green-light a different file. Create-only behaviour is unchanged —
 //     rows that already exist are shown as errors, never updated.
+//   - Tenants now uses the same panel, so all three uploads behave the same:
+//     preview required, Confirm gated on ready rows, and a Clear button. The
+//     old separate TenantBulkUploadPanel is gone.
 
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -87,6 +90,17 @@ const UNIT_PREVIEW_COLUMNS = [
   { header: "Description", render: (r) => dash(r.description) },
 ];
 
+const TENANT_PREVIEW_COLUMNS = [
+  { header: "Tenant", render: (r) => r.identifier },
+  { header: "Unit", render: (r) => dash(r.unit_name) },
+  { header: "Rent", render: (r) => formatCurrency(r.rent_amount) },
+  { header: "Deposit", render: (r) => formatCurrency(r.deposit_amount) },
+  { header: "Start Date", render: (r) => formatDate(r.start_date) },
+  { header: "End Date", render: (r) => formatDate(r.end_date) },
+  { header: "Billing Day", render: (r) => dash(r.billing_day) },
+  { header: "Status", render: (r) => dash(r.lease_status) },
+];
+
 export default function BulkUpload() {
   return (
     <section className="properties-page">
@@ -147,8 +161,9 @@ export default function BulkUpload() {
       </div>
 
       <div className="card detail-card mt-md">
-        <TenantBulkUploadPanel
+        <PreviewableUploadPanel
           title="Tenants"
+          failedRowsFilename="tenants-failed-rows.csv"
           description={
             "Import multiple tenants at once. You can now include lease information " +
             "so tenants are onboarded with their units in one step. Each tenant needs " +
@@ -161,6 +176,15 @@ export default function BulkUpload() {
           templateCsvFilename="tenants-template.csv"
           templateXlsxFn={downloadTenantsTemplateXlsx}
           templateXlsxFilename="tenants-template.xlsx"
+          previewFn={previewTenantsCSV}
+          previewColumns={TENANT_PREVIEW_COLUMNS}
+          uploadFn={uploadTenantsCSV}
+          renderImportedExtra={(r) => (
+            <>
+              {r.unit_name && ` → ${r.unit_name}`}
+              {r.rent_amount && ` (Rent: ${formatCurrency(r.rent_amount)})`}
+            </>
+          )}
         />
       </div>
 
@@ -287,6 +311,7 @@ function PreviewableUploadPanel({
   previewColumns,
   uploadFn,
   failedRowsFilename,
+  renderImportedExtra,
 }) {
   const fileInputRef = useRef(null);
   const [file, setFile] = useState(null);
@@ -494,198 +519,7 @@ function PreviewableUploadPanel({
           result={result}
           title={title}
           onDownloadSkipped={handleDownloadSkipped}
-        />
-      )}
-    </div>
-  );
-}
-
-/* ─── Tenant upload panel with preview ────────────────────────────── */
-// Unchanged behaviour from Sprint 7: preview is available but optional.
-
-const TENANT_PREVIEW_COLUMNS = [
-  { header: "Tenant", render: (r) => r.identifier },
-  { header: "Unit", render: (r) => dash(r.unit_name) },
-  { header: "Rent", render: (r) => formatCurrency(r.rent_amount) },
-  { header: "Deposit", render: (r) => formatCurrency(r.deposit_amount) },
-  { header: "Start Date", render: (r) => formatDate(r.start_date) },
-  { header: "End Date", render: (r) => formatDate(r.end_date) },
-  { header: "Billing Day", render: (r) => dash(r.billing_day) },
-  { header: "Status", render: (r) => dash(r.lease_status) },
-];
-
-function TenantBulkUploadPanel({
-  title,
-  description,
-  templateCsvFn,
-  templateCsvFilename,
-  templateXlsxFn,
-  templateXlsxFilename,
-}) {
-  const fileInputRef = useRef(null);
-  const [file, setFile] = useState(null);
-  const [uploading, setUploading] = useState(false);
-  const [previewing, setPreviewing] = useState(false);
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState("");
-  const [csvLoading, setCsvLoading] = useState(false);
-  const [xlsxLoading, setXlsxLoading] = useState(false);
-  const [preview, setPreview] = useState(null);
-
-  const handleDownloadTemplate = async (fn, filename, setLoading) => {
-    setLoading(true);
-    try {
-      const blob = await fn();
-      downloadBlob(blob, filename);
-    } catch (err) {
-      alert(err?.response?.data?.detail || "Failed to download template");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleFileChange = (e) => {
-    setFile(e.target.files[0] || null);
-    setResult(null);
-    setError("");
-    setPreview(null);
-  };
-
-  const handlePreview = async () => {
-    if (!file) return;
-    setPreviewing(true);
-    setError("");
-    setPreview(null);
-    try {
-      const data = await previewTenantsCSV(file);
-      setPreview(data);
-    } catch (err) {
-      setError(err?.response?.data?.detail || "Preview failed");
-    } finally {
-      setPreviewing(false);
-    }
-  };
-
-  const handleUpload = async () => {
-    if (!file) return;
-    setUploading(true);
-    setError("");
-    setResult(null);
-    try {
-      const data = await uploadTenantsCSV(file);
-      setResult(data);
-      setPreview(null);
-    } catch (err) {
-      setError(err?.response?.data?.detail || "Upload failed");
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const handleDownloadPreviewFailures = async () => {
-    if (!preview) return;
-    const errorRows = preview.rows
-      .filter((r) => r.status === "error")
-      .map((r) => ({ row_number: r.row_number, identifier: r.identifier, reason: r.reason }));
-    if (errorRows.length === 0) return;
-    await exportFailedRows(file, errorRows, "tenants-preview-errors.csv");
-  };
-
-  const handleDownloadResultFailures = async () => {
-    if (!result || !result.skipped || result.skipped.length === 0) return;
-    await exportFailedRows(file, result.skipped, "tenants-failed-rows.csv");
-  };
-
-  return (
-    <div>
-      <h3>{title}</h3>
-      <p className="text-sm text-muted">{description}</p>
-
-      <div className="flex gap-sm items-center flex-wrap mt-md">
-        <button
-          className="btn btn-secondary btn-sm"
-          onClick={() => handleDownloadTemplate(templateCsvFn, templateCsvFilename, setCsvLoading)}
-          disabled={csvLoading || xlsxLoading}
-        >
-          {csvLoading ? "Preparing…" : "CSV Template"}
-        </button>
-
-        <button
-          className="btn btn-secondary btn-sm"
-          onClick={() => handleDownloadTemplate(templateXlsxFn, templateXlsxFilename, setXlsxLoading)}
-          disabled={csvLoading || xlsxLoading}
-        >
-          {xlsxLoading ? "Preparing…" : "Excel Template"}
-        </button>
-
-        <input
-          type="file"
-          accept=".csv,.xlsx"
-          onChange={handleFileChange}
-          disabled={uploading || previewing}
-          ref={fileInputRef}
-        />
-
-        <button
-          className="btn btn-secondary btn-sm"
-          onClick={handlePreview}
-          disabled={!file || previewing || uploading}
-        >
-          {previewing ? "Previewing…" : "Preview"}
-        </button>
-
-        <button
-          className="btn btn-primary btn-sm"
-          onClick={handleUpload}
-          disabled={!file || uploading || previewing}
-        >
-          {uploading ? "Uploading…" : "Confirm & Upload"}
-        </button>
-      </div>
-
-      {error && <div className="error-text mt-sm">{error}</div>}
-
-      {preview && (
-        <div className="mt-md">
-          <div className="text-sm mb-sm">
-            <strong style={{ color: "#16a34a" }}>{preview.ready_count}</strong>{" "}
-            ready ·{" "}
-            <strong style={{ color: preview.error_count > 0 ? "#dc2626" : "#6b7280" }}>
-              {preview.error_count}
-            </strong>{" "}
-            errors · {preview.total_rows} data row{preview.total_rows === 1 ? "" : "s"} in file
-          </div>
-
-          {preview.error_count > 0 && (
-            <div className="mb-sm">
-              <button
-                className="btn btn-secondary btn-sm"
-                onClick={handleDownloadPreviewFailures}
-                title="Download the rows with errors as a CSV you can fix and re-upload"
-              >
-                Download {preview.error_count} error row
-                {preview.error_count === 1 ? "" : "s"}
-              </button>
-            </div>
-          )}
-
-          {preview.rows.length > 0 && (
-            <PreviewTable rows={preview.rows} columns={TENANT_PREVIEW_COLUMNS} />
-          )}
-        </div>
-      )}
-
-      {result && (
-        <UploadResult
-          result={result}
-          title={title}
-          onDownloadSkipped={handleDownloadResultFailures}
-          renderImportedExtra={(r) => (
-            <>
-              {r.unit_name && ` → ${r.unit_name}`}
-              {r.rent_amount && ` (Rent: ${formatCurrency(r.rent_amount)})`}
-            </>
-          )}
+          renderImportedExtra={renderImportedExtra}
         />
       )}
     </div>
