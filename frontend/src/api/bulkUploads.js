@@ -3,6 +3,9 @@
 // Bulk upload API — properties, units, tenants. Landlord-only backend; the
 // nav link should already be gated so this is called with the
 // right role.
+//
+// Sprint 7.5 (Dec 2026): added previewPropertiesCSV and previewUnitsCSV,
+// mirroring the existing tenant preview. Read-only server-side.
 
 import API from "./client";
 
@@ -50,43 +53,36 @@ export const downloadTenantsTemplateXlsx = async () => {
   return response.data;
 };
 
+// ─── Previews (read-only) ───────────────────────────────────────────
+
+const postFile = async (url, file) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  const { data } = await API.post(url, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data;
+};
+
+export const previewPropertiesCSV = (file) =>
+  postFile("/bulk-uploads/properties/preview", file);
+
+export const previewUnitsCSV = (file) =>
+  postFile("/bulk-uploads/units/preview", file);
+
+export const previewTenantsCSV = (file) =>
+  postFile("/bulk-uploads/tenants/preview", file);
+
 // ─── Uploads ────────────────────────────────────────────────────────
 
-export const uploadPropertiesCSV = async (file) => {
-  const formData = new FormData();
-  formData.append("file", file);
-  const { data } = await API.post("/bulk-uploads/properties", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
-  });
-  return data;
-};
+export const uploadPropertiesCSV = (file) =>
+  postFile("/bulk-uploads/properties", file);
 
-export const uploadUnitsCSV = async (file) => {
-  const formData = new FormData();
-  formData.append("file", file);
-  const { data } = await API.post("/bulk-uploads/units", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
-  });
-  return data;
-};
+export const uploadUnitsCSV = (file) =>
+  postFile("/bulk-uploads/units", file);
 
-export const uploadTenantsCSV = async (file) => {
-  const formData = new FormData();
-  formData.append("file", file);
-  const { data } = await API.post("/bulk-uploads/tenants", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
-  });
-  return data;
-};
-
-export const previewTenantsCSV = async (file) => {
-  const formData = new FormData();
-  formData.append("file", file);
-  const { data } = await API.post("/bulk-uploads/tenants/preview", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
-  });
-  return data;
-};
+export const uploadTenantsCSV = (file) =>
+  postFile("/bulk-uploads/tenants", file);
 
 // ─── Browser download helper ────────────────────────────────────────
 

@@ -1,10 +1,10 @@
-//frontend/src/features/bulk-upload/BulkUpload.jsx
+//frontend\src\features\bulk-upload\BulkUpload.jsx
 //
 // Bulk Upload page (Sprint 7 cleanup, Batch 2).
 //
 // A single page with three panels — Properties, Units, Tenants — each with:
 //   - "Download CSV Template" and "Download Excel Template" buttons
-//   - a file picker + Upload button (accepts .csv and .xlsx)
+//   - a file picker + Preview + Confirm & Upload
 //   - a results block showing imported / skipped counts with a
 //     collapsible list of exactly which rows failed and why
 //
@@ -14,11 +14,15 @@
 // can fix the file and re-upload rather than guess.
 //
 // Sprint 7.5 (Dec 2026) — upload UX polish:
-//   - "Download skipped rows" button in each panel's result block AND in the
-//     tenant preview's error state. Clicking it hands back the failed rows as
-//     a CSV with the original columns plus an "Error" column — user fixes and
-//     re-uploads. Fallback shape (Row/Identifier/Error) when the upload was
-//     XLSX, since we don't re-parse spreadsheets in the browser.
+//   - "Download skipped rows" / "Download error rows" buttons in every panel.
+//     Exports the failed rows as CSV with the original columns plus an
+//     "Error" column (fallback Row/Identifier/Error shape for XLSX uploads).
+//   - Properties and Units now have a mandatory preview step, matching the
+//     tenant panel. "Confirm & Upload" stays disabled until a preview has
+//     run on the currently selected file and found at least one ready row.
+//     Picking a different file clears the preview, so a stale preview can't
+//     green-light a different file. Create-only behaviour is unchanged —
+//     rows that already exist are shown as errors, never updated.
 
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -32,10 +36,55 @@ import {
   uploadPropertiesCSV,
   uploadUnitsCSV,
   uploadTenantsCSV,
+  previewPropertiesCSV,
+  previewUnitsCSV,
   previewTenantsCSV,
   downloadBlob,
 } from "../../api/bulkUploads";
 import { exportFailedRows } from "../../utils/csvExport";
+
+/* ─── Shared formatters ───────────────────────────────────────────── */
+
+const formatCurrency = (value) => {
+  if (value === null || value === undefined || value === "") return "";
+  const num = parseFloat(value);
+  if (isNaN(num)) return value;
+  return `KES ${num.toLocaleString("en-KE")}`;
+};
+
+const formatDate = (value) => {
+  if (!value) return "";
+  const d = new Date(value + "T00:00:00");
+  if (isNaN(d.getTime())) return value;
+  return d.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+const dash = (v) => (v === null || v === undefined || v === "" ? "—" : v);
+
+/* ─── Preview column configs ──────────────────────────────────────── */
+// Each entry: { header, render(row) }. Row number and Result columns are
+// added by the PreviewTable automatically.
+
+const PROPERTY_PREVIEW_COLUMNS = [
+  { header: "Name", render: (r) => dash(r.name) },
+  { header: "Address", render: (r) => dash(r.address) },
+  { header: "City", render: (r) => dash(r.city) },
+  { header: "Country", render: (r) => dash(r.country) },
+];
+
+const UNIT_PREVIEW_COLUMNS = [
+  { header: "Property", render: (r) => dash(r.property_name) },
+  { header: "Unit", render: (r) => dash(r.name) },
+  { header: "Rent", render: (r) => dash(formatCurrency(r.rent_amount)) },
+  { header: "Beds", render: (r) => dash(r.bedrooms) },
+  { header: "Baths", render: (r) => dash(r.bathrooms) },
+  { header: "Size (m²)", render: (r) => dash(r.size_sqm) },
+  { header: "Description", render: (r) => dash(r.description) },
+];
 
 export default function BulkUpload() {
   return (
@@ -51,14 +100,14 @@ export default function BulkUpload() {
           <h2>Bulk Upload</h2>
           <p className="text-muted text-sm">
             Import properties, units, and tenants from CSV or Excel files.
-            Download a template, fill it in, then upload. Invalid rows are
-            skipped and reported — valid rows still get imported.
+            Download a template, fill it in, preview it, then confirm. Invalid
+            rows are skipped and reported — valid rows still get imported.
           </p>
         </div>
       </div>
 
       <div className="card detail-card mt-md">
-        <BulkUploadPanel
+        <PreviewableUploadPanel
           title="Properties"
           failedRowsFilename="properties-failed-rows.csv"
           description={
@@ -70,12 +119,14 @@ export default function BulkUpload() {
           templateCsvFilename="properties-template.csv"
           templateXlsxFn={downloadPropertiesTemplateXlsx}
           templateXlsxFilename="properties-template.xlsx"
+          previewFn={previewPropertiesCSV}
+          previewColumns={PROPERTY_PREVIEW_COLUMNS}
           uploadFn={uploadPropertiesCSV}
         />
       </div>
 
       <div className="card detail-card mt-md">
-        <BulkUploadPanel
+        <PreviewableUploadPanel
           title="Units"
           failedRowsFilename="units-failed-rows.csv"
           description={
@@ -88,6 +139,8 @@ export default function BulkUpload() {
           templateCsvFilename="units-template.csv"
           templateXlsxFn={downloadUnitsTemplateXlsx}
           templateXlsxFilename="units-template.xlsx"
+          previewFn={previewUnitsCSV}
+          previewColumns={UNIT_PREVIEW_COLUMNS}
           uploadFn={uploadUnitsCSV}
         />
       </div>
@@ -113,22 +166,126 @@ export default function BulkUpload() {
   );
 }
 
+/* ─── Shared preview table ────────────────────────────────────────── */
 
-/* ─── One upload panel ────────────────────────────────────────────── */
+function PreviewTable({ rows, columns }) {
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.875rem" }}>
+        <thead>
+          <tr style={{ borderBottom: "2px solid #e5e7eb", textAlign: "left" }}>
+            <th style={{ padding: "0.5rem" }}>Row</th>
+            {columns.map((c) => (
+              <th key={c.header} style={{ padding: "0.5rem" }}>{c.header}</th>
+            ))}
+            <th style={{ padding: "0.5rem" }}>Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.row_number} style={{ borderBottom: "1px solid #f3f4f6" }}>
+              <td style={{ padding: "0.5rem" }}>{r.row_number}</td>
+              {columns.map((c) => (
+                <td key={c.header} style={{ padding: "0.5rem" }}>{c.render(r)}</td>
+              ))}
+              <td style={{ padding: "0.5rem" }}>
+                {r.status === "ready" ? (
+                  <span style={{ color: "#16a34a", fontWeight: 500 }}>READY</span>
+                ) : (
+                  <span style={{ color: "#dc2626", fontWeight: 500 }}>ERROR: {r.reason}</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
-function BulkUploadPanel({
+/* ─── Shared result block (post-upload) ───────────────────────────── */
+
+function UploadResult({ result, title, onDownloadSkipped, renderImportedExtra }) {
+  return (
+    <div className="mt-md">
+      <div className="text-sm">
+        <strong style={{ color: "#16a34a" }}>{result.imported_count}</strong>{" "}
+        imported ·{" "}
+        <strong style={{ color: result.skipped_count > 0 ? "#dc2626" : "#6b7280" }}>
+          {result.skipped_count}
+        </strong>{" "}
+        skipped · {result.total_rows} data row{result.total_rows === 1 ? "" : "s"} in file
+      </div>
+
+      {result.imported.length > 0 && (
+        <details className="mt-sm">
+          <summary className="text-sm" style={{ cursor: "pointer", color: "#16a34a" }}>
+            ✓ Imported ({result.imported.length})
+          </summary>
+          <ul style={{ paddingLeft: "1.5rem", fontSize: "0.875rem", marginTop: 4 }}>
+            {result.imported.map((r) => (
+              <li key={`imp-${r.row_number}`}>
+                Row {r.row_number}: {r.identifier}
+                {renderImportedExtra ? renderImportedExtra(r) : null}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {result.skipped.length > 0 && (
+        <details open className="mt-sm">
+          <summary className="text-sm" style={{ cursor: "pointer", color: "#dc2626" }}>
+            ✗ Skipped ({result.skipped.length})
+          </summary>
+          <ul style={{ paddingLeft: "1.5rem", fontSize: "0.875rem", marginTop: 4 }}>
+            {result.skipped.map((r) => (
+              <li key={`skp-${r.row_number}`}>
+                Row {r.row_number}: <strong>{r.identifier}</strong> — {r.reason}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-sm">
+            <button
+              className="btn btn-secondary btn-sm"
+              onClick={onDownloadSkipped}
+              title="Download the skipped rows as a CSV you can fix and re-upload"
+            >
+              Download {result.skipped.length} skipped row
+              {result.skipped.length === 1 ? "" : "s"}
+            </button>
+          </div>
+        </details>
+      )}
+
+      {result.imported_count > 0 && (
+        <p className="text-sm text-muted mt-sm">
+          Refresh the {title.toLowerCase()} list page to see the imported rows.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/* ─── Properties / Units panel with mandatory preview ─────────────── */
+
+function PreviewableUploadPanel({
   title,
   description,
   templateCsvFn,
   templateCsvFilename,
   templateXlsxFn,
   templateXlsxFilename,
+  previewFn,
+  previewColumns,
   uploadFn,
   failedRowsFilename,
 }) {
   const fileInputRef = useRef(null);
   const [file, setFile] = useState(null);
+  const [previewing, setPreviewing] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [preview, setPreview] = useState(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [csvLoading, setCsvLoading] = useState(false);
@@ -146,20 +303,47 @@ function BulkUploadPanel({
     }
   };
 
+  // A new file invalidates any preview/result from the previous file.
   const handleFileChange = (e) => {
     setFile(e.target.files[0] || null);
+    setPreview(null);
     setResult(null);
     setError("");
   };
 
-  const handleUpload = async () => {
+  const handleClear = () => {
+    setFile(null);
+    setPreview(null);
+    setResult(null);
+    setError("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const handlePreview = async () => {
     if (!file) return;
+    setPreviewing(true);
+    setError("");
+    setPreview(null);
+    setResult(null);
+    try {
+      const data = await previewFn(file);
+      setPreview(data);
+    } catch (err) {
+      setError(err?.response?.data?.detail || "Preview failed");
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
+  const handleUpload = async () => {
+    if (!file || !preview) return;
     setUploading(true);
     setError("");
     setResult(null);
     try {
       const data = await uploadFn(file);
       setResult(data);
+      setPreview(null);
     } catch (err) {
       setError(err?.response?.data?.detail || "Upload failed");
     } finally {
@@ -167,13 +351,33 @@ function BulkUploadPanel({
     }
   };
 
-  // Sprint 7.5: download the skipped rows as a CSV the user can fix. Pulls the
-  // original row content back out of the uploaded CSV (when CSV) and appends
-  // an Error column; XLSX falls back to a minimal Row/Identifier/Error shape.
-  const handleDownloadFailedRows = async () => {
-    if (!result || !result.skipped || result.skipped.length === 0) return;
-    await exportFailedRows(file, result.skipped, failedRowsFilename || "failed-rows.csv");
+  const handleDownloadPreviewErrors = async () => {
+    if (!preview) return;
+    const errorRows = preview.rows
+      .filter((r) => r.status === "error")
+      .map((r) => ({ row_number: r.row_number, identifier: r.identifier, reason: r.reason }));
+    if (errorRows.length === 0) return;
+    await exportFailedRows(
+      file,
+      errorRows,
+      failedRowsFilename.replace("-failed-rows", "-preview-errors"),
+    );
   };
+
+  const handleDownloadSkipped = async () => {
+    if (!result || !result.skipped || result.skipped.length === 0) return;
+    await exportFailedRows(file, result.skipped, failedRowsFilename);
+  };
+
+  // Upload is only allowed once a preview of THIS file found ready rows.
+  const canConfirm =
+    !!file && !!preview && preview.ready_count > 0 && !uploading && !previewing;
+
+  const confirmLabel = uploading
+    ? "Uploading…"
+    : preview && preview.ready_count > 0
+      ? `Confirm & Upload ${preview.ready_count}`
+      : "Confirm & Upload";
 
   return (
     <div>
@@ -201,92 +405,107 @@ function BulkUploadPanel({
           type="file"
           accept=".csv,.xlsx"
           onChange={handleFileChange}
-          disabled={uploading}
+          disabled={uploading || previewing}
           ref={fileInputRef}
         />
 
         <button
+          className="btn btn-secondary btn-sm"
+          onClick={handlePreview}
+          disabled={!file || previewing || uploading}
+        >
+          {previewing ? "Previewing…" : "Preview"}
+        </button>
+
+        <button
           className="btn btn-primary btn-sm"
           onClick={handleUpload}
-          disabled={!file || uploading}
+          disabled={!canConfirm}
+          title={!preview ? "Preview the file first" : undefined}
         >
-          {uploading ? "Uploading…" : "Upload"}
+          {confirmLabel}
         </button>
+
+        {(file || preview || result) && (
+          <button
+            className="btn btn-secondary btn-sm"
+            onClick={handleClear}
+            disabled={uploading || previewing}
+          >
+            Clear
+          </button>
+        )}
       </div>
 
-      {error && (
-        <div className="error-text mt-sm">{error}</div>
+      {file && !preview && !result && !previewing && (
+        <p className="text-sm text-muted mt-sm">
+          Click <strong>Preview</strong> to check the file before anything is saved.
+        </p>
+      )}
+
+      {error && <div className="error-text mt-sm">{error}</div>}
+
+      {preview && (
+        <div className="mt-md">
+          <div className="text-sm mb-sm">
+            <strong style={{ color: "#16a34a" }}>{preview.ready_count}</strong>{" "}
+            ready to create ·{" "}
+            <strong style={{ color: preview.error_count > 0 ? "#dc2626" : "#6b7280" }}>
+              {preview.error_count}
+            </strong>{" "}
+            will be skipped · {preview.total_rows} data row
+            {preview.total_rows === 1 ? "" : "s"} in file
+          </div>
+
+          {preview.ready_count === 0 && (
+            <p className="text-sm mb-sm" style={{ color: "#dc2626" }}>
+              No rows can be imported. Fix the errors below and preview again.
+            </p>
+          )}
+
+          {preview.error_count > 0 && (
+            <div className="mb-sm">
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={handleDownloadPreviewErrors}
+                title="Download the rows with errors as a CSV you can fix and re-upload"
+              >
+                Download {preview.error_count} error row
+                {preview.error_count === 1 ? "" : "s"}
+              </button>
+            </div>
+          )}
+
+          {preview.rows.length > 0 && (
+            <PreviewTable rows={preview.rows} columns={previewColumns} />
+          )}
+        </div>
       )}
 
       {result && (
-        <div className="mt-md">
-          <div className="text-sm">
-            <strong style={{ color: "#16a34a" }}>{result.imported_count}</strong>{" "}
-            imported ·{" "}
-            <strong style={{ color: result.skipped_count > 0 ? "#dc2626" : "#6b7280" }}>
-              {result.skipped_count}
-            </strong>{" "}
-            skipped · {result.total_rows} data row{result.total_rows === 1 ? "" : "s"} in file
-          </div>
-
-          {result.imported.length > 0 && (
-            <details className="mt-sm">
-              <summary
-                className="text-sm"
-                style={{ cursor: "pointer", color: "#16a34a" }}
-              >
-                ✓ Imported ({result.imported.length})
-              </summary>
-              <ul style={{ paddingLeft: "1.5rem", fontSize: "0.875rem", marginTop: 4 }}>
-                {result.imported.map((r) => (
-                  <li key={`imp-${r.row_number}`}>
-                    Row {r.row_number}: {r.identifier}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-
-          {result.skipped.length > 0 && (
-            <details open className="mt-sm">
-              <summary
-                className="text-sm"
-                style={{ cursor: "pointer", color: "#dc2626" }}
-              >
-                ✗ Skipped ({result.skipped.length})
-              </summary>
-              <ul style={{ paddingLeft: "1.5rem", fontSize: "0.875rem", marginTop: 4 }}>
-                {result.skipped.map((r) => (
-                  <li key={`skp-${r.row_number}`}>
-                    Row {r.row_number}: <strong>{r.identifier}</strong> — {r.reason}
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-sm">
-                <button
-                  className="btn btn-secondary btn-sm"
-                  onClick={handleDownloadFailedRows}
-                  title="Download the skipped rows as a CSV you can fix and re-upload"
-                >
-                  Download {result.skipped.length} skipped row
-                  {result.skipped.length === 1 ? "" : "s"}
-                </button>
-              </div>
-            </details>
-          )}
-
-          {result.imported_count > 0 && (
-            <p className="text-sm text-muted mt-sm">
-              Refresh the {title.toLowerCase()} list page to see the imported rows.
-            </p>
-          )}
-        </div>
+        <UploadResult
+          result={result}
+          title={title}
+          onDownloadSkipped={handleDownloadSkipped}
+        />
       )}
     </div>
   );
 }
 
 /* ─── Tenant upload panel with preview ────────────────────────────── */
+// Unchanged behaviour from Sprint 7: preview is available but optional.
+
+const TENANT_PREVIEW_COLUMNS = [
+  { header: "Tenant", render: (r) => r.identifier },
+  { header: "Unit", render: (r) => dash(r.unit_name) },
+  { header: "Rent", render: (r) => formatCurrency(r.rent_amount) },
+  { header: "Deposit", render: (r) => formatCurrency(r.deposit_amount) },
+  { header: "Start Date", render: (r) => formatDate(r.start_date) },
+  { header: "End Date", render: (r) => formatDate(r.end_date) },
+  { header: "Billing Day", render: (r) => dash(r.billing_day) },
+  { header: "Status", render: (r) => dash(r.lease_status) },
+];
 
 function TenantBulkUploadPanel({
   title,
@@ -356,39 +575,15 @@ function TenantBulkUploadPanel({
     }
   };
 
-  const formatCurrency = (value) => {
-    if (!value && value !== 0) return "";
-    const num = parseFloat(value);
-    if (isNaN(num)) return value;
-    return `KES ${num.toLocaleString("en-KE")}`;
-  };
-
-  const formatDate = (value) => {
-    if (!value) return "";
-    const d = new Date(value + "T00:00:00");
-    if (isNaN(d.getTime())) return value;
-    return d.toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  };
-
-  // Sprint 7.5: download the preview failures as CSV. Pulls error rows out of
-  // the preview response and ships them through the shared exporter.
   const handleDownloadPreviewFailures = async () => {
     if (!preview) return;
-    const errorRows = preview.rows.filter((r) => r.status === "error");
+    const errorRows = preview.rows
+      .filter((r) => r.status === "error")
+      .map((r) => ({ row_number: r.row_number, identifier: r.identifier, reason: r.reason }));
     if (errorRows.length === 0) return;
-    const forExport = errorRows.map((r) => ({
-      row_number: r.row_number,
-      identifier: r.identifier,
-      reason: r.reason,
-    }));
-    await exportFailedRows(file, forExport, "tenants-preview-failed-rows.csv");
+    await exportFailedRows(file, errorRows, "tenants-preview-errors.csv");
   };
 
-  // Download post-upload skipped rows (same shape as the other panels).
   const handleDownloadResultFailures = async () => {
     if (!result || !result.skipped || result.skipped.length === 0) return;
     await exportFailedRows(file, result.skipped, "tenants-failed-rows.csv");
@@ -441,9 +636,7 @@ function TenantBulkUploadPanel({
         </button>
       </div>
 
-      {error && (
-        <div className="error-text mt-sm">{error}</div>
-      )}
+      {error && <div className="error-text mt-sm">{error}</div>}
 
       {preview && (
         <div className="mt-md">
@@ -470,115 +663,23 @@ function TenantBulkUploadPanel({
           )}
 
           {preview.rows.length > 0 && (
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.875rem" }}>
-                <thead>
-                  <tr style={{ borderBottom: "2px solid #e5e7eb", textAlign: "left" }}>
-                    <th style={{ padding: "0.5rem" }}>Row</th>
-                    <th style={{ padding: "0.5rem" }}>Tenant</th>
-                    <th style={{ padding: "0.5rem" }}>Unit</th>
-                    <th style={{ padding: "0.5rem" }}>Rent</th>
-                    <th style={{ padding: "0.5rem" }}>Deposit</th>
-                    <th style={{ padding: "0.5rem" }}>Start Date</th>
-                    <th style={{ padding: "0.5rem" }}>End Date</th>
-                    <th style={{ padding: "0.5rem" }}>Billing Day</th>
-                    <th style={{ padding: "0.5rem" }}>Status</th>
-                    <th style={{ padding: "0.5rem" }}>Result</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preview.rows.map((r) => (
-                    <tr key={r.row_number} style={{ borderBottom: "1px solid #f3f4f6" }}>
-                      <td style={{ padding: "0.5rem" }}>{r.row_number}</td>
-                      <td style={{ padding: "0.5rem" }}>{r.identifier}</td>
-                      <td style={{ padding: "0.5rem" }}>{r.unit_name || "—"}</td>
-                      <td style={{ padding: "0.5rem" }}>{formatCurrency(r.rent_amount)}</td>
-                      <td style={{ padding: "0.5rem" }}>{formatCurrency(r.deposit_amount)}</td>
-                      <td style={{ padding: "0.5rem" }}>{formatDate(r.start_date)}</td>
-                      <td style={{ padding: "0.5rem" }}>{formatDate(r.end_date)}</td>
-                      <td style={{ padding: "0.5rem" }}>{r.billing_day || "—"}</td>
-                      <td style={{ padding: "0.5rem" }}>{r.lease_status || "—"}</td>
-                      <td style={{ padding: "0.5rem" }}>
-                        {r.status === "ready" ? (
-                          <span style={{ color: "#16a34a", fontWeight: 500 }}>READY</span>
-                        ) : (
-                          <span style={{ color: "#dc2626", fontWeight: 500 }}>ERROR: {r.reason}</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <PreviewTable rows={preview.rows} columns={TENANT_PREVIEW_COLUMNS} />
           )}
         </div>
       )}
 
       {result && (
-        <div className="mt-md">
-          <div className="text-sm">
-            <strong style={{ color: "#16a34a" }}>{result.imported_count}</strong>{" "}
-            imported ·{" "}
-            <strong style={{ color: result.skipped_count > 0 ? "#dc2626" : "#6b7280" }}>
-              {result.skipped_count}
-            </strong>{" "}
-            skipped · {result.total_rows} data row{result.total_rows === 1 ? "" : "s"} in file
-          </div>
-
-          {result.imported.length > 0 && (
-            <details className="mt-sm">
-              <summary
-                className="text-sm"
-                style={{ cursor: "pointer", color: "#16a34a" }}
-              >
-                ✓ Imported ({result.imported.length})
-              </summary>
-              <ul style={{ paddingLeft: "1.5rem", fontSize: "0.875rem", marginTop: 4 }}>
-                {result.imported.map((r) => (
-                  <li key={`imp-${r.row_number}`}>
-                    Row {r.row_number}: {r.identifier}
-                    {r.unit_name && ` → ${r.unit_name}`}
-                    {r.rent_amount && ` (Rent: ${formatCurrency(r.rent_amount)})`}
-                  </li>
-                ))}
-              </ul>
-            </details>
+        <UploadResult
+          result={result}
+          title={title}
+          onDownloadSkipped={handleDownloadResultFailures}
+          renderImportedExtra={(r) => (
+            <>
+              {r.unit_name && ` → ${r.unit_name}`}
+              {r.rent_amount && ` (Rent: ${formatCurrency(r.rent_amount)})`}
+            </>
           )}
-
-          {result.skipped.length > 0 && (
-            <details open className="mt-sm">
-              <summary
-                className="text-sm"
-                style={{ cursor: "pointer", color: "#dc2626" }}
-              >
-                ✗ Skipped ({result.skipped.length})
-              </summary>
-              <ul style={{ paddingLeft: "1.5rem", fontSize: "0.875rem", marginTop: 4 }}>
-                {result.skipped.map((r) => (
-                  <li key={`skp-${r.row_number}`}>
-                    Row {r.row_number}: <strong>{r.identifier}</strong> — {r.reason}
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-sm">
-                <button
-                  className="btn btn-secondary btn-sm"
-                  onClick={handleDownloadResultFailures}
-                  title="Download the skipped rows as a CSV you can fix and re-upload"
-                >
-                  Download {result.skipped.length} skipped row
-                  {result.skipped.length === 1 ? "" : "s"}
-                </button>
-              </div>
-            </details>
-          )}
-
-          {result.imported_count > 0 && (
-            <p className="text-sm text-muted mt-sm">
-              Refresh the {title.toLowerCase()} list page to see the imported rows.
-            </p>
-          )}
-        </div>
+        />
       )}
     </div>
   );

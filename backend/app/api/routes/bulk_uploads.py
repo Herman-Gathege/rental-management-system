@@ -1,4 +1,3 @@
-#backend\app\api\routes\bulk_uploads.py
 """
 Bulk upload endpoints — Sprint 7 cleanup (Batch 2).
 
@@ -6,12 +5,15 @@ Landlord only. Three entities supported now: properties, units, tenants.
 
   GET  /bulk-uploads/properties/template        → download CSV template
   GET  /bulk-uploads/properties/template.xlsx   → download Excel template
+  POST /bulk-uploads/properties/preview         → validate, no writes (Sprint 7.5)
   POST /bulk-uploads/properties                 → upload properties CSV or XLSX
   GET  /bulk-uploads/units/template             → download CSV template
   GET  /bulk-uploads/units/template.xlsx        → download Excel template
+  POST /bulk-uploads/units/preview              → validate, no writes (Sprint 7.5)
   POST /bulk-uploads/units                      → upload units CSV or XLSX
   GET  /bulk-uploads/tenants/template           → download CSV template
   GET  /bulk-uploads/tenants/template.xlsx      → download Excel template
+  POST /bulk-uploads/tenants/preview            → validate, no writes
   POST /bulk-uploads/tenants                    → upload tenants CSV or XLSX
 """
 import uuid
@@ -134,6 +136,34 @@ def download_units_template_xlsx(deps=Depends(require_landlord)):
         headers={
             "Content-Disposition": 'attachment; filename="units-template.xlsx"'
         },
+    )
+
+
+# ─── Previews (read-only, Sprint 7.5) ────────────────────────────────────
+
+@router.post("/properties/preview")
+async def preview_properties(
+    file: UploadFile = File(...),
+    deps=Depends(require_landlord),
+):
+    """Validate a properties file without writing anything."""
+    user, membership, db = deps
+    contents = await _read_upload(file)
+    return bulk_upload_service.build_properties_preview(
+        db, membership.organization_id, contents
+    )
+
+
+@router.post("/units/preview")
+async def preview_units(
+    file: UploadFile = File(...),
+    deps=Depends(require_landlord),
+):
+    """Validate a units file without writing anything."""
+    user, membership, db = deps
+    contents = await _read_upload(file)
+    return bulk_upload_service.build_units_preview(
+        db, membership.organization_id, contents
     )
 
 
