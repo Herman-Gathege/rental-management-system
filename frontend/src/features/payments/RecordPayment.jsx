@@ -1,6 +1,20 @@
-//frontend\src\features\payments\RecordPayment.jsx
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+//frontend/src/features/payments/RecordPayment.jsx
+//
+// Sprint 7.5 (Dec 2026) — payment allocation safeguards:
+//   - Explicit "First payment" acknowledgement. When the selected lease has
+//     EITHER an outstanding deposit charge OR no deposit configured at all,
+//     the form shows a warning box and disables the Record button until the
+//     user ticks "Yes, I've chosen the right type". This stops the silent
+//     deposit→rent misallocation the landlord reported.
+//   - The warning is explicit about which case you're in:
+//       (a) Deposit outstanding → nudges you toward "Security Deposit"
+//       (b) No deposit configured → warns that nothing will land in the
+//           deposit pool; offers a link to edit the lease
+//   - Second and subsequent payments on a lease with the deposit fully
+//     settled behave exactly as before — no warning, smart-default Rent.
+
+import { useState, useEffect, useMemo } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { recordPayment } from "../../api/payments";
 import { getLeases } from "../../api/leases";
 import { getTenants } from "../../api/tenants";
@@ -21,6 +35,11 @@ export default function RecordPayment() {
   });
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  // Sprint 7.5: explicit acknowledgement on the first/ambiguous payment.
+  // Resets to false whenever the lease selection changes so each new lease
+  // requires its own fresh acknowledgement.
+  const [firstPaymentAck, setFirstPaymentAck] = useState(false);
 
   useEffect(() => {
     const fetch = async () => {
@@ -51,6 +70,45 @@ export default function RecordPayment() {
   // Selected lease — used to prefill the amount when the payment type changes.
   const selectedLease = leases.find((l) => l.id === form.lease_id);
 
+  // ─── Sprint 7.5: classify the lease into one of three allocation states ───
+  // Drives both the smart-default below AND whether the explicit
+  // acknowledgement box is shown.
+  //
+  //   deposit_outstanding     — lease has a deposit charge that isn't paid yet
+  //                             → smart-default to Deposit, warn as first payment
+  //   no_deposit_configured   — lease has deposit_amount of 0 or null
+  //                             → smart-default to Rent, WARN that no deposit
+  //                               will be recorded (user may have forgotten)
+  //   deposit_settled         — deposit was configured and is now fully paid
+  //                             → smart-default to Rent, no warning
+  const leaseState = useMemo(() => {
+    if (!selectedLease) return null;
+    if (
+      selectedLease.deposit_outstanding &&
+      Number(selectedLease.deposit_amount) > 0
+    ) {
+      return "deposit_outstanding";
+    }
+    if (!selectedLease.deposit_amount || Number(selectedLease.deposit_amount) <= 0) {
+      return "no_deposit_configured";
+    }
+    return "deposit_settled";
+  }, [selectedLease]);
+
+  // Requires the explicit acknowledgement box to be ticked:
+  //   - When the deposit is still outstanding (user is about to allocate)
+  //   - When no deposit is configured at all (user may have forgotten to set it)
+  const needsFirstPaymentAck =
+    leaseState === "deposit_outstanding" ||
+    leaseState === "no_deposit_configured";
+
+  // Reset the acknowledgement whenever the lease changes — a fresh pick needs
+  // a fresh tick. Otherwise the user could ack on one lease, switch to
+  // another, and silently commit the wrong allocation.
+  useEffect(() => {
+    setFirstPaymentAck(false);
+  }, [form.lease_id]);
+
   // ─── Sprint 7 polish: smart default when a lease is picked ───
   // Business rule: the security deposit is paid at move-in. So the first
   // payment on a lease is almost always the deposit; every payment after
@@ -62,9 +120,7 @@ export default function RecordPayment() {
   useEffect(() => {
     if (!selectedLease) return;
 
-    const shouldDefaultToDeposit =
-      selectedLease.deposit_outstanding &&
-      Number(selectedLease.deposit_amount) > 0;
+    const shouldDefaultToDeposit = leaseState === "deposit_outstanding";
 
     const nextType = shouldDefaultToDeposit ? "deposit" : "rent";
     const nextAmount = shouldDefaultToDeposit
@@ -76,7 +132,7 @@ export default function RecordPayment() {
       payment_type: nextType,
       amount: nextAmount,
     }));
-  }, [form.lease_id, leases]);
+  }, [form.lease_id, leases, leaseState, selectedLease]);
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -114,6 +170,15 @@ export default function RecordPayment() {
       setSubmitting(false);
     }
   };
+
+  // The Record button is disabled while the explicit acknowledgement is
+  // required but not yet given. All other existing guards still apply.
+  const canSubmit =
+    !submitting &&
+    !!form.tenant_id &&
+    !!form.lease_id &&
+    !!form.amount &&
+    (!needsFirstPaymentAck || firstPaymentAck);
 
   return (
     <section className="properties-page">
@@ -167,6 +232,63 @@ export default function RecordPayment() {
           )}
         </div>
 
+        {/* ─── Sprint 7.5: first-payment acknowledgement ───
+            Only shown when the lease is in the deposit_outstanding or
+            no_deposit_configured state. Tick-to-enable the Record button. */}
+        {needsFirstPaymentAck && (
+          <div
+            className="info-banner-warning mt-md"
+            style={{
+              padding: "0.75rem 1rem",
+              borderRadius: "0.5rem",
+              borderLeft: "4px solid #f59e0b",
+            }}
+          >
+            {leaseState === "deposit_outstanding" && (
+              <>
+                <div className="text-sm text-bold mb-xs">
+                  First payment on this lease
+                </div>
+                <p className="text-sm">
+                  This lease still has an outstanding deposit of{" "}
+                  <strong>
+                    KES {Number(selectedLease.deposit_amount || 0).toLocaleString()}
+                  </strong>
+                  . If this payment is the tenant's deposit, keep the type as{" "}
+                  <strong>Security Deposit</strong>. If it's rent, switch above.
+                </p>
+              </>
+            )}
+            {leaseState === "no_deposit_configured" && (
+              <>
+                <div className="text-sm text-bold mb-xs">
+                  No deposit configured on this lease
+                </div>
+                <p className="text-sm">
+                  This lease has no deposit amount set, so recording this as
+                  rent won't update any deposit balance. If this tenant did pay
+                  a deposit, set the deposit amount first in{" "}
+                  <Link to={`/owner/leases`} className="link">
+                    Leases
+                  </Link>
+                  . Otherwise confirm below.
+                </p>
+              </>
+            )}
+
+            <label className="flex items-center gap-sm mt-sm text-sm">
+              <input
+                type="checkbox"
+                checked={firstPaymentAck}
+                onChange={(e) => setFirstPaymentAck(e.target.checked)}
+              />
+              <span>
+                Yes, I've chosen the right payment type for this lease.
+              </span>
+            </label>
+          </div>
+        )}
+
         <div className="two-col">
           <div className="form-group">
             <label htmlFor="amount">Amount (KES)</label>
@@ -194,7 +316,16 @@ export default function RecordPayment() {
         </div>
 
         <div className="flex gap-sm mt-md">
-          <button className="btn btn-primary" onClick={handleSubmit} disabled={submitting || !form.tenant_id || !form.lease_id || !form.amount}>
+          <button
+            className="btn btn-primary"
+            onClick={handleSubmit}
+            disabled={!canSubmit}
+            title={
+              needsFirstPaymentAck && !firstPaymentAck
+                ? "Confirm the payment type above to continue"
+                : undefined
+            }
+          >
             {submitting ? "Recording..." : "Record Payment"}
           </button>
           <button className="btn btn-secondary" onClick={() => navigate("/owner/payments")} type="button">Cancel</button>

@@ -3,6 +3,9 @@
 // Bulk upload API — properties, units, tenants. Landlord-only backend; the
 // nav link should already be gated so this is called with the
 // right role.
+//
+// Sprint 7.5 (Dec 2026): added previewPropertiesCSV and previewUnitsCSV,
+// mirroring the existing tenant preview. Read-only server-side.
 
 import API from "./client";
 
@@ -50,43 +53,63 @@ export const downloadTenantsTemplateXlsx = async () => {
   return response.data;
 };
 
+// ─── Previews (read-only) ───────────────────────────────────────────
+
+const postFile = async (url, file) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  const { data } = await API.post(url, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data;
+};
+
+export const previewPropertiesCSV = (file) =>
+  postFile("/bulk-uploads/properties/preview", file);
+
+export const previewUnitsCSV = (file) =>
+  postFile("/bulk-uploads/units/preview", file);
+
+export const previewTenantsCSV = (file) =>
+  postFile("/bulk-uploads/tenants/preview", file);
+
 // ─── Uploads ────────────────────────────────────────────────────────
 
-export const uploadPropertiesCSV = async (file) => {
+export const uploadPropertiesCSV = (file) =>
+  postFile("/bulk-uploads/properties", file);
+
+export const uploadUnitsCSV = (file) =>
+  postFile("/bulk-uploads/units", file);
+
+export const uploadTenantsCSV = (file) =>
+  postFile("/bulk-uploads/tenants", file);
+
+// ─── Historical import (Sprint 7.5) ─────────────────────────────────
+// Preview and commit both send the same file + cut-off date. The server
+// re-validates on commit, so the client can't commit a stale preview.
+
+export const downloadHistoricalTemplate = async () => {
+  const response = await API.get("/bulk-uploads/historical/template.xlsx", {
+    responseType: "blob",
+  });
+  return response.data;
+};
+
+const postHistorical = async (url, file, cutoffDate) => {
   const formData = new FormData();
   formData.append("file", file);
-  const { data } = await API.post("/bulk-uploads/properties", formData, {
+  formData.append("cutoff_date", cutoffDate);
+  const { data } = await API.post(url, formData, {
     headers: { "Content-Type": "multipart/form-data" },
   });
   return data;
 };
 
-export const uploadUnitsCSV = async (file) => {
-  const formData = new FormData();
-  formData.append("file", file);
-  const { data } = await API.post("/bulk-uploads/units", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
-  });
-  return data;
-};
+export const previewHistoricalImport = (file, cutoffDate) =>
+  postHistorical("/bulk-uploads/historical/preview", file, cutoffDate);
 
-export const uploadTenantsCSV = async (file) => {
-  const formData = new FormData();
-  formData.append("file", file);
-  const { data } = await API.post("/bulk-uploads/tenants", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
-  });
-  return data;
-};
-
-export const previewTenantsCSV = async (file) => {
-  const formData = new FormData();
-  formData.append("file", file);
-  const { data } = await API.post("/bulk-uploads/tenants/preview", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
-  });
-  return data;
-};
+export const commitHistoricalImport = (file, cutoffDate) =>
+  postHistorical("/bulk-uploads/historical/commit", file, cutoffDate);
 
 // ─── Browser download helper ────────────────────────────────────────
 

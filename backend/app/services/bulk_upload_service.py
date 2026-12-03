@@ -1,4 +1,3 @@
-#backend\app\services\bulk_upload_service.py
 """
 Bulk upload service — Sprint 7 cleanup (Batch 2).
 
@@ -21,6 +20,14 @@ Design decisions:
     trimmed, spaces → underscores) so users can be a little sloppy.
   - The service does NOT commit — callers (route handlers) do, so that
     audit logs and imports go in one transaction.
+
+Sprint 7.5 (Dec 2026) — preview functions for properties and units:
+  Mirror the tenant preview introduced earlier. They validate the same way
+  the importer does but write nothing, so the UI can confirm what would be
+  created before the user commits. The preview row shape intentionally
+  includes the full parsed values (not just identifier+reason) so the
+  frontend can render a review table with property mapping, parsed numeric
+  values, etc.
 """
 from __future__ import annotations
 
@@ -135,7 +142,7 @@ class BulkUploadResult:
 
 def _read_csv(csv_bytes: bytes) -> _SpreadsheetReader:
     """Decode CSV bytes and return a SpreadsheetReader with normalised headers.
-    utf-8-sig handles the Excel BOM without leaving a leading \ufeff in the
+    utf-8-sig handles the Excel BOM without leaving a leading ﻿ in the
     first column name (a subtle footgun if not caught)."""
     try:
         text = csv_bytes.decode("utf-8-sig")
@@ -246,6 +253,45 @@ def get_properties_template_xlsx() -> bytes:
     return out.getvalue()
 
 
+def _validate_property_row(
+    row: dict,
+    row_number: int,
+    existing_names: set[str],
+    seen_in_csv: set[str],
+) -> tuple[Optional[dict], str, str]:
+    """Validate a single property row. Returns (parsed_dict | None, identifier, error).
+    Shared by the preview and the importer so they can't drift apart."""
+    name = _clean(row.get("name"))
+    address = _clean(row.get("address"))
+    city = _clean(row.get("city"))
+    country = _clean(row.get("country"))
+
+    identifier = name or f"(row {row_number})"
+
+    if not name:
+        return None, identifier, "name is required"
+    if not address:
+        return None, identifier, "address is required"
+    if not city:
+        return None, identifier, "city is required"
+    if not country:
+        return None, identifier, "country is required"
+
+    name_key = name.lower()
+    if name_key in existing_names:
+        return None, identifier, "a property with this name already exists in your organization"
+    if name_key in seen_in_csv:
+        return None, identifier, "duplicate name within this file"
+
+    return {
+        "name": name,
+        "address": address,
+        "city": city,
+        "country": country,
+        "name_key": name_key,
+    }, identifier, ""
+
+
 def parse_and_import_properties(
     db: Session,
     organization_id: str,
@@ -280,53 +326,136 @@ def parse_and_import_properties(
     seen_in_csv: set[str] = set()
 
     for i, row in enumerate(reader, start=2):  # row 1 is the header
-        name = _clean(row.get("name"))
-        address = _clean(row.get("address"))
-        city = _clean(row.get("city"))
-        country = _clean(row.get("country"))
-
-        identifier = name or f"(row {i})"
         result.total_rows += 1
 
-        if not name:
-            result.skipped.append(RowResult(i, identifier, "name is required"))
-            continue
-        if not address:
-            result.skipped.append(RowResult(i, identifier, "address is required"))
-            continue
-        if not city:
-            result.skipped.append(RowResult(i, identifier, "city is required"))
-            continue
-        if not country:
-            result.skipped.append(RowResult(i, identifier, "country is required"))
-            continue
-
-        name_key = name.lower()
-        if name_key in existing_names:
-            result.skipped.append(RowResult(
-                i, identifier,
-                "a property with this name already exists in your organization",
-            ))
-            continue
-        if name_key in seen_in_csv:
-            result.skipped.append(RowResult(
-                i, identifier, "duplicate name within this file",
-            ))
+        parsed, identifier, err = _validate_property_row(
+            row, i, existing_names, seen_in_csv,
+        )
+        if err:
+            result.skipped.append(RowResult(i, identifier, err))
             continue
 
         prop = Property(
             id=str(uuid.uuid4()),
             organization_id=organization_id,
-            name=name,
-            address=address,
-            city=city,
-            country=country,
+            name=parsed["name"],
+            address=parsed["address"],
+            city=parsed["city"],
+            country=parsed["country"],
         )
         db.add(prop)
-        seen_in_csv.add(name_key)
-        result.imported.append(RowResult(i, name))
+        seen_in_csv.add(parsed["name_key"])
+        result.imported.append(RowResult(i, parsed["name"]))
 
     return result
+
+
+def build_properties_preview(
+    db: Session,
+    organization_id: str,
+    csv_bytes: bytes,
+) -> dict:
+    """Validate a properties CSV and return a preview. Read-only — no DB writes.
+
+    Returns:
+        {
+            "total_rows": int,
+            "ready_count": int,
+            "error_count": int,
+            "rows": [
+                {
+                    "row_number": int,
+                    "identifier": str,
+                    "status": "ready" | "error",
+                    "reason": str,
+                    "name": str,
+                    "address": str,
+                    "city": str,
+                    "country": str,
+                }
+            ]
+        }
+    """
+    reader = _read_spreadsheet(csv_bytes)
+
+    def _header_error(reason: str) -> dict:
+        return {
+            "total_rows": 0,
+            "ready_count": 0,
+            "error_count": 0,
+            "rows": [
+                {
+                    "row_number": 1,
+                    "identifier": "",
+                    "status": "error",
+                    "reason": reason,
+                    "name": "",
+                    "address": "",
+                    "city": "",
+                    "country": "",
+                }
+            ],
+        }
+
+    if not reader.fieldnames:
+        return _header_error("CSV is empty or has no header row")
+
+    missing = set(PROPERTY_TEMPLATE_HEADERS) - set(reader.fieldnames)
+    if missing:
+        return _header_error(
+            f"Missing required column(s): {', '.join(sorted(missing))}",
+        )
+
+    existing_names = {
+        (name or "").strip().lower()
+        for (name,) in db.query(Property.name)
+        .filter(Property.organization_id == organization_id)
+        .all()
+    }
+    seen_in_csv: set[str] = set()
+
+    rows = []
+    for i, row in enumerate(reader, start=2):
+        parsed, identifier, err = _validate_property_row(
+            row, i, existing_names, seen_in_csv,
+        )
+        if err:
+            # Even if the row is invalid, surface the raw values the user
+            # typed so they can see what was attempted.
+            rows.append({
+                "row_number": i,
+                "identifier": identifier,
+                "status": "error",
+                "reason": err,
+                "name": _clean(row.get("name")),
+                "address": _clean(row.get("address")),
+                "city": _clean(row.get("city")),
+                "country": _clean(row.get("country")),
+            })
+            continue
+
+        # Reserve the name against later rows within this same preview — a
+        # second row with the same name downstream becomes a duplicate.
+        seen_in_csv.add(parsed["name_key"])
+        rows.append({
+            "row_number": i,
+            "identifier": identifier,
+            "status": "ready",
+            "reason": "",
+            "name": parsed["name"],
+            "address": parsed["address"],
+            "city": parsed["city"],
+            "country": parsed["country"],
+        })
+
+    ready_count = sum(1 for r in rows if r["status"] == "ready")
+    error_count = sum(1 for r in rows if r["status"] == "error")
+    return {
+        "total_rows": len(rows),
+        "ready_count": ready_count,
+        "error_count": error_count,
+        "rows": rows,
+    }
 
 
 # ─── Units ────────────────────────────────────────────────────────────────
@@ -377,6 +506,60 @@ def get_units_template_xlsx() -> bytes:
     return out.getvalue()
 
 
+def _validate_unit_row(
+    row: dict,
+    row_number: int,
+    property_lookup: dict[str, str],
+    existing_unit_keys: set[tuple[str, str]],
+    seen_in_csv: set[tuple[str, str]],
+) -> tuple[Optional[dict], str, str]:
+    """Validate a single unit row. Returns (parsed_dict | None, identifier, error).
+    Shared by preview and importer."""
+    property_name = _clean(row.get("property_name"))
+    name = _clean(row.get("name"))
+    description = _clean(row.get("description")) or None
+
+    if name and property_name:
+        identifier = f"{name} @ {property_name}"
+    else:
+        identifier = name or property_name or f"(row {row_number})"
+
+    if not property_name:
+        return None, identifier, "property_name is required"
+    if not name:
+        return None, identifier, "name is required"
+
+    property_id = property_lookup.get(property_name.lower())
+    if not property_id:
+        return None, identifier, f"no property named '{property_name}' in your organization"
+
+    try:
+        bedrooms = _parse_int(_clean(row.get("bedrooms")))
+        bathrooms = _parse_int(_clean(row.get("bathrooms")))
+        size_sqm = _parse_float(_clean(row.get("size_sqm")))
+        rent_amount = _parse_decimal_required(_clean(row.get("rent_amount")), "rent_amount")
+    except ValueError as e:
+        return None, identifier, str(e)
+
+    unit_key = (property_id, name.lower())
+    if unit_key in existing_unit_keys:
+        return None, identifier, "a unit with this name already exists in this property"
+    if unit_key in seen_in_csv:
+        return None, identifier, "duplicate unit within this file"
+
+    return {
+        "property_name": property_name,
+        "property_id": property_id,
+        "name": name,
+        "description": description,
+        "bedrooms": bedrooms,
+        "bathrooms": bathrooms,
+        "size_sqm": size_sqm,
+        "rent_amount": rent_amount,
+        "unit_key": unit_key,
+    }, identifier, ""
+
+
 def parse_and_import_units(
     db: Session,
     organization_id: str,
@@ -422,72 +605,138 @@ def parse_and_import_units(
     seen_in_csv: set[tuple[str, str]] = set()
 
     for i, row in enumerate(reader, start=2):
-        property_name = _clean(row.get("property_name"))
-        name = _clean(row.get("name"))
-        description = _clean(row.get("description")) or None
-
-        # User-friendly identifier for error rows.
-        if name and property_name:
-            identifier = f"{name} @ {property_name}"
-        else:
-            identifier = name or property_name or f"(row {i})"
-
         result.total_rows += 1
 
-        if not property_name:
-            result.skipped.append(RowResult(i, identifier, "property_name is required"))
-            continue
-        if not name:
-            result.skipped.append(RowResult(i, identifier, "name is required"))
-            continue
-
-        property_id = property_lookup.get(property_name.lower())
-        if not property_id:
-            result.skipped.append(RowResult(
-                i, identifier,
-                f"no property named '{property_name}' in your organization",
-            ))
-            continue
-
-        # Parse numeric fields — collect errors as skips, don't abort the file.
-        try:
-            bedrooms = _parse_int(_clean(row.get("bedrooms")))
-            bathrooms = _parse_int(_clean(row.get("bathrooms")))
-            size_sqm = _parse_float(_clean(row.get("size_sqm")))
-            rent_amount = _parse_decimal_required(_clean(row.get("rent_amount")), "rent_amount")
-        except ValueError as e:
-            result.skipped.append(RowResult(i, identifier, str(e)))
-            continue
-
-        unit_key = (property_id, name.lower())
-        if unit_key in existing_unit_keys:
-            result.skipped.append(RowResult(
-                i, identifier,
-                "a unit with this name already exists in this property",
-            ))
-            continue
-        if unit_key in seen_in_csv:
-            result.skipped.append(RowResult(
-                i, identifier, "duplicate unit within this file",
-            ))
+        parsed, identifier, err = _validate_unit_row(
+            row, i, property_lookup, existing_unit_keys, seen_in_csv,
+        )
+        if err:
+            result.skipped.append(RowResult(i, identifier, err))
             continue
 
         unit = Unit(
             id=str(uuid.uuid4()),
-            property_id=property_id,
-            name=name,
-            description=description,
-            bedrooms=bedrooms,
-            bathrooms=bathrooms,
-            size_sqm=size_sqm,
-            rent_amount=rent_amount,
+            property_id=parsed["property_id"],
+            name=parsed["name"],
+            description=parsed["description"],
+            bedrooms=parsed["bedrooms"],
+            bathrooms=parsed["bathrooms"],
+            size_sqm=parsed["size_sqm"],
+            rent_amount=parsed["rent_amount"],
             is_active=True,
         )
         db.add(unit)
-        seen_in_csv.add(unit_key)
+        seen_in_csv.add(parsed["unit_key"])
         result.imported.append(RowResult(i, identifier))
 
     return result
+
+
+def build_units_preview(
+    db: Session,
+    organization_id: str,
+    csv_bytes: bytes,
+) -> dict:
+    """Validate a units CSV and return a preview. Read-only — no DB writes.
+
+    Returns the same shape as build_properties_preview, with unit-specific
+    fields: property_name, name, rent_amount, bedrooms, bathrooms, size_sqm,
+    description.
+    """
+    reader = _read_spreadsheet(csv_bytes)
+
+    def _header_error(reason: str) -> dict:
+        return {
+            "total_rows": 0,
+            "ready_count": 0,
+            "error_count": 0,
+            "rows": [
+                {
+                    "row_number": 1,
+                    "identifier": "",
+                    "status": "error",
+                    "reason": reason,
+                    "property_name": "",
+                    "name": "",
+                    "description": "",
+                    "bedrooms": "",
+                    "bathrooms": "",
+                    "size_sqm": "",
+                    "rent_amount": "",
+                }
+            ],
+        }
+
+    if not reader.fieldnames:
+        return _header_error("CSV is empty or has no header row")
+
+    missing = UNIT_REQUIRED_HEADERS - set(reader.fieldnames)
+    if missing:
+        return _header_error(
+            f"Missing required column(s): {', '.join(sorted(missing))}",
+        )
+
+    property_lookup = {
+        (name or "").strip().lower(): pid
+        for (pid, name) in db.query(Property.id, Property.name)
+        .filter(Property.organization_id == organization_id)
+        .all()
+    }
+
+    existing_unit_keys: set[tuple[str, str]] = set()
+    for (pid, uname) in (
+        db.query(Unit.property_id, Unit.name)
+        .join(Property, Property.id == Unit.property_id)
+        .filter(Property.organization_id == organization_id)
+        .all()
+    ):
+        existing_unit_keys.add((pid, (uname or "").strip().lower()))
+
+    seen_in_csv: set[tuple[str, str]] = set()
+    rows = []
+    for i, row in enumerate(reader, start=2):
+        parsed, identifier, err = _validate_unit_row(
+            row, i, property_lookup, existing_unit_keys, seen_in_csv,
+        )
+        if err:
+            rows.append({
+                "row_number": i,
+                "identifier": identifier,
+                "status": "error",
+                "reason": err,
+                "property_name": _clean(row.get("property_name")),
+                "name": _clean(row.get("name")),
+                "description": _clean(row.get("description")),
+                "bedrooms": _clean(row.get("bedrooms")),
+                "bathrooms": _clean(row.get("bathrooms")),
+                "size_sqm": _clean(row.get("size_sqm")),
+                "rent_amount": _clean(row.get("rent_amount")),
+            })
+            continue
+
+        seen_in_csv.add(parsed["unit_key"])
+        rows.append({
+            "row_number": i,
+            "identifier": identifier,
+            "status": "ready",
+            "reason": "",
+            "property_name": parsed["property_name"],
+            "name": parsed["name"],
+            "description": parsed["description"] or "",
+            "bedrooms": parsed["bedrooms"] if parsed["bedrooms"] is not None else "",
+            "bathrooms": parsed["bathrooms"] if parsed["bathrooms"] is not None else "",
+            "size_sqm": parsed["size_sqm"] if parsed["size_sqm"] is not None else "",
+            "rent_amount": str(parsed["rent_amount"]),
+        })
+
+    ready_count = sum(1 for r in rows if r["status"] == "ready")
+    error_count = sum(1 for r in rows if r["status"] == "error")
+    return {
+        "total_rows": len(rows),
+        "ready_count": ready_count,
+        "error_count": error_count,
+        "rows": rows,
+    }
 
 
 # ─── Tenants ────────────────────────────────────────────────────────────────
@@ -931,8 +1180,6 @@ def parse_and_import_tenants(
             )
             if lease_error:
                 result.skipped.append(RowResult(i, identifier, lease_error))
-                # Track tenant hashes so a later row with the same tenant info
-                # is still flagged as duplicate within the CSV.
                 phone_hash = blind_index(phone)
                 alt_phone_hash = blind_index(alternative_phone) if alternative_phone else None
                 email_hash = blind_index(email) if email else None
@@ -946,7 +1193,6 @@ def parse_and_import_tenants(
                     seen_id_in_csv.add(id_hash)
                 continue
 
-        # ── Build tenant ───────────────────────────────────────────────
         tenant = Tenant(
             id=str(uuid.uuid4()),
             organization_id=organization_id,
@@ -971,7 +1217,6 @@ def parse_and_import_tenants(
         if id_hash:
             seen_id_in_csv.add(id_hash)
 
-        # ── Build lease (if lease data present) ─────────────────────────
         if lease_data:
             lease = _create_lease_for_row(
                 db, organization_id, tenant, lease_data, inspector_user_id
@@ -1005,7 +1250,7 @@ def build_tenant_preview(
     csv_bytes: bytes,
 ) -> dict:
     """Validate a tenant CSV and return a preview of what would be imported.
-    
+
     Read-only: no DB writes. Returns per-row tenant + lease preview data.
     """
     reader = _read_spreadsheet(csv_bytes)
@@ -1083,7 +1328,6 @@ def build_tenant_preview(
                 ],
             }
 
-    # ── Pre-fetch existing tenant hashes ──────────────────────────────
     existing_phone_hashes: set[str] = set()
     existing_alt_phone_hashes: set[str] = set()
     existing_email_hashes: set[str] = set()
@@ -1111,7 +1355,6 @@ def build_tenant_preview(
         "id_number": existing_id_hashes,
     }
 
-    # ── Pre-fetch landlord phones ─────────────────────────────────────
     from app.models.users import User
     from app.models.role import Role
     from app.models.organization_member import OrganizationMember
@@ -1131,7 +1374,6 @@ def build_tenant_preview(
     ):
         landlord_normalized_phones.add(_normalize_phone(raw_phone))
 
-    # ── Pre-fetch units / properties / active leases ──────────────────
     unit_lookup: dict[tuple[str, str], str] = {}
     property_name_to_id: dict[str, str] = {}
     active_lease_unit_ids: set[str] = set()
@@ -1156,7 +1398,6 @@ def build_tenant_preview(
             db.query(Lease.unit_id).filter(Lease.status == "active").all()
         }
 
-    # ── Validate each row ─────────────────────────────────────────────
     seen_phone_in_csv: set[str] = set()
     seen_alt_phone_in_csv: set[str] = set()
     seen_email_in_csv: set[str] = set()
