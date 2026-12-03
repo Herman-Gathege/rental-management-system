@@ -44,6 +44,18 @@ import {
  */
 export const ownerNavigation = [
   { label: "Dashboard", icon: FiHome, path: "/owner/dashboard" },
+
+  {
+    label: "Rent & Payments",
+    icon: FiDollarSign,
+    children: [
+      { label: "Rent Dashboard", path: "/owner/billing" },
+      { label: "Payment History", path: "/owner/payments/history" },
+      { label: "Batch Upload", path: "/owner/payments/batch" },
+      { label: "Payment Review", path: "/owner/payments/reconciliation" },
+    ],
+  },
+
   { label: "Notifications", icon: FiBell, path: "/owner/notifications" },
 
   {
@@ -84,17 +96,6 @@ export const ownerNavigation = [
       { label: "Active Leases", path: "/owner/leases" },
       { label: "Create Lease", path: "/owner/leases/create" },
       { label: "Expired Leases", path: "/owner/leases/expired" },
-    ],
-  },
-
-  {
-    label: "Rent & Payments",
-    icon: FiDollarSign,
-    children: [
-      { label: "Rent Dashboard", path: "/owner/billing" },
-      { label: "Payment History", path: "/owner/payments/history" },
-      { label: "Batch Upload", path: "/owner/payments/batch" },
-      { label: "Payment Review", path: "/owner/payments/reconciliation" },
     ],
   },
 

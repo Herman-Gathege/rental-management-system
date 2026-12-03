@@ -1,12 +1,14 @@
 //frontend/src/features/auth/Login.jsx
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import SEO from "../../components/SEO";
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const sessionExpired = searchParams.get("session") === "expired";
 
   const [form, setForm] = useState({
     email: "",
@@ -34,6 +36,11 @@ export default function Login() {
       <div className="auth-page">
       <form className="auth-card card form-stack" onSubmit={handleSubmit}>
         <h2 className="text-center">Login</h2>
+        {sessionExpired && (
+          <p className="text-center" style={{ color: "#b91c1c" }}>
+            Your session expired. Please sign in again.
+          </p>
+        )}
 
         <input
           type="email"

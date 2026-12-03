@@ -37,7 +37,7 @@ function clearSessionAndRedirect() {
   localStorage.removeItem("refresh_token");
   localStorage.removeItem("active_property_id");
   if (window.location.pathname !== "/login") {
-    window.location.href = "/login";
+    window.location.href = "/login?session=expired";
   }
 }
 
