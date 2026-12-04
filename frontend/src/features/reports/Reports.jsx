@@ -26,6 +26,10 @@ import RentRollTable from "./RentRollTable";
 import CollectionTable from "./CollectionTable";
 import VendorTable from "./VendorTable";
 import ProfitTable from "./ProfitTable";
+import Pagination from "../../components/Pagination";
+import useServerPagination from "../../hooks/useServerPagination";
+
+const RENT_ROLL_PER_PAGE = 25;
 
 const REPORTS = [
   {
@@ -73,6 +77,11 @@ export default function Reports() {
 
   const [error, setError] = useState("");
 
+  // Rent Roll is server-paginated (Group D); the other reports return full
+  // arrays and are rendered unpaginated.
+  const pg = useServerPagination(RENT_ROLL_PER_PAGE);
+  const { page, setPage, total, setTotal, totalPages, limit, offset, reset } = pg;
+
   const current = REPORTS.find(
     (r) => r.key === active
   );
@@ -104,26 +113,29 @@ export default function Reports() {
 
       switch (active) {
         case "rent-roll":
-          data = await getRentRoll(opts());
+          data = await getRentRoll({ ...opts(), limit, offset });
+          setRows(Array.isArray(data) ? data : data?.items || []);
+          setTotal(Array.isArray(data) ? data.length : data?.total || 0);
           break;
 
         case "collection":
           data = await getCollectionReport(opts());
+          setRows(Array.isArray(data) ? data : []);
           break;
 
         case "vendor":
           data = await getVendorReport(opts());
+          setRows(Array.isArray(data) ? data : []);
           break;
 
         case "profit":
           data = await getProfitByProperty(opts());
+          setRows(Array.isArray(data) ? data : []);
           break;
 
         default:
-          data = [];
+          setRows([]);
       }
-
-      setRows(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(
         err?.response?.data?.detail ||
@@ -136,6 +148,12 @@ export default function Reports() {
     }
   };
 
+  // Reset to page 1 whenever the report or filters change (Group D).
+  useEffect(() => {
+    reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, propertyId, status, search, startDate, endDate]);
+
   useEffect(() => {
     load();
 
@@ -147,6 +165,7 @@ export default function Reports() {
     search,
     startDate,
     endDate,
+    page,
   ]);
 
   const handleDownload = async () => {
@@ -261,8 +280,8 @@ export default function Reports() {
 
           {!loading && (
             <span className="text-muted">
-              {rows.length} record
-              {rows.length !== 1
+              {active === "rent-roll" ? total : rows.length} record
+              {(active === "rent-roll" ? total : rows.length) !== 1
                 ? "s"
                 : ""}
             </span>
@@ -299,6 +318,13 @@ export default function Reports() {
           </div>
         )}
 
+        {active === "rent-roll" && !loading && total > 0 && (
+          <Pagination
+            currentPage={page}
+            totalPages={totalPages}
+            onPageChange={setPage}
+          />
+        )}
       </div>
 
     </section>

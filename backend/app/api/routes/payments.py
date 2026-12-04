@@ -1,5 +1,6 @@
 #backend\app\api\routes\payments.py
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 import uuid
 from datetime import date
@@ -148,6 +149,7 @@ def list_payments(
     tenant_id: str = Query(None),
     lease_id: str = Query(None),
     property_id: str = Query(None),
+    search: str = Query(None),
     limit: int = Query(None, ge=1, le=200),
     offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
@@ -159,6 +161,10 @@ def list_payments(
     Pagination (Sprint 6.2 #3): when `limit` is provided, returns a paginated
     envelope { items, total, limit, offset }. When `limit` is omitted, returns
     the bare list (unchanged) so existing callers keep working.
+
+    Search (Sprint 7.5 Group A): `search` filters across the FULL dataset by
+    tenant name, reference and payment method, in the same org-scoped query as
+    pagination so search + filters + pagination compose correctly.
     """
     membership = get_user_org(current_user, db)
     org_id = membership.organization_id
@@ -176,6 +182,20 @@ def list_payments(
             .filter(Unit.property_id == property_id).subquery()
         )
         query = query.filter(Payment.lease_id.in_(lease_ids))
+
+    # Full-dataset search across tenant name, reference and method.
+    if search and search.strip():
+        q = f"%{search.strip()}%"
+        query = (
+            query.join(Tenant, Tenant.id == Payment.tenant_id)
+            .filter(
+                or_(
+                    Tenant.full_name.ilike(q),
+                    Payment.reference.ilike(q),
+                    Payment.payment_method.ilike(q),
+                )
+            )
+        )
 
     # Finance scoping: a FINANCE user only sees payments for the properties
     # they're assigned to. Empty assignment => nothing (strict).

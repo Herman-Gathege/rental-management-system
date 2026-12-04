@@ -15,7 +15,8 @@ export const getCharges = async (
   leaseId = null,
   propertyId = null,
   limit = null,
-  offset = null
+  offset = null,
+  search = null
 ) => {
   const params = {};
   if (status) params.status = status;
@@ -23,6 +24,7 @@ export const getCharges = async (
   if (propertyId) params.property_id = propertyId;
   if (limit != null) params.limit = limit;
   if (offset != null) params.offset = offset;
+  if (search) params.search = search;
   const { data } = await API.get("/charges/", { params });
   return data;
 };

@@ -28,6 +28,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useProperty } from "../../context/PropertyContext";
 import { getCharges } from "../../api/charges";
+import { getOwnerSummary, getFinanceRecentPayments } from "../../api/dashboard";
 import { getTicketMetrics } from "../../api/ticketMetrics";
 import NotificationsCard from "../../components/ui/NotificationsCard";
 import TicketsSummaryCard from "../../components/ui/TicketsSummaryCard";
@@ -229,7 +230,7 @@ export default function DashboardContent({ roleLabel }) {
               <div className="dash-panel mb-md">
                 <div className="flex justify-between items-center mb-sm">
                   <div className="dash-panel-title">Outstanding Rent</div>
-                  <Link to="/owner/billing" className="btn btn-secondary btn-sm">
+                  <Link to="/owner/outstanding-rent" className="btn btn-secondary btn-sm">
                     View
                   </Link>
                 </div>

@@ -1,5 +1,12 @@
 # AlphaOne Sprint 7.5 handoff
 
+> **Historical status note (added 4 Dec 2026):** This handoff describes the original
+> Sprint 7.5 build state (A–D built, E–F deferred, nothing tested). It is preserved
+> as a historical record. Subsequent work completed the remaining groups, fixed a
+> production dashboard defect (missing imports in `DashboardContent.jsx`), and added
+> automated tests. See `DELIVERY_PROGRESS.md` for the current, verified status. Do not
+> read this file as the current completion state.
+
 **From:** Anne Waithaka
 **To:** Herman Gathege
 **Date:** 2 December 2026

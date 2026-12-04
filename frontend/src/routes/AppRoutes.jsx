@@ -34,6 +34,7 @@ import LeaseDetail from "../features/leases/LeaseDetail";
 
 /* SPRINT 4 — Billing, Payments, Finance */
 import Billing from "../features/billing/Billing";
+import OutstandingRent from "../features/billing/OutstandingRent";
 import PaymentsList from "../features/payments/Payments";
 import RecordPayment from "../features/payments/RecordPayment";
 import BatchPayments from "../features/payments/BatchPayments";
@@ -187,6 +188,7 @@ export default function AppRoutes() {
 
         {/* Sprint 4 routes */}
         <Route path="billing" element={<Billing />} />
+        <Route path="outstanding-rent" element={<OutstandingRent />} />
         <Route path="payments" element={<PaymentsList />} />
         <Route path="payments/record" element={<RecordPayment />} />
         <Route path="payments/batch" element={<BatchPayments />} />

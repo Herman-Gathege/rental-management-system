@@ -46,7 +46,8 @@ export default function Payments() {
           null,
           activeProperty?.id || null,
           limit,
-          offset
+          offset,
+          search || null
         );
         // Paginated envelope { items, total, ... }.
         setPayments(res.items || []);
@@ -59,7 +60,7 @@ export default function Payments() {
     };
     fetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeProperty, page]);
+  }, [activeProperty, page, search]);
 
   const filteredPayments = payments.filter((p) => {
     const q = search.trim().toLowerCase();
@@ -67,6 +68,7 @@ export default function Payments() {
     return [p.tenant_name, p.payment_method, p.reference, p.amount, p.payment_date]
       .some((v) => String(v || "").toLowerCase().includes(q));
   });
+  const showingFrom = total === 0 ? 0 : offset + 1;
   const showingTo = Math.min(offset + limit, total);
 
   return (
@@ -81,6 +83,14 @@ export default function Payments() {
       </div>
 
       {error && <div className="error-text">{error}</div>}
+
+      <input
+        className="input"
+        placeholder="Search tenant, method, reference…"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        style={{ marginBottom: 8, maxWidth: 320 }}
+      />
 
       {loading ? (
         <p>Loading payments...</p>
@@ -98,14 +108,6 @@ export default function Payments() {
           <div className="text-sm text-muted mb-sm">
             Showing {showingFrom}–{showingTo} of {total}
           </div>
-
-          <input
-            className="input"
-            placeholder="Search tenant, method, reference…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ marginBottom: 8, maxWidth: 320 }}
-          />
 
           <div className="properties-table-wrapper hidden-mobile">
             <table className="properties-table">

@@ -80,7 +80,8 @@ export default function Billing() {
         null,
         activeProperty?.id || null,
         limit,
-        offset
+        offset,
+        search || null
       );
       setCharges(res.items || []);
       setTotal(res.total || 0);
@@ -105,7 +106,7 @@ export default function Billing() {
   useEffect(() => {
     fetchCharges();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, activeProperty, page]);
+  }, [statusFilter, activeProperty, page, search]);
 
   const handleGenerate = async () => {
     setGenerating(true);
@@ -129,6 +130,7 @@ export default function Billing() {
     return [c.tenant_name, c.property_name, c.unit_name, c.status, c.charge_type]
       .some((v) => String(v || "").toLowerCase().includes(q));
   });
+  const showingFrom = total === 0 ? 0 : offset + 1;
   const showingTo = Math.min(offset + limit, total);
 
   return (

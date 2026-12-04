@@ -46,7 +46,7 @@ export const ownerNavigation = [
   { label: "Dashboard", icon: FiHome, path: "/owner/dashboard" },
 
   {
-    label: "Financial",
+    label: "Money",
     icon: FiDollarSign,
     children: [
       { label: "Rent Dashboard", path: "/owner/billing" },

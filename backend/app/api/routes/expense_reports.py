@@ -157,18 +157,53 @@ def noi(
 def rent_roll(
     property_id: str = Query(None),
     active_only: bool = Query(True),
+    search: str = Query(None),
+    limit: int = Query(None, ge=1, le=500),
+    offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     membership = get_user_org(current_user, db)
     property_ids = _scope(db, current_user, membership, property_id)
 
-    return expense_report_service.rent_roll(
+    rows = expense_report_service.rent_roll(
         db,
         org_id=membership.organization_id,
         property_ids=property_ids,
         active_only=active_only,
     )
+
+    # Full-dataset search (Group D): filter the complete scoped result set by
+    # tenant, property, unit, lease period and status before paginating.
+    if search and search.strip():
+        q = search.strip().lower()
+        rows = [
+            r
+            for r in rows
+            if any(
+                q in str(r.get(field) or "").lower()
+                for field in (
+                    "tenant_name",
+                    "property_name",
+                    "unit_name",
+                    "lease_period",
+                    "status",
+                )
+            )
+        ]
+
+    # Pagination (Group D): envelope when `limit` is given, bare list otherwise
+    # so existing callers keep working.
+    if limit is not None:
+        total = len(rows)
+        return {
+            "items": rows[offset : offset + limit],
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+        }
+
+    return rows
 
 
 @router.get("/rent-roll/csv")

@@ -1,6 +1,12 @@
 <!-- docs/DELIVERY_SPRINT_7_5.md -->
 # AlphaOne Sprint 7.5 --- Delivery Review & Implementation Plan
 
+> **Cross-reference (added 4 Dec 2026):** This document remains the historical Sprint
+> 7.5 review/plan. The current implementation status, the production dashboard root-cause
+> fix (missing imports in `DashboardContent.jsx`), and executed test results are recorded
+> in `DELIVERY_PROGRESS.md`. This historical record is not rewritten to imply earlier
+> completion than actually occurred.
+
 **Repository:** `Herman-Gathege/rental-management-system`\
 **Sprint branch:** `sprint-7.5-payment-upload-ux`\
 **Reviewed commit:** `c873a2349b43a4cb0d9c33c6ff099ae9169779e4`\

@@ -1,6 +1,6 @@
 #backend\app\api\routes\charges.py
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 import uuid
 from datetime import date
@@ -182,6 +182,7 @@ def list_charges(
     status: str = Query(None),
     lease_id: str = Query(None),
     property_id: str = Query(None),
+    search: str = Query(None),
     limit: int = Query(None, ge=1, le=200),
     offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
@@ -190,9 +191,14 @@ def list_charges(
     """
     List charges.
 
-    Pagination (Sprint 6.2 #3): when `limit` is provided, returns a paginated
-    envelope { items, total, limit, offset }. When `limit` is omitted, returns
-    the bare list (unchanged) so existing callers keep working.
+    Pagination (Sprint 6.2 #3): when `limit` is provided, the backend
+    returns { items, total, limit, offset }. When `limit` is omitted, it
+    returns the bare list (unchanged) so existing callers keep working.
+
+    Search (Sprint 7.5 Group A): `search` filters across the FULL dataset
+    (not just the current page) by tenant name, property name, unit name,
+    charge type and status. The filter is applied in the same org-scoped
+    query as pagination so search + filters + pagination compose correctly.
     """
     membership = get_user_org(current_user, db)
     org_id = membership.organization_id
@@ -205,6 +211,14 @@ def list_charges(
         # balance. This catches fully-unpaid AND partially-paid-but-late
         # charges, so late money never hides behind a "partial" status.
         query = query.filter(Charge.due_date < today, Charge.amount_paid < Charge.amount)
+    elif status == "outstanding":
+        # Group E: outstanding RENT only — any rent charge (type rent or a
+        # historical NULL) that still owes a balance, regardless of due date.
+        # Deposits and unrelated charge types are excluded.
+        query = query.filter(
+            or_(Charge.charge_type == "rent", Charge.charge_type.is_(None)),
+            Charge.amount_paid < Charge.amount,
+        )
     elif status == "pending":
         # "pending" = still unpaid and not yet past its due date. Charges whose
         # due date has passed are reported as "overdue" (see above), so scoping
@@ -220,6 +234,26 @@ def list_charges(
     if property_id:
         lease_ids = db.query(Lease.id).join(Unit, Lease.unit_id == Unit.id).filter(Unit.property_id == property_id).subquery()
         query = query.filter(Charge.lease_id.in_(lease_ids))
+
+    # Full-dataset search: join to tenant/unit/property once and filter with a
+    # case-insensitive match across the relevant text fields.
+    if search and search.strip():
+        q = f"%{search.strip()}%"
+        query = (
+            query.join(Lease, Lease.id == Charge.lease_id)
+            .outerjoin(Tenant, Tenant.id == Lease.tenant_id)
+            .join(Unit, Unit.id == Lease.unit_id)
+            .join(Property, Property.id == Unit.property_id)
+            .filter(
+                or_(
+                    Tenant.full_name.ilike(q),
+                    Property.name.ilike(q),
+                    Unit.name.ilike(q),
+                    Charge.status.ilike(q),
+                    Charge.charge_type.ilike(q),
+                )
+            )
+        )
 
     # Finance scoping: a FINANCE user only sees charges for the properties
     # they're assigned to. Empty assignment => nothing (strict).
