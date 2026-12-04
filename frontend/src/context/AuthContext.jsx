@@ -78,6 +78,9 @@ export function AuthProvider({ children }) {
     localStorage.removeItem("active_property_id");
     setUser(null);
     setOrganization(null);
+    if (window.location.pathname !== "/login") {
+      window.location.href = "/login";
+    }
   };
 
   return (

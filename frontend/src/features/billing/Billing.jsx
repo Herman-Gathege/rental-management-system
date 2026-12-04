@@ -63,6 +63,7 @@ export default function Billing() {
   const { activeProperty } = useProperty();
   const [charges, setCharges] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -97,6 +98,11 @@ export default function Billing() {
   }, [statusFilter, activeProperty]);
 
   useEffect(() => {
+    reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
+
+  useEffect(() => {
     fetchCharges();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter, activeProperty, page]);
@@ -117,7 +123,12 @@ export default function Billing() {
     }
   };
 
-  const showingFrom = total === 0 ? 0 : offset + 1;
+  const filteredCharges = charges.filter((c) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return [c.tenant_name, c.property_name, c.unit_name, c.status, c.charge_type]
+      .some((v) => String(v || "").toLowerCase().includes(q));
+  });
   const showingTo = Math.min(offset + limit, total);
 
   return (
@@ -150,6 +161,14 @@ export default function Billing() {
         ))}
       </div>
 
+      <input
+        className="input"
+        placeholder="Search tenant, property, unit, status…"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        style={{ marginTop: 8, maxWidth: 320 }}
+      />
+
       {loading ? (
         <p>Loading charges...</p>
       ) : total === 0 ? (
@@ -179,7 +198,7 @@ export default function Billing() {
                 </tr>
               </thead>
               <tbody>
-                {charges.map((c) => (
+                {filteredCharges.map((c) => (
                   <tr key={c.id}>
                     <td className="prop-name">{c.tenant_name}</td>
                     <td>{c.unit_name}</td>

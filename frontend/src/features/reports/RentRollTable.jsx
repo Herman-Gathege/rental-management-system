@@ -1,4 +1,5 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
 
 const money = (n) =>
   "KES " +
@@ -97,10 +98,12 @@ function BalanceBadge({ balance }) {
 }
 
 export default function RentRollTable({ rows }) {
+  const navigate = useNavigate();
   return (
     <table className="staff-table">
       <thead>
         <tr>
+          <th></th>
           <th>Tenant</th>
           <th>Property</th>
           <th>Monthly Rent</th>
@@ -112,8 +115,25 @@ export default function RentRollTable({ rows }) {
 
       <tbody>
         {rows.map((row) => (
-          <tr key={row.lease_id}>
-            {/* Tenant */}
+          <tr
+            key={row.lease_id}
+            onClick={() => navigate(`/owner/leases/${row.lease_id}`)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                navigate(`/owner/leases/${row.lease_id}`);
+              }
+            }}
+            tabIndex={0}
+            role="button"
+            aria-label={`View details for ${row.tenant_name || "tenant"}`}
+            style={{ cursor: "pointer" }}
+          >
+            <td>
+              <span aria-hidden="true" style={{ fontSize: "1.1rem", color: "#2563eb" }}>
+                ›
+              </span>
+            </td>
             <td>
               <div
                 style={{

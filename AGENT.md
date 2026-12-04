@@ -3,6 +3,14 @@
 
 ---
 
+## Related documents
+
+- `DELIVERY_UX_NAVIGATION_FINANCIAL_SPRINT.md` — complete UX/UI delivery specification (responsive tables, search and pagination; financial navigation and fixed application shell; page titles and bulk upload UX; interactive rent roll; landlord dashboard outstanding rent and property performance; consistent login and signup). Implementation planning only; no source-code changes by virtue of this document.
+- `DEPLOYMENT_RULES.md` — AlphaOne deployment engineering rules: infrastructure, authorization, database/Alembic safety, release management, environment configuration, verification and rollback, required deployment report.
+- `DEPLOYMENT_AGENT.md` — restricted, repeatable deployment workflow (`deploy/deployment` branch → DigitalOcean production server → versioned release → backup → Alembic → build → migrate → restart → verify → report). Deployment is performed only when explicitly requested by the user.
+
+---
+
 # 0. ROLE AND OBJECTIVE
 
 You are working on the **AlphaOne Rental Property Management Tool**, a React/Vite application with a production SaaS backend supporting landlords, property managers, tenants, finance operations, payments, leases, and reporting.
@@ -1140,3 +1148,46 @@ Do not refactor unrelated SaaS functionality.
 Study the existing payment and WhatsApp architecture first.
 
 Then implement the smallest safe integration.
+
+---
+
+# 40. DEPLOYMENT ENGINEERING
+
+Deployment engineering (deployment preparation and deployment to staging or production) is performed ONLY when explicitly requested by the user.
+
+Before any deployment-related task, read DEPLOYMENT_RULES.md in full.
+
+All existing project development rules in this file remain in force, including:
+
+- Section 23 — NO GIT OPERATIONS: You MUST NOT perform Git operations autonomously (no checkout/switch, reset, clean, stash, merge/rebase, cherry-pick, commit, push/pull, branch deletion, history rewriting). Read-only Git inspection is allowed. The human developer controls Git.
+- Section 24 — NO SUDO.
+- Section 25 — NO INFRASTRUCTURE CHANGES unless explicitly instructed (docker-compose.yml, Dockerfile, Caddyfile, nginx.conf, .env, .env.*).
+
+Deployment authorization:
+
+- Local code changes do not authorize production deployment.
+- Deployment preparation does not authorize production deployment.
+- Require explicit user approval before any production mutation.
+- Never assume permission to modify production environment variables.
+- Never make unrelated infrastructure changes.
+
+Environment distinction:
+
+- Local development: laptop/Vite/local database. Never connect to production databases or use production credentials.
+- Staging: a pre-production environment mirroring production, used to validate releases before production.
+- Production: https://alphaone.africa / https://api.alphaone.africa on webloom@165.245.251.183. Requires explicit authorization for any change.
+
+When deployment engineering is requested, follow DEPLOYMENT_RULES.md and provide the required deployment report:
+
+1. Target environment.
+2. Approved branch and commit.
+3. Files changed.
+4. Migrations included.
+5. Backup status.
+6. Commands executed, categorized as read-only, local mutation, or production mutation.
+7. Services affected.
+8. Tests and health checks.
+9. Rollback plan.
+10. Remaining risks and approvals needed.
+
+Do not deploy anything autonomously.

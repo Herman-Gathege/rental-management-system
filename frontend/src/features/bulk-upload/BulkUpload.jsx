@@ -433,13 +433,17 @@ function PreviewableUploadPanel({
           {xlsxLoading ? "Preparing…" : "Excel Template"}
         </button>
 
-        <input
-          type="file"
-          accept=".csv,.xlsx"
-          onChange={handleFileChange}
-          disabled={uploading || previewing}
-          ref={fileInputRef}
-        />
+        <label className="btn btn-secondary btn-sm">
+          Upload Here
+          <input
+            type="file"
+            accept=".csv,.xlsx"
+            onChange={handleFileChange}
+            disabled={uploading || previewing}
+            ref={fileInputRef}
+            style={{ display: "none" }}
+          />
+        </label>
 
         <button
           className="btn btn-secondary btn-sm"

@@ -46,13 +46,16 @@ export const ownerNavigation = [
   { label: "Dashboard", icon: FiHome, path: "/owner/dashboard" },
 
   {
-    label: "Rent & Payments",
+    label: "Financial",
     icon: FiDollarSign,
     children: [
       { label: "Rent Dashboard", path: "/owner/billing" },
       { label: "Payment History", path: "/owner/payments/history" },
       { label: "Batch Upload", path: "/owner/payments/batch" },
       { label: "Payment Review", path: "/owner/payments/reconciliation" },
+      { label: "Expenses", path: "/owner/expenses" },
+      { label: "Finance Overview", path: "/owner/finance" },
+      { label: "Reports", path: "/owner/reports" },
     ],
   },
 
@@ -99,9 +102,6 @@ export const ownerNavigation = [
     ],
   },
 
-  { label: "Expenses", icon: FiCreditCard, path: "/owner/expenses" },
-  { label: "Finance Overview", icon: FiBarChart2, path: "/owner/finance" },
-  { label: "Reports", icon: FiBarChart2, path: "/owner/reports" },
   { label: "Tickets", icon: FiAlertCircle, path: "/owner/tickets" },
 
   { label: "Team", icon: FiKey, path: "/owner/team" },

@@ -14,14 +14,20 @@ export default function Login() {
     email: "",
     password: "",
   });
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
+    setSubmitting(true);
     try {
       await login(form.email, form.password);
-      navigate("/dashboard"); // ⭐ single entry point
-    } catch {
-      alert("Login failed");
+      navigate("/dashboard");
+    } catch (err) {
+      setError(err?.response?.data?.detail || "Login failed");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -42,26 +48,32 @@ export default function Login() {
           </p>
         )}
 
+        {error && <div className="error-text">{error}</div>}
+
         <input
+          id="login-email"
           type="email"
           placeholder="Email"
           required
+          value={form.email}
           onChange={(e) => setForm({ ...form, email: e.target.value })}
           className="input"
           autoComplete="email"
         />
 
         <input
+          id="login-password"
           type="password"
           placeholder="Password"
           required
+          value={form.password}
           onChange={(e) => setForm({ ...form, password: e.target.value })}
           className="input"
           autoComplete="current-password"
         />
 
-        <button className="btn btn-primary" type="submit">
-          Login
+        <button className="btn btn-primary" type="submit" disabled={submitting}>
+          {submitting ? "Signing in…" : "Login"}
         </button>
       </form>
     </div>

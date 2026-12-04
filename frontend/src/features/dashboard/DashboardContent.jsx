@@ -27,7 +27,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useProperty } from "../../context/PropertyContext";
-import { getOwnerSummary, getFinanceRecentPayments } from "../../api/dashboard";
+import { getCharges } from "../../api/charges";
 import { getTicketMetrics } from "../../api/ticketMetrics";
 import NotificationsCard from "../../components/ui/NotificationsCard";
 import TicketsSummaryCard from "../../components/ui/TicketsSummaryCard";
@@ -101,6 +101,7 @@ export default function DashboardContent({ roleLabel }) {
 
   const [summary, setSummary] = useState(null);
   const [payments, setPayments] = useState([]);
+  const [outstandingCharges, setOutstandingCharges] = useState([]);
   const [metrics, setMetrics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -110,13 +111,15 @@ export default function DashboardContent({ roleLabel }) {
     const load = async () => {
       try {
         setLoading(true);
-        const [s, p] = await Promise.all([
+        const [s, p, c] = await Promise.all([
           getOwnerSummary(activePropertyId),
           getFinanceRecentPayments(activePropertyId),
+          getCharges(null, null, activePropertyId),
         ]);
         if (!active) return;
         setSummary(s);
         setPayments(p);
+        setOutstandingCharges(Array.isArray(c) ? c : c?.items || []);
         setError("");
       } catch (err) {
         if (!active) return;
@@ -217,7 +220,77 @@ export default function DashboardContent({ roleLabel }) {
             ))}
           </div>
 
-          {/* ─── Portfolio-wide Ticket Overview (Sprint 6) ─── */}
+          {/* ─── Outstanding Rent Widget ─── */}
+          {(() => {
+            const rentArrears = outstandingCharges.filter(
+              (c) => (c.charge_type || "rent") === "rent" && (c.balance || 0) > 0
+            );
+            return (
+              <div className="dash-panel mb-md">
+                <div className="flex justify-between items-center mb-sm">
+                  <div className="dash-panel-title">Outstanding Rent</div>
+                  <Link to="/owner/billing" className="btn btn-secondary btn-sm">
+                    View
+                  </Link>
+                </div>
+                {rentArrears.length === 0 ? (
+                  <div className="text-muted text-sm">No outstanding rent.</div>
+                ) : (
+                  <div className="table-responsive">
+                    <table className="properties-table" style={{ width: "100%" }}>
+                      <thead>
+                        <tr>
+                          <th>Tenant</th>
+                          <th>Property / Unit</th>
+                          <th>Due</th>
+                          <th>Balance</th>
+                          <th>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rentArrears.slice(0, 8).map((c) => (
+                          <tr key={c.id}>
+                            <td>{c.tenant_name || "—"}</td>
+                            <td>
+                              {c.property_name || "—"} / {c.unit_name || "—"}
+                            </td>
+                            <td>{money(c.amount)}</td>
+                            <td>{money(c.balance)}</td>
+                            <td>{c.status}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* ─── Property Performance ─── */}
+          {summary && (
+            <div className="dash-panel mb-md">
+              <div className="dash-panel-title">Property Performance</div>
+              <Bar
+                label="Expected Rent"
+                value={summary.expected_rent}
+                max={Math.max(summary.expected_rent, 1)}
+                color="#2563eb"
+              />
+              <Bar
+                label="Collected"
+                value={summary.total_collected}
+                max={Math.max(summary.expected_rent, 1)}
+                color="#16a34a"
+              />
+              <Bar
+                label="Outstanding"
+                value={summary.outstanding_balance}
+                max={Math.max(summary.expected_rent, 1)}
+                color="#ef4444"
+              />
+            </div>
+          )}
           {metrics && (
             <div className="dash-panel mb-md">
               <div className="dash-panel-title">Ticket Overview (portfolio-wide)</div>

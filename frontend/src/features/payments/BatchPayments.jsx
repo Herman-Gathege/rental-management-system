@@ -347,7 +347,7 @@ export default function BatchPayments() {
 
   return (
     <div className="p-6">
-      <div className="text-lg font-bold mb-md">Batch Payment Upload</div>
+          <div className="text-lg font-bold mb-md">Batch Upload</div>
 
       <div className="dash-panel mb-md">
         <div className="dash-panel-title">Upload statement (CSV)</div>
@@ -364,12 +364,16 @@ export default function BatchPayments() {
           >
             {templateLoading ? "Preparing…" : "Download Template"}
           </button>
-          <input
-            type="file"
-            accept=".csv"
-            onChange={handleFile}
-            ref={fileInputRef}
-          />
+          <label className="btn btn-secondary">
+            Upload Here
+            <input
+              type="file"
+              accept=".csv"
+              onChange={handleFile}
+              ref={fileInputRef}
+              style={{ display: "none" }}
+            />
+          </label>
           <button
             className="btn btn-primary"
             onClick={runPreview}

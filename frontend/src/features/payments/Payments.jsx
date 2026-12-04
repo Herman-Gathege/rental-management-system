@@ -15,6 +15,7 @@ export default function Payments() {
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
 
   const pg = useServerPagination(PER_PAGE);
   const { page, setPage, total, setTotal, totalPages, limit, offset, reset } = pg;
@@ -30,6 +31,11 @@ export default function Payments() {
     reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProperty]);
+
+  useEffect(() => {
+    reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
 
   useEffect(() => {
     const fetch = async () => {
@@ -55,7 +61,12 @@ export default function Payments() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProperty, page]);
 
-  const showingFrom = total === 0 ? 0 : offset + 1;
+  const filteredPayments = payments.filter((p) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return [p.tenant_name, p.payment_method, p.reference, p.amount, p.payment_date]
+      .some((v) => String(v || "").toLowerCase().includes(q));
+  });
   const showingTo = Math.min(offset + limit, total);
 
   return (
@@ -88,6 +99,14 @@ export default function Payments() {
             Showing {showingFrom}–{showingTo} of {total}
           </div>
 
+          <input
+            className="input"
+            placeholder="Search tenant, method, reference…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ marginBottom: 8, maxWidth: 320 }}
+          />
+
           <div className="properties-table-wrapper hidden-mobile">
             <table className="properties-table">
               <thead>
@@ -100,7 +119,7 @@ export default function Payments() {
                 </tr>
               </thead>
               <tbody>
-                {payments.map((p) => (
+                {filteredPayments.map((p) => (
                   <tr key={p.id}>
                     <td className="prop-name">{p.tenant_name}</td>
                     <td>{Number(p.amount).toLocaleString()}</td>
