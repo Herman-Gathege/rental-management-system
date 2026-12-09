@@ -12,3 +12,9 @@ file-structure.txt
 backend/venv/
 env.example
 docker-compose.override.yml
+
+# Local database backups — never commit
+backups/*.dump
+
+# Duplicate-download templates — not versioned
+docs/historical-import-template*.xlsx
