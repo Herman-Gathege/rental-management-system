@@ -43,8 +43,8 @@ def log_action(
         entity_type=entity_type,
         entity_id=entity_id,
         description=description,
-        old_values=json.dumps(old_values) if old_values else None,
-        new_values=json.dumps(new_values) if new_values else None,
+        old_values=json.dumps(old_values, default=str) if old_values else None,
+        new_values=json.dumps(new_values, default=str) if new_values else None,
         ip_address=ip_address,
     )
     db.add(entry)
