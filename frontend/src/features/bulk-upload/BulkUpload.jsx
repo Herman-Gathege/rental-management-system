@@ -26,6 +26,11 @@
 //   - Tenants now uses the same panel, so all three uploads behave the same:
 //     preview required, Confirm gated on ready rows, and a Clear button. The
 //     old separate TenantBulkUploadPanel is gone.
+//
+// Bundle 4 (Dec 2026) — tenant upload takes the optional deposit columns
+// from Bundle 3 (water_deposit_rate, water_deposit_basis, garbage_deposit,
+// electricity_deposit, service_charge_deposit). The preview shows them per
+// row; old files without these columns work exactly as before.
 
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -69,6 +74,30 @@ const formatDate = (value) => {
 
 const dash = (v) => (v === null || v === undefined || v === "" ? "—" : v);
 
+// Bundle 4: one line per optional deposit, e.g. "Water 3,000 (150 × 20)".
+const OPTIONAL_DEPOSIT_LABELS = [
+  ["water", "Water"],
+  ["garbage", "Garbage"],
+  ["electricity", "Electricity"],
+  ["service_charge", "Service charge"],
+];
+
+const optionalDepositsText = (d) => {
+  if (!d) return [];
+  return OPTIONAL_DEPOSIT_LABELS.filter(([k]) => d[k]).map(([k, label]) => {
+    const amount = `${label} ${Number(d[k]).toLocaleString("en-KE")}`;
+    return k === "water" && d.water_rate
+      ? `${amount} (${Number(d.water_rate).toLocaleString("en-KE")} × ${Number(d.water_basis).toLocaleString("en-KE")})`
+      : amount;
+  });
+};
+
+const renderOptionalDeposits = (r) => {
+  const lines = optionalDepositsText(r.optional_deposits);
+  if (lines.length === 0) return "—";
+  return lines.map((line) => <div key={line}>{line}</div>);
+};
+
 /* ─── Preview column configs ──────────────────────────────────────── */
 // Each entry: { header, render(row) }. Row number and Result columns are
 // added by the PreviewTable automatically.
@@ -95,6 +124,7 @@ const TENANT_PREVIEW_COLUMNS = [
   { header: "Unit", render: (r) => dash(r.unit_name) },
   { header: "Rent", render: (r) => formatCurrency(r.rent_amount) },
   { header: "Deposit", render: (r) => formatCurrency(r.deposit_amount) },
+  { header: "Optional Deposits", render: renderOptionalDeposits },
   { header: "Start Date", render: (r) => formatDate(r.start_date) },
   { header: "End Date", render: (r) => formatDate(r.end_date) },
   { header: "Billing Day", render: (r) => dash(r.billing_day) },
@@ -170,7 +200,11 @@ export default function BulkUpload() {
             "a full name and phone number. Phone numbers and emails must be unique " +
             "within your organization. Landlord phone numbers cannot be used. " +
             "When using Excel, set phone column cells to Text format before " +
-            "entering numbers so leading zeros are preserved."
+            "entering numbers so leading zeros are preserved. " +
+            "Optional deposit columns (water_deposit_rate + water_deposit_basis, " +
+            "garbage_deposit, electricity_deposit, service_charge_deposit) can be " +
+            "left blank; a filled one must be switched on for that property in " +
+            "Edit Property. Older templates without these columns still work."
           }
           templateCsvFn={downloadTenantsTemplate}
           templateCsvFilename="tenants-template.csv"
@@ -183,6 +217,8 @@ export default function BulkUpload() {
             <>
               {r.unit_name && ` → ${r.unit_name}`}
               {r.rent_amount && ` (Rent: ${formatCurrency(r.rent_amount)})`}
+              {optionalDepositsText(r.optional_deposits).length > 0 &&
+                ` · ${optionalDepositsText(r.optional_deposits).join(", ")}`}
             </>
           )}
         />

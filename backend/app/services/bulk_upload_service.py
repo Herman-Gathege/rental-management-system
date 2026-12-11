@@ -28,6 +28,17 @@ Sprint 7.5 (Dec 2026) — preview functions for properties and units:
   includes the full parsed values (not just identifier+reason) so the
   frontend can render a review table with property mapping, parsed numeric
   values, etc.
+
+Bundle 4 (Dec 2026) — optional deposit columns on the tenant upload:
+  water_deposit_rate, water_deposit_basis, garbage_deposit,
+  electricity_deposit, service_charge_deposit. Same rules as the lease form
+  (Bundle 3):
+  - Missing columns are never an error; old-format files work as before.
+  - Blank (or 0) = not charged. Water = rate x basis, both needed.
+  - Text or a negative amount rejects that row, naming the column and value.
+  - A deposit the unit's property hasn't switched on rejects that row.
+  - Each filled deposit gets its own deposit charge on the uploaded lease,
+    created by deposit_service exactly as the lease form does.
 """
 from __future__ import annotations
 
@@ -52,6 +63,10 @@ from app.models.lease import Lease
 from app.models.charge import Charge
 from app.services.inspection_service import create_inspection_for_lease
 from app.services.billing_service import recompute_lease_settlement
+from app.services.deposit_service import (
+    OPTIONAL_DEPOSITS,
+    create_lease_deposit_charges,
+)
 
 
 class _SpreadsheetReader:
@@ -89,6 +104,8 @@ class RowResult:
     billing_day: str = ""
     lease_status: str = ""
     status: str = ""  # "ready" or "error"
+    # Bundle 4: {"water": "3000.00", ...} plus water rate/basis, for display
+    optional_deposits: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -115,6 +132,7 @@ class BulkUploadResult:
                     "billing_day": r.billing_day,
                     "lease_status": r.lease_status,
                     "status": r.status,
+                    "optional_deposits": r.optional_deposits,
                 }
                 for r in self.imported
             ],
@@ -132,6 +150,7 @@ class BulkUploadResult:
                     "billing_day": r.billing_day,
                     "lease_status": r.lease_status,
                     "status": r.status,
+                    "optional_deposits": r.optional_deposits,
                 }
                 for r in self.skipped
             ],
@@ -757,6 +776,19 @@ TENANT_TEMPLATE_HEADERS = [
     "end_date",
     "billing_day",
     "lease_status",
+    # Bundle 4: optional deposits (blank = not charged)
+    "water_deposit_rate",
+    "water_deposit_basis",
+    "garbage_deposit",
+    "electricity_deposit",
+    "service_charge_deposit",
+]
+OPTIONAL_DEPOSIT_HEADERS = [
+    "water_deposit_rate",
+    "water_deposit_basis",
+    "garbage_deposit",
+    "electricity_deposit",
+    "service_charge_deposit",
 ]
 TENANT_REQUIRED_HEADERS = {"full_name", "phone"}
 LEASE_REQUIRED_HEADERS = {"property_name", "unit", "rent_amount", "start_date"}
@@ -772,11 +804,13 @@ def get_tenants_template_csv() -> str:
         "Alice Wanjiku", "0712345678", "alice@example.com",
         "0722333444", "12345678", "Bob Wanjiku — +254 722 000 111",
         "Silverleaf Apartments", "A1", "35000", "35000", "2026-09-01", "2027-08-31", "1", "active",
+        "150", "20", "500", "", "",
     ])
     writer.writerow([
         "James Karanja", "0733444555", "james@example.com",
         "", "", "",
         "", "", "", "", "", "", "", "",
+        "", "", "", "", "",
     ])
     return out.getvalue()
 
@@ -786,8 +820,8 @@ def get_tenants_template_xlsx() -> bytes:
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.append(TENANT_TEMPLATE_HEADERS)
-    ws.append(["Alice Wanjiku", "0712345678", "alice@example.com", "0722333444", "12345678", "Bob Wanjiku — +254 722 000 111", "Silverleaf Apartments", "A1", 35000, 35000, "2026-09-01", "2027-08-31", 1, "active"])
-    ws.append(["James Karanja", "0733444555", "james@example.com", "", "", "", "", "", "", "", "", "", "", ""])
+    ws.append(["Alice Wanjiku", "0712345678", "alice@example.com", "0722333444", "12345678", "Bob Wanjiku — +254 722 000 111", "Silverleaf Apartments", "A1", 35000, 35000, "2026-09-01", "2027-08-31", 1, "active", 150, 20, 500, "", ""])
+    ws.append(["James Karanja", "0733444555", "james@example.com", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""])
     out = io.BytesIO()
     wb.save(out)
     return out.getvalue()
@@ -881,6 +915,70 @@ def _validate_tenant_row(
     }, identifier, ""
 
 
+def _parse_optional_deposits(row: dict, property_settings: Optional[dict], property_name: str):
+    """
+    Bundle 4: read the optional deposit columns of one row.
+
+    Returns (values_for_deposit_service, display_dict, error). Columns that
+    are missing from the file or blank are simply not charged. Errors name
+    the column and the value so the user can find and fix the cell.
+    """
+    raw = {h: _clean(row.get(h)) for h in OPTIONAL_DEPOSIT_HEADERS}
+    amounts: dict = {}
+    for col, value in raw.items():
+        if not value:
+            continue
+        try:
+            d = Decimal(value.replace(",", "").replace(" ", ""))
+        except InvalidOperation:
+            return None, {}, f"'{value}' is not a valid amount for {col}"
+        if d < 0:
+            return None, {}, f"{col} can't be negative ('{value}')"
+        if d > 0:
+            amounts[col] = d
+
+    values: dict = {}
+    display: dict = {}
+
+    rate = amounts.get("water_deposit_rate")
+    basis = amounts.get("water_deposit_basis")
+    if rate or basis:
+        if not (rate and basis):
+            return None, {}, (
+                "water_deposit_rate and water_deposit_basis must both be filled "
+                f"(got rate '{raw['water_deposit_rate']}', basis '{raw['water_deposit_basis']}')"
+            )
+        values["water_deposit_rate"] = rate
+        values["water_deposit_basis"] = basis
+        display["water"] = str((rate * basis).quantize(Decimal("0.01")))
+        display["water_rate"] = str(rate)
+        display["water_basis"] = str(basis)
+
+    for kind in ("garbage", "electricity", "service_charge"):
+        col = OPTIONAL_DEPOSITS[kind][0]
+        if col in amounts:
+            values[col] = amounts[col]
+            display[kind] = str(amounts[col].quantize(Decimal("0.01")))
+
+    # Same rule as the lease form: the property must offer the deposit.
+    settings = property_settings or {}
+    for kind, (field_name, switch, label) in OPTIONAL_DEPOSITS.items():
+        if kind in display and not settings.get(switch):
+            col = "water_deposit_rate" if kind == "water" else field_name
+            return None, {}, f"{col}: {label} isn't switched on for {property_name}"
+
+    return values, display, ""
+
+
+def _load_property_deposit_settings(db: Session, organization_id: str) -> dict:
+    """property_id -> {offers_*_deposit: bool} for the optional deposit check."""
+    switches = [v[1] for v in OPTIONAL_DEPOSITS.values()]
+    out = {}
+    for prop in db.query(Property).filter(Property.organization_id == organization_id).all():
+        out[prop.id] = {sw: bool(getattr(prop, sw, False)) for sw in switches}
+    return out
+
+
 def _validate_lease_row(
     row: dict,
     row_number: int,
@@ -888,6 +986,7 @@ def _validate_lease_row(
     unit_lookup: dict[tuple[str, str], str],
     active_lease_unit_ids: set[str],
     seen_lease_unit_ids_in_csv: set[str],
+    property_deposit_settings: Optional[dict] = None,
 ) -> tuple[Optional[dict], str, str]:
     property_name = _clean(row.get("property_name"))
     unit_name = _clean(row.get("unit"))
@@ -901,6 +1000,7 @@ def _validate_lease_row(
     identifier = f"{unit_name} @ {property_name}" if unit_name and property_name else (unit_name or property_name or f"(row {row_number})")
 
     lease_fields = [property_name, unit_name, rent_amount_raw, deposit_amount_raw, start_date_raw, end_date_raw, billing_day_raw, lease_status_raw]
+    lease_fields += [_clean(row.get(h)) for h in OPTIONAL_DEPOSIT_HEADERS]
     if not any(lease_fields):
         return None, identifier, ""
 
@@ -969,6 +1069,14 @@ def _validate_lease_row(
     if unit_id in active_lease_unit_ids or unit_id in seen_lease_unit_ids_in_csv:
         return None, identifier, f"Unit {unit_name} already has an active lease"
 
+    optional_values, optional_display, deposit_error = _parse_optional_deposits(
+        row,
+        (property_deposit_settings or {}).get(property_id),
+        property_name,
+    )
+    if deposit_error:
+        return None, identifier, deposit_error
+
     return {
         "unit_id": unit_id,
         "unit_name": f"{unit_name} @ {property_name}",
@@ -978,6 +1086,9 @@ def _validate_lease_row(
         "end_date": end_date,
         "billing_day": billing_day,
         "status": lease_status,
+        "property_id": property_id,
+        "optional_values": optional_values,
+        "optional_display": optional_display,
     }, identifier, ""
 
 
@@ -1004,22 +1115,18 @@ def _create_lease_for_row(
     db.add(lease)
     db.flush()
 
-    deposit_amt = float(lease_data["deposit_amount"] or 0)
-    if deposit_amt > 0:
-        today = date.today()
-        deposit_charge = Charge(
-            id=str(uuid.uuid4()),
-            organization_id=organization_id,
-            lease_id=lease.id,
-            amount=deposit_amt,
-            amount_paid=0,
-            charge_type="deposit",
-            due_date=today,
-            billing_month=today,
-            status="pending",
-        )
-        db.add(deposit_charge)
-        db.flush()
+    # Base deposit + Bundle 4 optional deposits, created by the same code the
+    # lease form uses (charge_type "deposit", one charge per filled kind).
+    prop = db.query(Property).filter(Property.id == lease_data["property_id"]).first()
+    created = create_lease_deposit_charges(
+        db,
+        lease=lease,
+        prop=prop,
+        org_id=organization_id,
+        base_amount=lease_data["deposit_amount"] or Decimal("0"),
+        optional_values=lease_data.get("optional_values") or {},
+    )
+    if created:
         recompute_lease_settlement(db, lease.id)
 
     create_inspection_for_lease(
@@ -1117,6 +1224,7 @@ def parse_and_import_tenants(
     # ── Pre-fetch units / properties for lease resolution ───────────────
     unit_lookup: dict[tuple[str, str], str] = {}
     property_name_to_id: dict[str, str] = {}
+    property_deposit_settings: dict = {}
     if lease_mode:
         for (pid, pname) in (
             db.query(Property.id, Property.name)
@@ -1137,6 +1245,7 @@ def parse_and_import_tenants(
             unit_id for (unit_id,) in
             db.query(Lease.unit_id).filter(Lease.status == "active").all()
         }
+        property_deposit_settings = _load_property_deposit_settings(db, organization_id)
 
     # ── Duplicates within the CSV ──────────────────────────────────────
     seen_phone_in_csv: set[str] = set()
@@ -1177,6 +1286,7 @@ def parse_and_import_tenants(
             lease_data, lease_identifier, lease_error = _validate_lease_row(
                 row, i, property_name_to_id, unit_lookup,
                 active_lease_unit_ids, seen_lease_unit_ids_in_csv,
+                property_deposit_settings,
             )
             if lease_error:
                 result.skipped.append(RowResult(i, identifier, lease_error))
@@ -1233,6 +1343,7 @@ def parse_and_import_tenants(
                 billing_day=str(lease_data["billing_day"]),
                 lease_status=lease_data["status"],
                 status="ready",
+                optional_deposits=lease_data.get("optional_display") or {},
             ))
         else:
             result.imported.append(RowResult(
@@ -1274,6 +1385,7 @@ def build_tenant_preview(
                     "end_date": "",
                     "billing_day": "",
                     "lease_status": "",
+                    "optional_deposits": {},
                 }
             ],
         }
@@ -1298,6 +1410,7 @@ def build_tenant_preview(
                     "end_date": "",
                     "billing_day": "",
                     "lease_status": "",
+                    "optional_deposits": {},
                 }
             ],
         }
@@ -1324,6 +1437,7 @@ def build_tenant_preview(
                         "end_date": "",
                         "billing_day": "",
                         "lease_status": "",
+                        "optional_deposits": {},
                     }
                 ],
             }
@@ -1377,6 +1491,7 @@ def build_tenant_preview(
     unit_lookup: dict[tuple[str, str], str] = {}
     property_name_to_id: dict[str, str] = {}
     active_lease_unit_ids: set[str] = set()
+    property_deposit_settings: dict = {}
     if lease_mode:
         for (pid, pname) in (
             db.query(Property.id, Property.name)
@@ -1397,6 +1512,7 @@ def build_tenant_preview(
             unit_id for (unit_id,) in
             db.query(Lease.unit_id).filter(Lease.status == "active").all()
         }
+        property_deposit_settings = _load_property_deposit_settings(db, organization_id)
 
     seen_phone_in_csv: set[str] = set()
     seen_alt_phone_in_csv: set[str] = set()
@@ -1434,6 +1550,7 @@ def build_tenant_preview(
                 "end_date": "",
                 "billing_day": "",
                 "lease_status": "",
+                "optional_deposits": {},
             })
             continue
 
@@ -1443,6 +1560,7 @@ def build_tenant_preview(
             lease_data, lease_identifier, lease_error = _validate_lease_row(
                 row, i, property_name_to_id, unit_lookup,
                 active_lease_unit_ids, seen_lease_unit_ids_in_csv,
+                property_deposit_settings,
             )
             if lease_error:
                 rows.append({
@@ -1458,6 +1576,7 @@ def build_tenant_preview(
                     "end_date": "",
                     "billing_day": "",
                     "lease_status": "",
+                    "optional_deposits": {},
                 })
                 phone_hash = blind_index(phone)
                 alt_phone_hash = blind_index(tenant_data["alternative_phone"]) if tenant_data["alternative_phone"] else None
@@ -1500,6 +1619,7 @@ def build_tenant_preview(
             "end_date": lease_data["end_date"].isoformat() if lease_data and lease_data["end_date"] else "",
             "billing_day": str(lease_data["billing_day"]) if lease_data else "",
             "lease_status": lease_data["status"] if lease_data else "",
+            "optional_deposits": (lease_data.get("optional_display") or {}) if lease_data else {},
         })
 
     ready_count = sum(1 for r in rows if r["status"] == "ready")
