@@ -18,7 +18,7 @@
 
 ---
 
-## Bundle 1 — Edit an existing transaction
+## Bundle 1 — Edit an existing transaction ✅ (shipped 2026-12-11)
 
 Correct a transaction (payment, charge, or expense) that was recorded wrong, before a statement goes out. Only Finance and Landlord users may do this. Every edit writes a standard activity-log entry the landlord already reads, so the correction is visible and auditable.
 
@@ -48,6 +48,7 @@ Payments and charges can be created and listed, but neither has an edit endpoint
 ### Depends on
 
 - Blocks: nothing. Can ship first.
+**Shipped:** commit 65434fb, deployed to production 2026-12-11
 
 ---
 
