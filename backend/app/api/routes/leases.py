@@ -6,6 +6,13 @@
 #   - enrich_lease adds property_id, transferred_from_lease_id and
 #     transferred_to_lease_id, and works out deposit_outstanding across the
 #     tenancy chain (the deposit charge may sit on an earlier lease).
+#
+# Bundle 3 (Dec 2026) — optional per-type deposits:
+#   - create: base deposit is required (0 allowed); optional water / garbage /
+#     electricity / service-charge deposits each get their own deposit charge
+#   - update: optional deposits can be changed or cleared (see deposit_service)
+#   - enrich_lease returns the optional deposit fields and the property's
+#     deposit switches, so the edit form knows what to offer
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, UploadFile, File
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -28,6 +35,15 @@ from app.services.audit_service import log_action
 from app.services.inspection_service import create_inspection_for_lease
 from app.services.billing_service import recompute_lease_settlement, deposit_remaining
 from app.services.lease_transfer_service import transfer_lease, TransferError
+from app.services.deposit_service import (
+    DepositError,
+    OPTIONAL_INPUT_FIELDS,
+    validate_base_deposit,
+    create_lease_deposit_charges,
+    update_lease_optional_deposits,
+    lease_deposit_fields,
+    property_deposit_settings,
+)
 from app.services.expense_service import get_pm_property_ids
 from app.core.roles import LANDLORD, PROPERTY_MANAGER
 from app.services.messaging import notify_lease_created
@@ -128,6 +144,9 @@ def enrich_lease(lease, db):
             "inspection_date": move_out_inspection.inspection_date,
         } if move_out_inspection else None,
         "custom_fields": lease.custom_fields or [],
+        # Bundle 3: optional deposits on this lease + what the property offers.
+        **lease_deposit_fields(lease),
+        "deposit_settings": property_deposit_settings(prop) if prop else {},
     }
 
 
@@ -178,6 +197,15 @@ def create_lease(
     if existing:
         raise HTTPException(status_code=400, detail="Unit already has an active lease")
 
+    prop = db.query(Property).filter(Property.id == unit.property_id).first()
+
+    # Bundle 3: base deposit is required (0 allowed). Checked before anything
+    # is written so a bad value never leaves a half-made lease.
+    try:
+        base_deposit = validate_base_deposit(payload.deposit_amount)
+    except DepositError as e:
+        raise HTTPException(status_code=400, detail=e.message)
+
     # Create the lease
     lease = Lease(
         id=str(uuid.uuid4()),
@@ -188,7 +216,7 @@ def create_lease(
         end_date=payload.end_date,
         move_in_date=payload.move_in_date or payload.start_date,
         rent_amount=payload.rent_amount,
-        deposit_amount=payload.deposit_amount or 0,
+        deposit_amount=base_deposit,
         billing_day=payload.billing_day or 1,
         signed_on_behalf_of=payload.signed_on_behalf_of,
         status="active",
@@ -198,28 +226,26 @@ def create_lease(
     db.add(lease)
     db.flush()
 
-    # ─── Sprint 6.2 (#7): one-time security deposit charge ───
-    # If the lease carries a deposit, create a single deposit-type charge due
-    # immediately (today). It's kept separate from rent charges so dashboards
-    # never count deposit money as rent collected. recompute_lease_settlement
-    # then applies any deposit payments to it (there are none yet at creation,
-    # but this keeps the charge status correct).
-    deposit_amt = float(payload.deposit_amount or 0)
-    if deposit_amt > 0:
-        today = date.today()
-        deposit_charge = Charge(
-            id=str(uuid.uuid4()),
-            organization_id=org_id,
-            lease_id=lease.id,
-            amount=deposit_amt,
-            amount_paid=0,
-            charge_type="deposit",
-            due_date=today,
-            billing_month=today,
-            status="pending",
+    # ─── Deposit charges ───
+    # Sprint 6.2 (#7): one base deposit charge when the base deposit is above
+    # zero, kept separate from rent so dashboards never count deposit money as
+    # rent collected.
+    # Bundle 3: plus one charge per filled optional deposit (water, garbage,
+    # electricity, service charge). Blank optional fields create nothing.
+    optional_values = payload.dict(include=set(OPTIONAL_INPUT_FIELDS), exclude_unset=True)
+    try:
+        created_deposits = create_lease_deposit_charges(
+            db,
+            lease=lease,
+            prop=prop,
+            org_id=org_id,
+            base_amount=base_deposit,
+            optional_values=optional_values,
         )
-        db.add(deposit_charge)
-        db.flush()
+    except DepositError as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=e.message)
+    if created_deposits:
         recompute_lease_settlement(db, lease.id)
 
     # Auto-create draft move-in inspection
@@ -244,7 +270,8 @@ def create_lease(
             "tenant": tenant.full_name,
             "unit": unit.name,
             "rent_amount": payload.rent_amount,
-            "deposit_amount": deposit_amt,
+            "deposit_amount": float(base_deposit),
+            "optional_deposits": {k: v for k, v in created_deposits.items() if k != "base"},
             "start_date": str(payload.start_date),
             "auto_created_inspection_id": inspection.id,
         },
@@ -356,8 +383,41 @@ def update_lease(
     }
 
     update_data = payload.dict(exclude_unset=True)
+
+    # Bundle 3: optional deposits go through deposit_service (charges, paid
+    # checks); everything else is set on the lease as before.
+    deposit_values = {k: update_data.pop(k) for k in list(update_data) if k in OPTIONAL_INPUT_FIELDS}
+
     for key, value in update_data.items():
         setattr(lease, key, value)
+
+    deposit_old, deposit_new = {}, {}
+    if deposit_values:
+        unit = db.query(Unit).filter(Unit.id == lease.unit_id).first()
+        prop = db.query(Property).filter(Property.id == unit.property_id).first() if unit else None
+        try:
+            deposit_old, deposit_new = update_lease_optional_deposits(
+                db,
+                lease=lease,
+                prop=prop,
+                org_id=membership.organization_id,
+                values=deposit_values,
+            )
+        except DepositError as e:
+            db.rollback()
+            raise HTTPException(status_code=400, detail=e.message)
+        if deposit_new or deposit_old:
+            recompute_lease_settlement(db, lease.id)
+            old_values.update(deposit_old)
+
+    if not update_data and not deposit_new and not deposit_old:
+        return enrich_lease(lease, db)
+
+    changed = {k: str(v) for k, v in update_data.items()}
+    changed.update(deposit_new)
+    description = f"Updated lease {lease.id}"
+    if deposit_new or deposit_old:
+        description = f"Updated lease {lease.id} (deposits changed)"
 
     log_action(
         db=db,
@@ -366,9 +426,9 @@ def update_lease(
         action="update",
         entity_type="lease",
         entity_id=lease.id,
-        description=f"Updated lease {lease.id}",
+        description=description,
         old_values=old_values,
-        new_values={k: str(v) for k, v in update_data.items()},
+        new_values=changed,
     )
 
     db.commit()

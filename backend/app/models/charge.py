@@ -21,10 +21,16 @@ class Charge(Base):
 
     # Sprint 6.2 (#7): distinguishes rent from a one-time security deposit.
     # "rent" (default) — recurring monthly rent charges.
-    # "deposit" — the one-time refundable security deposit created at lease start.
+    # "deposit" — a one-time refundable deposit created at lease start.
     # Dashboards sum rent-only for expected/collected/outstanding so deposits
     # never inflate rent figures; deposits are reported separately.
     charge_type = Column(String, nullable=False, default="rent")
+
+    # Bundle 3: which deposit this is, only set when charge_type == "deposit".
+    # "base" (the main security deposit), "water", "garbage", "electricity",
+    # "service_charge". All kinds stay charge_type "deposit", so deposit
+    # payments, transfers and move-out reconciliation treat them the same way.
+    deposit_kind = Column(String, nullable=True)
 
     due_date = Column(Date, nullable=False)
     billing_month = Column(Date, nullable=False)

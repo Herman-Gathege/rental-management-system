@@ -1,4 +1,9 @@
 #backend\app\api\routes\properties.py
+#
+# Bundle 3 (Dec 2026): each property carries four switches for the optional
+# deposits its leases may charge (water, garbage, electricity, service
+# charge). All off by default; the landlord turns them on with PUT
+# /properties/{id}. Every property response includes them.
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -25,6 +30,28 @@ class PropertyUpdate(BaseModel):
     address: Optional[str] = None
     city: Optional[str] = None
     country: Optional[str] = None
+    # Bundle 3: optional deposit switches
+    offers_water_deposit: Optional[bool] = None
+    offers_garbage_deposit: Optional[bool] = None
+    offers_electricity_deposit: Optional[bool] = None
+    offers_service_charge_deposit: Optional[bool] = None
+
+
+DEPOSIT_SWITCHES = (
+    "offers_water_deposit",
+    "offers_garbage_deposit",
+    "offers_electricity_deposit",
+    "offers_service_charge_deposit",
+)
+
+
+def property_dict(p):
+    return {
+        "id": p.id, "name": p.name, "address": p.address, "city": p.city,
+        "country": p.country, "organization_id": p.organization_id,
+        "created_at": p.created_at,
+        **{k: bool(getattr(p, k, False)) for k in DEPOSIT_SWITCHES},
+    }
 
 
 def get_user_org_membership(user, db):
@@ -77,7 +104,7 @@ def list_properties(current_user: User = Depends(get_current_user), db: Session 
             Property.organization_id == org_id, Property.id.in_(assigned_ids)
         ).all()
 
-    return [{"id": p.id, "name": p.name, "address": p.address, "city": p.city, "country": p.country, "organization_id": p.organization_id, "created_at": p.created_at} for p in properties]
+    return [property_dict(p) for p in properties]
 
 
 @router.get("/{property_id}")
@@ -101,7 +128,7 @@ def get_property(property_id: str, current_user: User = Depends(get_current_user
         if user:
             finance_list.append({"user_id": user.id, "email": user.email})
 
-    return {"id": prop.id, "name": prop.name, "address": prop.address, "city": prop.city, "country": prop.country, "organization_id": prop.organization_id, "created_at": prop.created_at, "managers": manager_list, "finance_managers": finance_list}
+    return {**property_dict(prop), "managers": manager_list, "finance_managers": finance_list}
 
 
 @router.put("/{property_id}")
@@ -112,14 +139,19 @@ def update_property(property_id: str, payload: PropertyUpdate, current_user: Use
     prop = db.query(Property).filter(Property.id == property_id, Property.organization_id == membership.organization_id).first()
     if not prop:
         raise HTTPException(status_code=404, detail="Property not found")
-    old_values = {"name": prop.name, "address": prop.address, "city": prop.city, "country": prop.country}
+    old_values = {"name": prop.name, "address": prop.address, "city": prop.city, "country": prop.country,
+                  **{k: bool(getattr(prop, k, False)) for k in DEPOSIT_SWITCHES}}
     update_data = payload.dict(exclude_unset=True)
+    # A switch sent as null means "leave as is", not "off".
+    for k in DEPOSIT_SWITCHES:
+        if k in update_data and update_data[k] is None:
+            update_data.pop(k)
     for key, value in update_data.items():
         setattr(prop, key, value)
     log_action(db, membership.organization_id, current_user.id, "update", "property", prop.id, f"Updated property: {prop.name}", old_values=old_values, new_values=update_data)
     db.commit()
     db.refresh(prop)
-    return {"id": prop.id, "name": prop.name, "address": prop.address, "city": prop.city, "country": prop.country, "organization_id": prop.organization_id, "created_at": prop.created_at}
+    return property_dict(prop)
 
 
 @router.post("/{property_id}/assign-manager")

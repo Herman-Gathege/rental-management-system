@@ -156,6 +156,14 @@ def transfer_lease(
         # Same deposit, shown on the new lease. NO new deposit charge: the
         # existing one settles across the tenancy chain.
         deposit_amount=old.deposit_amount or 0,
+        # Bundle 3: optional deposits carry over the same way — shown on the
+        # new lease, settled through the existing charges on the chain.
+        water_deposit=old.water_deposit,
+        water_deposit_rate=old.water_deposit_rate,
+        water_deposit_basis=old.water_deposit_basis,
+        garbage_deposit=old.garbage_deposit,
+        electricity_deposit=old.electricity_deposit,
+        service_charge_deposit=old.service_charge_deposit,
         billing_day=old.billing_day or 1,
         signed_on_behalf_of=old.signed_on_behalf_of,
         status="active",

@@ -1,16 +1,32 @@
 //frontend\src\features\leases\CreateLease.jsx
+//
+// Bundle 3 (Dec 2026):
+//   - Base deposit is required (0 allowed for no deposit).
+//   - "Optional deposits" section: water (rate x basis), garbage, electricity
+//     and service charge. Only the ones switched on for the selected unit's
+//     property are shown; the section is hidden when none are.
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { createLease, uploadSignedLease } from "../../api/leases";
 import { getUnits } from "../../api/units";
 import { getTenants } from "../../api/tenants";
+import { getProperties } from "../../api/properties";
 import CollapsibleSection from "../../components/CollapsibleSection";
+
+const OPTIONAL_DEPOSITS = [
+  { field: "garbage_deposit", switch: "offers_garbage_deposit", label: "Garbage deposit" },
+  { field: "electricity_deposit", switch: "offers_electricity_deposit", label: "Electricity deposit" },
+  { field: "service_charge_deposit", switch: "offers_service_charge_deposit", label: "Service charge deposit" },
+];
+
+const toNum = (v) => (v === "" || v === null || v === undefined ? null : Number(v));
 
 export default function CreateLease() {
   const navigate = useNavigate();
 
   const [units, setUnits] = useState([]);
   const [tenants, setTenants] = useState([]);
+  const [properties, setProperties] = useState([]);
 
   const [form, setForm] = useState({
     unit_id: "",
@@ -23,6 +39,12 @@ export default function CreateLease() {
     billing_day: "1",
     signed_on_behalf_of: "",
     custom_fields: [],
+    // Bundle 3: optional deposits (blank = not charged)
+    water_deposit_rate: "",
+    water_deposit_basis: "",
+    garbage_deposit: "",
+    electricity_deposit: "",
+    service_charge_deposit: "",
   });
 
   // Optional signed lease PDF — uploaded after the lease is created
@@ -35,10 +57,14 @@ export default function CreateLease() {
   useEffect(() => {
     const fetch = async () => {
       try {
-        const [unitData, tenantData] = await Promise.all([
+        const [unitData, tenantData, propertyData] = await Promise.all([
           getUnits(),
           getTenants(),
+          // Deposit switches live on the property. If this fails, the form
+          // still works with no optional deposits offered.
+          getProperties().catch(() => []),
         ]);
+        setProperties(propertyData || []);
         // Only show vacant active units
         setUnits(
           unitData.filter(
@@ -75,6 +101,43 @@ export default function CreateLease() {
   };
 
   const termYears = computeTermYears();
+
+  /* Bundle 3: which optional deposits the selected unit's property offers */
+  const selectedUnit = units.find((u) => u.id === form.unit_id);
+  const selectedProperty = selectedUnit
+    ? properties.find((p) => p.id === selectedUnit.property_id)
+    : null;
+  const offersWater = !!selectedProperty?.offers_water_deposit;
+  const offeredOthers = OPTIONAL_DEPOSITS.filter((d) => selectedProperty?.[d.switch]);
+  const showOptional = offersWater || offeredOthers.length > 0;
+
+  const waterRate = toNum(form.water_deposit_rate);
+  const waterBasis = toNum(form.water_deposit_basis);
+  const waterAmount = waterRate > 0 && waterBasis > 0 ? waterRate * waterBasis : null;
+
+  const baseDepositMissing = form.deposit_amount === "";
+
+  // Returns an error message, or "" when the deposit fields are fine.
+  const depositError = () => {
+    const base = toNum(form.deposit_amount);
+    if (base === null) {
+      return "Base deposit is required. Enter 0 if this tenant pays no base deposit.";
+    }
+    if (Number.isNaN(base) || base < 0) return "Base deposit can't be negative.";
+    if (offersWater) {
+      if ((waterRate !== null && waterRate < 0) || (waterBasis !== null && waterBasis < 0)) {
+        return "Water rate and basis can't be negative.";
+      }
+      if ((waterRate > 0) !== (waterBasis > 0) && (waterRate || waterBasis)) {
+        return "Water deposit needs both a rate and a basis, or leave both blank.";
+      }
+    }
+    for (const d of offeredOthers) {
+      const v = toNum(form[d.field]);
+      if (v !== null && (Number.isNaN(v) || v < 0)) return `${d.label} can't be negative.`;
+    }
+    return "";
+  };
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -120,6 +183,11 @@ export default function CreateLease() {
 
   const handleSubmit = async () => {
     setError("");
+    const depositMsg = depositError();
+    if (depositMsg) {
+      setError(depositMsg);
+      return;
+    }
     setSubmitting(true);
 
     try {
@@ -130,13 +198,22 @@ export default function CreateLease() {
         end_date: form.end_date || null,
         move_in_date: form.move_in_date || form.start_date,
         rent_amount: parseFloat(form.rent_amount),
-        deposit_amount: form.deposit_amount
-          ? parseFloat(form.deposit_amount)
-          : 0,
+        deposit_amount: parseFloat(form.deposit_amount),
         billing_day: parseInt(form.billing_day),
         signed_on_behalf_of: form.signed_on_behalf_of || null,
         custom_fields: form.custom_fields,
       };
+
+      // Bundle 3: send only the optional deposits this property offers and
+      // the landlord filled in. Blank = not charged.
+      if (offersWater && waterAmount) {
+        payload.water_deposit_rate = waterRate;
+        payload.water_deposit_basis = waterBasis;
+      }
+      offeredOthers.forEach((d) => {
+        const v = toNum(form[d.field]);
+        if (v && v > 0) payload[d.field] = v;
+      });
 
       // Step 1: create the lease
       const lease = await createLease(payload);
@@ -252,18 +329,84 @@ export default function CreateLease() {
             />
           </div>
           <div className="form-group">
-            <label htmlFor="deposit_amount">Security Deposit (KES)</label>
+            <label htmlFor="deposit_amount">
+              Base Deposit (KES) <span className="error-text">*</span>
+            </label>
             <input
               id="deposit_amount"
               name="deposit_amount"
               className="input"
               type="number"
-              placeholder="0"
+              min="0"
+              placeholder="Required — enter 0 if none"
               value={form.deposit_amount}
               onChange={handleChange}
+              required
             />
           </div>
         </div>
+
+        {/* ─── Optional deposits (Bundle 3) ─── */}
+        {showOptional && (
+          <div className="card mt-md">
+            <h3>Optional deposits</h3>
+            <p className="text-sm text-muted">
+              Offered on {selectedProperty?.name}. Fill only the ones this
+              tenant pays; blank fields create no charge.
+            </p>
+
+            {offersWater && (
+              <div className="form-group">
+                <label>Water deposit</label>
+                <div className="two-col">
+                  <input
+                    name="water_deposit_rate"
+                    className="input"
+                    type="number"
+                    min="0"
+                    placeholder="Rate per unit (KES)"
+                    value={form.water_deposit_rate}
+                    onChange={handleChange}
+                  />
+                  <input
+                    name="water_deposit_basis"
+                    className="input"
+                    type="number"
+                    min="0"
+                    placeholder="Basis (units)"
+                    value={form.water_deposit_basis}
+                    onChange={handleChange}
+                  />
+                </div>
+                <p className="text-sm text-muted">
+                  {waterAmount
+                    ? `Water deposit: KES ${waterAmount.toLocaleString()} (${waterRate.toLocaleString()} × ${waterBasis.toLocaleString()})`
+                    : "Rate × basis. Leave both blank for no water deposit."}
+                </p>
+              </div>
+            )}
+
+            {offeredOthers.length > 0 && (
+              <div className="two-col">
+                {offeredOthers.map((d) => (
+                  <div className="form-group" key={d.field}>
+                    <label htmlFor={d.field}>{d.label} (KES)</label>
+                    <input
+                      id={d.field}
+                      name={d.field}
+                      className="input"
+                      type="number"
+                      min="0"
+                      placeholder="Blank = not charged"
+                      value={form[d.field]}
+                      onChange={handleChange}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="form-group">
           <label htmlFor="billing_day">Billing Day (day of month)</label>
@@ -499,11 +642,17 @@ export default function CreateLease() {
               !form.unit_id ||
               !form.tenant_id ||
               !form.start_date ||
-              !form.rent_amount
+              !form.rent_amount ||
+              baseDepositMissing
             }
           >
             {submitting ? "Creating..." : "Create Lease"}
           </button>
+          {baseDepositMissing && form.unit_id && form.tenant_id && (
+            <span className="text-sm text-muted" style={{ alignSelf: "center" }}>
+              Enter a base deposit (0 if none) to continue.
+            </span>
+          )}
           <button
             className="btn btn-secondary"
             onClick={() => navigate("/owner/leases")}

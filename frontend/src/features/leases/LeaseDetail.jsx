@@ -9,6 +9,12 @@
 //     page, a property manager on the new lease.
 //   - Banners linking a transferred lease to the lease that replaced it, and
 //     a new lease back to the one it came from.
+//
+// Bundle 3 (Dec 2026) — optional deposits:
+//   - "Deposits" card listing the base deposit and any optional water /
+//     garbage / electricity / service-charge deposits on this lease.
+//   - Landlord + Property Manager can change or clear the optional ones on an
+//     active lease. The server refuses going below what's already been paid.
 import { useState, useEffect } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
@@ -18,6 +24,7 @@ import {
   initiateMoveOut,
   uploadSignedLease,
   transferLease,
+  updateLease,
 } from "../../api/leases";
 import { getUnits } from "../../api/units";
 
@@ -31,6 +38,208 @@ const todayLocal = () => {
 };
 
 const money = (v) => `KES ${Number(v || 0).toLocaleString()}`;
+
+/* ─── Deposits card (Bundle 3) ────────────────────────────────────── */
+
+const OPTIONAL_DEPOSITS = [
+  { kind: "water", field: "water_deposit", switch: "offers_water_deposit", label: "Water deposit" },
+  { kind: "garbage", field: "garbage_deposit", switch: "offers_garbage_deposit", label: "Garbage deposit" },
+  { kind: "electricity", field: "electricity_deposit", switch: "offers_electricity_deposit", label: "Electricity deposit" },
+  { kind: "service_charge", field: "service_charge_deposit", switch: "offers_service_charge_deposit", label: "Service charge deposit" },
+];
+
+const blankIfNull = (v) => (v === null || v === undefined ? "" : String(v));
+const numOrNull = (v) => (v === "" || v === null || v === undefined ? null : Number(v));
+
+function DepositsCard({ lease, canEdit, onSaved }) {
+  const settings = lease.deposit_settings || {};
+  // Show a deposit if the property offers it, or if this lease already has it
+  // (the switch may have been turned off after the lease was created).
+  const visible = OPTIONAL_DEPOSITS.filter(
+    (d) => settings[d.switch] || (lease[d.field] !== null && lease[d.field] !== undefined),
+  );
+
+  const initial = () => ({
+    water_deposit_rate: blankIfNull(lease.water_deposit_rate),
+    water_deposit_basis: blankIfNull(lease.water_deposit_basis),
+    garbage_deposit: blankIfNull(lease.garbage_deposit),
+    electricity_deposit: blankIfNull(lease.electricity_deposit),
+    service_charge_deposit: blankIfNull(lease.service_charge_deposit),
+  });
+
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setForm(initial());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lease]);
+
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const waterRate = numOrNull(form.water_deposit_rate);
+  const waterBasis = numOrNull(form.water_deposit_basis);
+  const waterAmount = waterRate > 0 && waterBasis > 0 ? waterRate * waterBasis : null;
+
+  // Only send what changed, so untouched deposits are left alone.
+  const buildPayload = () => {
+    const p = {};
+    if (
+      numOrNull(form.water_deposit_rate) !== numOrNull(lease.water_deposit_rate) ||
+      numOrNull(form.water_deposit_basis) !== numOrNull(lease.water_deposit_basis)
+    ) {
+      p.water_deposit_rate = numOrNull(form.water_deposit_rate);
+      p.water_deposit_basis = numOrNull(form.water_deposit_basis);
+    }
+    ["garbage_deposit", "electricity_deposit", "service_charge_deposit"].forEach((k) => {
+      if (numOrNull(form[k]) !== numOrNull(lease[k])) p[k] = numOrNull(form[k]);
+    });
+    return p;
+  };
+
+  const validate = () => {
+    const vals = Object.values(form).map(numOrNull).filter((v) => v !== null);
+    if (vals.some((v) => Number.isNaN(v))) return "Deposit amounts must be numbers.";
+    if (vals.some((v) => v < 0)) return "Deposit amounts can't be negative.";
+    if ((waterRate > 0) !== (waterBasis > 0) && (waterRate || waterBasis)) {
+      return "Water deposit needs both a rate and a basis, or leave both blank.";
+    }
+    return "";
+  };
+
+  const handleSave = async () => {
+    const msg = validate();
+    if (msg) {
+      setError(msg);
+      return;
+    }
+    const payload = buildPayload();
+    if (Object.keys(payload).length === 0) {
+      setEditing(false);
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await updateLease(lease.id, payload);
+      setEditing(false);
+      onSaved && onSaved();
+    } catch (err) {
+      setError(err.response?.data?.detail || "Failed to update deposits");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const canEditHere = canEdit && lease.status === "active" && visible.length > 0;
+
+  return (
+    <div className="card detail-card">
+      <div className="flex items-center justify-between">
+        <h3>Deposits</h3>
+        {canEditHere && !editing && (
+          <button className="btn btn-secondary btn-sm" onClick={() => setEditing(true)}>
+            Edit optional deposits
+          </button>
+        )}
+      </div>
+
+      {error && <div className="error-text">{error}</div>}
+
+      {!editing ? (
+        <table className="properties-table mt-sm">
+          <tbody>
+            <tr>
+              <td>Base deposit</td>
+              <td className="text-bold">{money(lease.deposit_amount)}</td>
+            </tr>
+            {visible.map((d) => (
+              <tr key={d.kind}>
+                <td>
+                  {d.label}
+                  {d.kind === "water" && lease.water_deposit_rate != null && (
+                    <div className="text-sm text-muted">
+                      {money(lease.water_deposit_rate)} per unit × {Number(lease.water_deposit_basis).toLocaleString()}
+                    </div>
+                  )}
+                </td>
+                <td className="text-bold">
+                  {lease[d.field] != null ? money(lease[d.field]) : <span className="text-muted">Not charged</span>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <div className="mt-sm">
+          {visible.some((d) => d.kind === "water") && (
+            <div className="form-group">
+              <label>Water deposit</label>
+              <div className="two-col">
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  placeholder="Rate per unit (KES)"
+                  value={form.water_deposit_rate}
+                  onChange={set("water_deposit_rate")}
+                />
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  placeholder="Basis (units)"
+                  value={form.water_deposit_basis}
+                  onChange={set("water_deposit_basis")}
+                />
+              </div>
+              <p className="text-sm text-muted">
+                {waterAmount ? `Water deposit: ${money(waterAmount)}` : "Leave both blank for no water deposit."}
+              </p>
+            </div>
+          )}
+          {visible
+            .filter((d) => d.kind !== "water")
+            .map((d) => (
+              <div className="form-group" key={d.kind}>
+                <label>{d.label} (KES)</label>
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  placeholder="Blank = not charged"
+                  value={form[d.field]}
+                  onChange={set(d.field)}
+                />
+              </div>
+            ))}
+          <p className="text-sm text-muted">
+            Clearing a deposit removes its charge only if nothing has been paid
+            on it. A deposit can't be lowered below what has already been paid.
+          </p>
+          <div className="flex gap-sm mt-md">
+            <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
+              {saving ? "Saving..." : "Save deposits"}
+            </button>
+            <button
+              className="btn btn-secondary"
+              type="button"
+              onClick={() => {
+                setForm(initial());
+                setError("");
+                setEditing(false);
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /* ─── Transfer dialog ─────────────────────────────────────────────── */
 
@@ -459,7 +668,7 @@ export default function LeaseDetail() {
             </div>
           </div>
           <div>
-            <div className="text-sm text-muted">Security Deposit</div>
+            <div className="text-sm text-muted">Base Deposit</div>
             <div className="text-bold">
               KES {Number(lease.deposit_amount).toLocaleString()}
             </div>
@@ -618,6 +827,9 @@ export default function LeaseDetail() {
           )}
         </div>
       </div>
+
+      {/* ─── Deposits (Bundle 3) ─── */}
+      <DepositsCard lease={lease} canEdit={canTransfer} onSaved={fetchLease} />
 
       {/* ─── Transfer action (Bundle 2 — landlord + property manager) ─── */}
       {lease.status === "active" && canTransfer && (

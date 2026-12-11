@@ -8,7 +8,10 @@ export const createProperty = async (payload) => {
   return data;
 };
 
-/* LIST all properties for current org */
+/* LIST all properties for current org
+   Bundle 3: each property includes offers_water_deposit,
+   offers_garbage_deposit, offers_electricity_deposit and
+   offers_service_charge_deposit. */
 export const getProperties = async () => {
   const { data } = await API.get("/properties/");
   return data;
@@ -17,6 +20,15 @@ export const getProperties = async () => {
 /* GET single property details */
 export const getProperty = async (propertyId) => {
   const { data } = await API.get(`/properties/${propertyId}`);
+  return data;
+};
+
+/* UPDATE a property (landlord only)
+   payload: any of { name, address, city, country,
+                     offers_water_deposit, offers_garbage_deposit,
+                     offers_electricity_deposit, offers_service_charge_deposit } */
+export const updateProperty = async (propertyId, payload) => {
+  const { data } = await API.put(`/properties/${propertyId}`, payload);
   return data;
 };
 

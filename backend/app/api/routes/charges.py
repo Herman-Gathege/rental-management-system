@@ -20,6 +20,7 @@ from app.schemas.finance import ChargeUpdate
 from app.services.audit_service import log_action
 from app.services.messaging import notify_rent_due_for_charges
 from app.services.billing_service import recompute_lease_settlement, tenancy_lease_ids
+from app.services.deposit_service import deposit_label
 from app.services.finance_scope import assigned_finance_property_ids, lease_ids_for_properties
 
 router = APIRouter(prefix="/charges", tags=["Charges"])
@@ -106,6 +107,9 @@ def enrich_charge(charge, db, credit_cache=None):
         "due_date": charge.due_date, "billing_month": charge.billing_month,
         "status": charge.status,
         "charge_type": ctype,
+        # Bundle 3: which deposit, and a ready-made label ("Water deposit").
+        "deposit_kind": (charge.deposit_kind or "base") if ctype == "deposit" else None,
+        "deposit_label": deposit_label(charge.deposit_kind) if ctype == "deposit" else None,
         "created_at": charge.created_at,
         "updated_at": charge.updated_at,
         "tenant_name": tenant.full_name if tenant else None,

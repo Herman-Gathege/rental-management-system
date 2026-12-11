@@ -134,13 +134,23 @@ class LeaseCreate(BaseModel):
     start_date: date
     end_date: Optional[date] = None
     rent_amount: float
-    deposit_amount: Optional[float] = 0
+    # Bundle 3: base deposit is required on the form. Left Optional here so a
+    # missing value gets a clear 400 message from the route instead of a raw
+    # validation error. 0 is allowed.
+    deposit_amount: Optional[float] = None
     billing_day: Optional[int] = 1
     custom_fields: Optional[list] = []
 
     # New fields
     move_in_date: Optional[date] = None
     signed_on_behalf_of: Optional[str] = None
+
+    # Bundle 3: optional deposits. Blank = not charged. Water is rate x basis.
+    water_deposit_rate: Optional[float] = None
+    water_deposit_basis: Optional[float] = None
+    garbage_deposit: Optional[float] = None
+    electricity_deposit: Optional[float] = None
+    service_charge_deposit: Optional[float] = None
 
 
 class LeaseUpdate(BaseModel):
@@ -150,6 +160,14 @@ class LeaseUpdate(BaseModel):
     move_in_date: Optional[date] = None
     signed_on_behalf_of: Optional[str] = None
     custom_fields: Optional[list] = []
+
+    # Bundle 3: optional deposits. Only the fields sent are changed; send
+    # null (or 0) to clear one. Water: send rate and basis together.
+    water_deposit_rate: Optional[float] = None
+    water_deposit_basis: Optional[float] = None
+    garbage_deposit: Optional[float] = None
+    electricity_deposit: Optional[float] = None
+    service_charge_deposit: Optional[float] = None
 
 
 class LeaseOut(BaseModel):
@@ -162,6 +180,12 @@ class LeaseOut(BaseModel):
     move_in_date: Optional[date] = None
     rent_amount: float
     deposit_amount: Optional[float] = None
+    water_deposit: Optional[float] = None
+    water_deposit_rate: Optional[float] = None
+    water_deposit_basis: Optional[float] = None
+    garbage_deposit: Optional[float] = None
+    electricity_deposit: Optional[float] = None
+    service_charge_deposit: Optional[float] = None
     billing_day: int
     signed_on_behalf_of: Optional[str] = None
     signed_lease_url: Optional[str] = None

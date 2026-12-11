@@ -1,4 +1,6 @@
 //frontend\src\features\billing\Billing.jsx
+// Bundle 3 (Dec 2026): deposit rows show which deposit they are
+// ("Water deposit", "Garbage deposit", ...) from the server's deposit_label.
 import { useEffect, useState } from "react";
 import { generateMonthlyCharges, getCharges } from "../../api/charges";
 import { useProperty } from "../../context/PropertyContext";
@@ -60,6 +62,9 @@ const typeStyle = (t) => ({
   background: t === "deposit" ? "#8b5cf6" : "#2563eb", // purple / blue
 });
 const typeLabel = (c) => c.charge_type || "rent";
+// Text shown in the badge: the specific deposit label when there is one.
+const typeText = (c) =>
+  c.charge_type === "deposit" && c.deposit_label ? c.deposit_label : typeLabel(c);
 
 export default function Billing() {
   const { activeProperty } = useProperty();
@@ -134,7 +139,7 @@ export default function Billing() {
   const filteredCharges = charges.filter((c) => {
     const q = search.trim().toLowerCase();
     if (!q) return true;
-    return [c.tenant_name, c.property_name, c.unit_name, c.status, c.charge_type]
+    return [c.tenant_name, c.property_name, c.unit_name, c.status, c.charge_type, c.deposit_label]
       .some((v) => String(v || "").toLowerCase().includes(q));
   });
   const showingFrom = total === 0 ? 0 : offset + 1;
@@ -235,7 +240,7 @@ export default function Billing() {
                       <span className={`status-pill ${pillClass(c.status)}`}>{c.status}</span>
                     </td>
                     <td>
-                      <span style={typeStyle(typeLabel(c))}>{typeLabel(c)}</span>
+                      <span style={typeStyle(typeLabel(c))}>{typeText(c)}</span>
                     </td>
                     {canEdit && (
                       <td>
@@ -269,7 +274,7 @@ export default function Billing() {
                 </div>
                 <div className="text-sm text-muted">Due: {new Date(c.due_date).toLocaleDateString()}</div>
                 <div className="mt-sm">
-                  <span style={typeStyle(typeLabel(c))}>{typeLabel(c)}</span>
+                  <span style={typeStyle(typeLabel(c))}>{typeText(c)}</span>
                 </div>
                 {canEdit && (
                   <button

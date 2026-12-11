@@ -30,6 +30,18 @@ class Lease(Base):
     deposit_amount = Column(Numeric(12, 2), nullable=True, default=0)
     billing_day = Column(Integer, default=1)
 
+    # ─── Optional deposits (Bundle 3) ───
+    # Blank (NULL) means not charged. Each filled amount has its own deposit
+    # charge (charge_type "deposit", deposit_kind water/garbage/...).
+    # Water is worked out as rate x basis; both inputs are kept so the amount
+    # can be explained later.
+    water_deposit = Column(Numeric(12, 2), nullable=True)
+    water_deposit_rate = Column(Numeric(12, 2), nullable=True)
+    water_deposit_basis = Column(Numeric(12, 2), nullable=True)
+    garbage_deposit = Column(Numeric(12, 2), nullable=True)
+    electricity_deposit = Column(Numeric(12, 2), nullable=True)
+    service_charge_deposit = Column(Numeric(12, 2), nullable=True)
+
     # ─── Signing details ───
     # If the lease is signed by someone acting on behalf of the actual landlord
     # (e.g. "Adam Sirali signing for Erick Sirali"), this records that
