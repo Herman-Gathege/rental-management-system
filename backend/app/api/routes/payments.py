@@ -3,18 +3,18 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 import uuid
-from datetime import date
+from datetime import date, datetime
 
 from app.db.deps import get_db
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_money_role
 from app.models.users import User
 from app.models.organization_member import OrganizationMember
 from app.models.tenant import Tenant
 from app.models.lease import Lease
 from app.models.charge import Charge
 from app.models.payment import Payment
-from app.core.roles import FINANCE
-from app.schemas.finance import PaymentCreate
+from app.core.roles import FINANCE, MONEY_ROLES
+from app.schemas.finance import PaymentCreate, PaymentUpdate
 from app.services.audit_service import log_action
 from app.services.messaging import notify_payment_received
 from app.services.billing_service import recompute_lease_settlement
@@ -140,6 +140,7 @@ def _serialize(p: Payment, tenant_name: str) -> dict:
         "payment_type": p.payment_type,
         "reference": p.reference, "payment_date": p.payment_date,
         "created_at": p.created_at,
+        "updated_at": p.updated_at,
         "tenant_name": tenant_name,
     }
 
@@ -250,6 +251,88 @@ def get_payment(
     )
     if not payment:
         raise HTTPException(status_code=404, detail="Payment not found")
+
+    tenant = db.query(Tenant).filter(Tenant.id == payment.tenant_id).first()
+    return _serialize(payment, tenant.full_name if tenant else None)
+
+
+@router.put("/{payment_id}")
+def update_payment(
+    payment_id: str,
+    payload: PaymentUpdate,
+    deps=Depends(require_money_role),
+):
+    """
+    Edit an existing payment. Only Finance and Landlord roles allowed.
+
+    Editable fields: amount, payment_method, reference, payment_date, payment_type.
+    Returns the same shape as GET /{payment_id} for in-place row updates.
+    """
+    current_user, membership, db = deps
+    # Defense in depth: verify role (require_money_role dependency does this too)
+    role = membership.role.name if membership.role else None
+    if role not in MONEY_ROLES:
+        raise HTTPException(status_code=403, detail="Access denied: finance or landlord role required")
+    org_id = membership.organization_id
+
+    payment = (
+        db.query(Payment).filter(
+            Payment.id == payment_id,
+            Payment.organization_id == org_id
+        ).first()
+    )
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+
+    # Capture old values for audit log (only editable fields)
+    editable_fields = ["amount", "payment_method", "reference", "payment_date", "payment_type"]
+    old_values = {field: getattr(payment, field) for field in editable_fields}
+    # Convert date objects to ISO strings for JSON serialization
+    old_values = {k: v.isoformat() if hasattr(v, "isoformat") else v for k, v in old_values.items()}
+
+    # Apply only provided fields
+    update_data = payload.dict(exclude_unset=True)
+    if not update_data:
+        # No fields to update — return unchanged entity (or could 400)
+        tenant = db.query(Tenant).filter(Tenant.id == payment.tenant_id).first()
+        return _serialize(payment, tenant.full_name if tenant else None)
+
+    # Validate payment_type if provided
+    if "payment_type" in update_data:
+        if update_data["payment_type"] not in VALID_PAYMENT_TYPES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid payment_type. Choose from: {VALID_PAYMENT_TYPES}",
+            )
+
+    for field, value in update_data.items():
+        setattr(payment, field, value)
+
+    payment.updated_at = datetime.utcnow()
+
+    # Re-settle this lease's charges after payment edit
+    recompute_lease_settlement(db, payment.lease_id)
+
+    # Audit log with old and new values (convert dates to strings for JSON)
+    new_values = {k: v.isoformat() if hasattr(v, "isoformat") else v for k, v in update_data.items()}
+    log_action(
+        db=db,
+        organization_id=org_id,
+        user_id=current_user.id,
+        action="update",
+        entity_type="payment",
+        entity_id=payment.id,
+        description=f"Payment updated for tenant {payment.tenant_id}",
+        old_values=old_values,
+        new_values=new_values,
+    )
+
+    # NOTE: Do NOT fire notify_payment_received background task here.
+    # Editing a payment is a correction, not a new payment — sending a
+    # WhatsApp receipt would duplicate the tenant notification.
+
+    db.commit()
+    db.refresh(payment)
 
     tenant = db.query(Tenant).filter(Tenant.id == payment.tenant_id).first()
     return _serialize(payment, tenant.full_name if tenant else None)

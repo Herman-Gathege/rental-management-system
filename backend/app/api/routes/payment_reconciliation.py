@@ -23,11 +23,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.db.deps import get_db
-from app.api.deps import get_current_user
-from app.core.roles import LANDLORD, FINANCE
-from app.models.users import User
-from app.models.organization_member import OrganizationMember
+from app.api.deps import require_money_role
 from app.services import payment_reconciliation_service as rec
 from app.services.messaging import notify_payment_received
 
@@ -70,26 +66,6 @@ class ApplyReviewItemPayload(BaseModel):
 
 class RejectReviewItemPayload(BaseModel):
     reason: Optional[str] = None
-
-
-# ─── Access control ─────────────────────────────────────────────────────
-
-def require_money_role(
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    """Landlord + Finance only."""
-    membership = (
-        db.query(OrganizationMember)
-        .filter(OrganizationMember.user_id == user.id)
-        .first()
-    )
-    if not membership:
-        raise HTTPException(status_code=403, detail="No organization found")
-    role = membership.role.name if membership.role else None
-    if role not in (LANDLORD, FINANCE):
-        raise HTTPException(status_code=403, detail="Access denied")
-    return user, membership, db
 
 
 # ─── Endpoints ──────────────────────────────────────────────────────────

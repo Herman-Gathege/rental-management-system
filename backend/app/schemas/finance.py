@@ -70,6 +70,21 @@ class PaymentOut(BaseModel):
         from_attributes = True
 
 
+# ─── Update schemas (Bundle 1: edit existing transactions) ───
+
+class PaymentUpdate(BaseModel):
+    amount: Optional[float] = None
+    payment_method: Optional[str] = None
+    reference: Optional[str] = None
+    payment_date: Optional[date] = None
+    payment_type: Optional[str] = None
+
+
+class ChargeUpdate(BaseModel):
+    amount: Optional[float] = None
+    due_date: Optional[date] = None
+
+
 # ─── Finance ───
 
 class TenantBalance(BaseModel):

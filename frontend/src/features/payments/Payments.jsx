@@ -6,6 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import { Link } from "react-router-dom";
 import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
+import EditPaymentModal from "./EditPaymentModal";
 
 const PER_PAGE = 25;
 
@@ -16,6 +17,8 @@ export default function Payments() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [editingPayment, setEditingPayment] = useState(null);
+  const [success, setSuccess] = useState("");
 
   const pg = useServerPagination(PER_PAGE);
   const { page, setPage, total, setTotal, totalPages, limit, offset, reset } = pg;
@@ -25,6 +28,9 @@ export default function Payments() {
   // hidden for them. The record link is owner-scoped, so gating on LANDLORD
   // also keeps it from showing anywhere it wouldn't work.
   const canRecord = user?.role === "LANDLORD";
+
+  // Edit permission: Finance and Landlord only (matches backend role gate)
+  const canEdit = user?.role === "FINANCE" || user?.role === "LANDLORD";
 
   // Reset to page 1 whenever the property filter changes.
   useEffect(() => {
@@ -71,6 +77,20 @@ export default function Payments() {
   const showingFrom = total === 0 ? 0 : offset + 1;
   const showingTo = Math.min(offset + limit, total);
 
+  const handleEdit = (payment) => {
+    setEditingPayment(payment);
+  };
+
+  const handleEditSuccess = () => {
+    setSuccess("Payment updated successfully");
+    setEditingPayment(null);
+    setTimeout(() => setSuccess(""), 4000);
+  };
+
+  const handleEditClose = () => {
+    setEditingPayment(null);
+  };
+
   return (
     <section className="properties-page">
       <div className="properties-header">
@@ -83,6 +103,7 @@ export default function Payments() {
       </div>
 
       {error && <div className="error-text">{error}</div>}
+      {success && <div className="success-banner">{success}</div>}
 
       <input
         className="input"
@@ -118,6 +139,7 @@ export default function Payments() {
                   <th>Method</th>
                   <th>Reference</th>
                   <th>Date</th>
+                  {canEdit && <th>Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -128,6 +150,17 @@ export default function Payments() {
                     <td>{p.payment_method.toUpperCase()}</td>
                     <td>{p.reference || "—"}</td>
                     <td>{new Date(p.payment_date).toLocaleDateString()}</td>
+                    {canEdit && (
+                      <td>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleEdit(p)}
+                          style={{ padding: "4px 12px", height: "auto", minWidth: "auto" }}
+                        >
+                          Edit
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -141,6 +174,15 @@ export default function Payments() {
                 <div className="text-sm">KES {Number(p.amount).toLocaleString()}</div>
                 <div className="text-sm">{p.payment_method.toUpperCase()} {p.reference ? `— ${p.reference}` : ""}</div>
                 <div className="text-sm text-muted">{new Date(p.payment_date).toLocaleDateString()}</div>
+                {canEdit && (
+                  <button
+                    className="btn btn-secondary btn-sm mt-sm"
+                    onClick={() => handleEdit(p)}
+                    style={{ width: "auto", alignSelf: "flex-start" }}
+                  >
+                    Edit
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -151,6 +193,14 @@ export default function Payments() {
             onPageChange={setPage}
           />
         </>
+      )}
+
+      {editingPayment && (
+        <EditPaymentModal
+          payment={editingPayment}
+          onClose={handleEditClose}
+          onSuccess={handleEditSuccess}
+        />
       )}
     </section>
   );

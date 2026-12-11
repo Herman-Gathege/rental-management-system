@@ -2,8 +2,10 @@
 import { useEffect, useState } from "react";
 import { generateMonthlyCharges, getCharges } from "../../api/charges";
 import { useProperty } from "../../context/PropertyContext";
+import { useAuth } from "../../context/AuthContext";
 import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
+import EditChargeModal from "./EditChargeModal";
 
 const money = (n) => Number(n || 0).toLocaleString();
 
@@ -61,6 +63,7 @@ const typeLabel = (c) => c.charge_type || "rent";
 
 export default function Billing() {
   const { activeProperty } = useProperty();
+  const { user } = useAuth();
   const [charges, setCharges] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -68,9 +71,13 @@ export default function Billing() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [generating, setGenerating] = useState(false);
+  const [editingCharge, setEditingCharge] = useState(null);
 
   const pg = useServerPagination(PER_PAGE);
   const { page, setPage, total, setTotal, totalPages, limit, offset, reset } = pg;
+
+  // Edit permission: Finance and Landlord only (matches backend role gate)
+  const canEdit = user?.role === "FINANCE" || user?.role === "LANDLORD";
 
   const fetchCharges = async () => {
     try {
@@ -132,6 +139,20 @@ export default function Billing() {
   });
   const showingFrom = total === 0 ? 0 : offset + 1;
   const showingTo = Math.min(offset + limit, total);
+
+  const handleEdit = (charge) => {
+    setEditingCharge(charge);
+  };
+
+  const handleEditSuccess = () => {
+    setSuccess("Charge updated successfully");
+    setEditingCharge(null);
+    setTimeout(() => setSuccess(""), 4000);
+  };
+
+  const handleEditClose = () => {
+    setEditingCharge(null);
+  };
 
   return (
     <section className="properties-page">
@@ -197,6 +218,7 @@ export default function Billing() {
                   <th>Due Date</th>
                   <th>Status</th>
                   <th>Type</th>
+                  {canEdit && <th>Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -215,6 +237,17 @@ export default function Billing() {
                     <td>
                       <span style={typeStyle(typeLabel(c))}>{typeLabel(c)}</span>
                     </td>
+                    {canEdit && (
+                      <td>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleEdit(c)}
+                          style={{ padding: "4px 12px", height: "auto", minWidth: "auto" }}
+                        >
+                          Edit
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -238,6 +271,15 @@ export default function Billing() {
                 <div className="mt-sm">
                   <span style={typeStyle(typeLabel(c))}>{typeLabel(c)}</span>
                 </div>
+                {canEdit && (
+                  <button
+                    className="btn btn-secondary btn-sm mt-sm"
+                    onClick={() => handleEdit(c)}
+                    style={{ width: "auto", alignSelf: "flex-start" }}
+                  >
+                    Edit
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -248,6 +290,14 @@ export default function Billing() {
             onPageChange={setPage}
           />
         </>
+      )}
+
+      {editingCharge && (
+        <EditChargeModal
+          charge={editingCharge}
+          onClose={handleEditClose}
+          onSuccess={handleEditSuccess}
+        />
       )}
     </section>
   );

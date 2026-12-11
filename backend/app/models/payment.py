@@ -25,6 +25,7 @@ class Payment(Base):
 
     payment_date = Column(Date, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=True)
 
     organization = relationship("Organization")
     tenant = relationship("Tenant")

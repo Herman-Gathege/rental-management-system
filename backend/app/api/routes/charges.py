@@ -3,10 +3,10 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 import uuid
-from datetime import date
+from datetime import date, datetime
 
 from app.db.deps import get_db
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_money_role
 from app.models.users import User
 from app.models.organization_member import OrganizationMember
 from app.models.lease import Lease
@@ -15,7 +15,8 @@ from app.models.property import Property
 from app.models.tenant import Tenant
 from app.models.charge import Charge
 from app.models.payment import Payment
-from app.core.roles import FINANCE
+from app.core.roles import FINANCE, MONEY_ROLES
+from app.schemas.finance import ChargeUpdate
 from app.services.audit_service import log_action
 from app.services.messaging import notify_rent_due_for_charges
 from app.services.billing_service import recompute_lease_settlement
@@ -102,6 +103,7 @@ def enrich_charge(charge, db, credit_cache=None):
         "status": charge.status,
         "charge_type": ctype,
         "created_at": charge.created_at,
+        "updated_at": charge.updated_at,
         "tenant_name": tenant.full_name if tenant else None,
         "unit_name": unit.name if unit else None,
         "property_name": prop.name if prop else None,
@@ -303,4 +305,78 @@ def get_charge(charge_id: str, current_user: User = Depends(get_current_user), d
     charge = db.query(Charge).filter(Charge.id == charge_id, Charge.organization_id == membership.organization_id).first()
     if not charge:
         raise HTTPException(status_code=404, detail="Charge not found")
+    return enrich_charge(charge, db)
+
+
+@router.put("/{charge_id}")
+def update_charge(
+    charge_id: str,
+    payload: ChargeUpdate,
+    deps=Depends(require_money_role),
+):
+    """
+    Edit an existing charge. Only Finance and Landlord roles allowed.
+
+    Editable fields: amount, due_date.
+    Guard: if amount_paid > 0 and new amount < amount_paid, reject with 400.
+    Returns the same shape as GET /{charge_id} for in-place row updates.
+    """
+    current_user, membership, db = deps
+    # Defense in depth: verify role (require_money_role dependency does this too)
+    role = membership.role.name if membership.role else None
+    if role not in MONEY_ROLES:
+        raise HTTPException(status_code=403, detail="Access denied: finance or landlord role required")
+    org_id = membership.organization_id
+
+    charge = db.query(Charge).filter(
+        Charge.id == charge_id,
+        Charge.organization_id == org_id
+    ).first()
+    if not charge:
+        raise HTTPException(status_code=404, detail="Charge not found")
+
+    # Guard: cannot lower charge amount below amount already paid
+    if charge.amount_paid > 0 and payload.amount is not None and payload.amount < float(charge.amount_paid):
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot lower charge below amount already paid. Adjust the payment first."
+        )
+
+    # Capture old values for audit log (only editable fields)
+    editable_fields = ["amount", "due_date"]
+    old_values = {field: getattr(charge, field) for field in editable_fields}
+    # Convert date objects to ISO strings for JSON serialization
+    old_values = {k: v.isoformat() if hasattr(v, "isoformat") else v for k, v in old_values.items()}
+
+    # Apply only provided fields
+    update_data = payload.dict(exclude_unset=True)
+    if not update_data:
+        # No fields to update — return unchanged entity
+        return enrich_charge(charge, db)
+
+    for field, value in update_data.items():
+        setattr(charge, field, value)
+
+    charge.updated_at = datetime.utcnow()
+
+    # Re-settle this lease's charges after charge edit
+    recompute_lease_settlement(db, charge.lease_id)
+
+    # Audit log with old and new values (convert dates to strings for JSON)
+    new_values = {k: v.isoformat() if hasattr(v, "isoformat") else v for k, v in update_data.items()}
+    log_action(
+        db=db,
+        organization_id=org_id,
+        user_id=current_user.id,
+        action="update",
+        entity_type="charge",
+        entity_id=charge.id,
+        description=f"Charge updated for lease {charge.lease_id}",
+        old_values=old_values,
+        new_values=new_values,
+    )
+
+    db.commit()
+    db.refresh(charge)
+
     return enrich_charge(charge, db)

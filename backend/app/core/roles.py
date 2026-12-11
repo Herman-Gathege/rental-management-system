@@ -1,4 +1,4 @@
-#backend/app/core/roles.py
+# backend/app/core/roles.py
 LANDLORD = "LANDLORD"
 PROPERTY_MANAGER = "PROPERTY_MANAGER"
 FINANCE = "FINANCE"
@@ -12,3 +12,6 @@ ALL_ROLES = [
     TENANT,
     SYSTEM,
 ]
+
+# Roles allowed to edit payments/charges (money-handling roles)
+MONEY_ROLES = {LANDLORD, FINANCE}

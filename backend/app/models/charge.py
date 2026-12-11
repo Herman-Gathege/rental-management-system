@@ -30,6 +30,7 @@ class Charge(Base):
     billing_month = Column(Date, nullable=False)
     status = Column(String, nullable=False, default="pending")  # pending / partial / paid / overdue
     created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=True)
 
     organization = relationship("Organization")
     lease = relationship("Lease")

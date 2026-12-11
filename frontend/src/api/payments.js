@@ -6,6 +6,11 @@ export const recordPayment = async (payload) => {
   return data;
 };
 
+export const updatePayment = async (paymentId, payload) => {
+  const { data } = await API.put(`/payments/${paymentId}`, payload);
+  return data;
+};
+
 // getPayments supports optional pagination. When `limit` is passed, the backend
 // returns { items, total, limit, offset }; otherwise it returns a bare array
 // (backward compatible). Callers that pass a limit should read `.items`/`.total`.

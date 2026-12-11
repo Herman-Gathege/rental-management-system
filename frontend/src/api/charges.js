@@ -7,6 +7,11 @@ export const generateMonthlyCharges = async (billingDate = null) => {
   return data;
 };
 
+export const updateCharge = async (chargeId, payload) => {
+  const { data } = await API.put(`/charges/${chargeId}`, payload);
+  return data;
+};
+
 // getCharges supports optional pagination. When `limit` is passed, the backend
 // returns { items, total, limit, offset }; otherwise a bare array (backward
 // compatible). Callers that pass a limit should read `.items`/`.total`.
