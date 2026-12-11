@@ -18,3 +18,10 @@ backups/*.dump
 
 # Duplicate-download templates — not versioned
 docs/historical-import-template*.xlsx
+
+# Backup files — never commit
+backups/*.dump
+backups/*.sql
+backups/*.sql.gz
+backups/*.tar.gz
+docs/historical-import-template*.xlsx
