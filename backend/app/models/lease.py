@@ -43,15 +43,29 @@ class Lease(Base):
         nullable=True,
         default=list
     )
-    
+
     custom_fields = Column(
         MutableList.as_mutable(JSON),
         nullable=True,
         default=list
     )
     # ─── Status ───
-    # active / ended / terminated / pending_inspection
+    # active / ended / terminated / pending_inspection / transferred
+    # "transferred" (Bundle 2): the tenant moved to another unit. The tenancy
+    # continues on the lease that points back here via transferred_from_lease_id.
     status = Column(String, default="active")
+
+    # ─── Transfer link (Bundle 2) ───
+    # Set on the NEW lease when a tenant is transferred between units. Leases
+    # linked this way form one tenancy chain: billing_service settles rent and
+    # deposit across the whole chain, so the tenant keeps one balance and one
+    # deposit while each unit keeps its own lease history.
+    transferred_from_lease_id = Column(
+        String,
+        ForeignKey("leases.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
 
     created_at = Column(DateTime, default=datetime.utcnow)
 

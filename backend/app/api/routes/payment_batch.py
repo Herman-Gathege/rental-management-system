@@ -47,7 +47,7 @@ from app.core.roles import LANDLORD, FINANCE
 from app.services import payment_batch_service
 from app.services import payment_reconciliation_service
 from app.services.audit_service import log_action
-from app.services.billing_service import recompute_lease_settlement
+from app.services.billing_service import recompute_lease_settlement, deposit_remaining
 from app.services.messaging import notify_payment_received
 
 router = APIRouter(prefix="/payments/batch", tags=["Payments - Batch"])
@@ -88,20 +88,15 @@ def _require_money_role(membership: OrganizationMember) -> None:
 
 
 def _deposit_remaining_for_lease(db: Session, lease_id: str) -> float:
-    """Return the remaining deposit balance for a lease (sum across all
-    deposit-typed charges). 0.0 if fully paid or no deposit charge exists.
-    Committed values only — this queries the DB, so caller must db.flush()
-    any pending payments before calling if it wants them reflected."""
-    remaining = float(
-        db.query(func.coalesce(func.sum(Charge.amount - Charge.amount_paid), 0))
-        .filter(
-            Charge.lease_id == lease_id,
-            Charge.charge_type == "deposit",
-        )
-        .scalar()
-        or 0
-    )
-    return remaining if remaining > 0.01 else 0.0
+    """Return the remaining deposit balance for a lease's tenancy. 0.0 if
+    fully paid or no deposit charge exists. Committed values only — this
+    queries the DB, so caller must db.flush() any pending payments before
+    calling if it wants them reflected.
+
+    Bundle 2: delegates to billing_service.deposit_remaining, which sums
+    across the tenancy chain — after a transfer the deposit charge sits on
+    the earlier lease."""
+    return deposit_remaining(db, lease_id)
 
 
 # ─── Template (Sprint 7 cleanup) ───

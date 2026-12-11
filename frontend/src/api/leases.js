@@ -5,7 +5,9 @@ export const createLease = async (payload) => {
   const { data } = await API.post("/leases/", payload);
   return data;
 };
-/* LIST LEASES */
+/* LIST LEASES
+   filters: { status, property_id, unit_id } — unit_id returns one unit's
+   lease history (Bundle 2). */
 export const getLeases = async (filters = {}) => {
   const { data } = await API.get("/leases/", { params: filters });
   return data;
@@ -18,6 +20,15 @@ export const getLease = async (leaseId) => {
 /* UPDATE LEASE */
 export const updateLease = async (leaseId, payload) => {
   const { data } = await API.put(`/leases/${leaseId}`, payload);
+  return data;
+};
+/* TRANSFER TENANT TO ANOTHER UNIT (Bundle 2)
+   payload: { target_unit_id, rent_amount, effective_date: "YYYY-MM-DD" }
+   Landlord + Property Manager only. All-or-nothing on the server.
+   Returns { message, old_lease_id, new_unit_id, rent_balance,
+             deposit_outstanding, lease } where lease is the new lease. */
+export const transferLease = async (leaseId, payload) => {
+  const { data } = await API.post(`/leases/${leaseId}/transfer`, payload);
   return data;
 };
 /* INITIATE MOVE-IN
@@ -41,17 +52,6 @@ export const terminateLease = async (leaseId) => {
   const { data } = await API.post(`/leases/${leaseId}/terminate`);
   return data;
 };
-/* UPLOAD SIGNED LEASE DOCUMENT */
-// export const uploadSignedLease = async (leaseId, file) => {
-//   const formData = new FormData();
-//   formData.append("file", file);
-//   const { data } = await API.post(
-//     `/leases/${leaseId}/signed-document`,
-//     formData,
-//     { headers: { "Content-Type": "multipart/form-data" } }
-//   );
-//   return data;
-// };
 /* UPLOAD SIGNED LEASE DOCUMENTS */
 export const uploadSignedLease = async (leaseId, files) => {
   const formData = new FormData();

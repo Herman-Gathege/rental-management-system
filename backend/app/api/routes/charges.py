@@ -19,7 +19,7 @@ from app.core.roles import FINANCE, MONEY_ROLES
 from app.schemas.finance import ChargeUpdate
 from app.services.audit_service import log_action
 from app.services.messaging import notify_rent_due_for_charges
-from app.services.billing_service import recompute_lease_settlement
+from app.services.billing_service import recompute_lease_settlement, tenancy_lease_ids
 from app.services.finance_scope import assigned_finance_property_ids, lease_ids_for_properties
 
 router = APIRouter(prefix="/charges", tags=["Charges"])
@@ -40,18 +40,22 @@ def lease_account_credit(db, lease_id, cache=None):
 
     `cache` (a dict keyed by lease_id) lets list_charges compute this once per
     lease instead of once per charge row.
+
+    Bundle 2: summed across the tenancy chain, so credit carried over from a
+    unit the tenant transferred out of shows on the current lease.
     """
     if cache is not None and lease_id in cache:
         return cache[lease_id]
 
+    chain_ids = tenancy_lease_ids(db, lease_id)
     paid = (
         db.query(func.coalesce(func.sum(Payment.amount), 0))
-        .filter(Payment.lease_id == lease_id)
+        .filter(Payment.lease_id.in_(chain_ids))
         .scalar()
     ) or 0
     charged = (
         db.query(func.coalesce(func.sum(Charge.amount), 0))
-        .filter(Charge.lease_id == lease_id)
+        .filter(Charge.lease_id.in_(chain_ids))
         .scalar()
     ) or 0
 
@@ -131,7 +135,15 @@ def generate_monthly_charges(
     skipped = 0
 
     for lease in active_leases:
-        existing = db.query(Charge).filter(Charge.lease_id == lease.id, Charge.billing_month == billing_month).first()
+        # Bundle 2: check the whole tenancy chain, not just this lease. After a
+        # transfer, the transfer month's rent was already billed on the old
+        # lease — billing the new lease too would charge the tenant twice.
+        # The new unit is billed from the next month.
+        chain_ids = tenancy_lease_ids(db, lease.id)
+        existing = db.query(Charge).filter(
+            Charge.lease_id.in_(chain_ids),
+            Charge.billing_month == billing_month,
+        ).first()
         if existing:
             skipped += 1
             continue

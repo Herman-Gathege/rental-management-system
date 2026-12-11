@@ -22,6 +22,7 @@ from app.models.inspection_note import InspectionNote
 from app.core.roles import LANDLORD, PROPERTY_MANAGER, TENANT
 from app.services.audit_service import log_action
 from app.services.inspection_service import ensure_items_seeded
+from app.services.billing_service import tenancy_lease_ids
 from app.services.s3_service import upload_file
 
 router = APIRouter(prefix="/inspections", tags=["Inspections"])
@@ -480,6 +481,7 @@ def sign_inspection(
 
     # ─── If this is a move-out, also terminate the lease + settle deposit ───
     lease_terminated = False
+    lease = None
     if inspection.inspection_type == "move_out":
         lease = db.query(Lease).filter(Lease.id == inspection.lease_id).first()
         if lease and lease.status == "active":
@@ -498,17 +500,27 @@ def sign_inspection(
                 new_values={"status": "terminated"},
             )
 
-        # ─── Deposit reconciliation (Sprint 6.2 #7 Phase 3) ───
-        # deposit_held = total deposit-type payments made on this lease.
-        # refund = max(held - deductions, 0); shortfall = max(deductions - held, 0).
-        # If there's a shortfall (damages exceed the deposit), auto-create a
-        # rent-type charge for the difference so it lands on the tenant's balance
-        # and flows through outstanding / overdue like any other receivable.
+    # ─── Deposit reconciliation (Sprint 6.2 #7 Phase 3) ───
+    # deposit_held = total deposit-type payments made on this tenancy.
+    # refund = max(held - deductions, 0); shortfall = max(deductions - held, 0).
+    # If there's a shortfall (damages exceed the deposit), auto-create a
+    # rent-type charge for the difference so it lands on the tenant's balance
+    # and flows through outstanding / overdue like any other receivable.
+    #
+    # Bundle 2:
+    #   - deposit_held is summed across the tenancy chain, because after a
+    #     transfer the deposit was paid on an earlier lease.
+    #   - A move-out signed on a TRANSFERRED lease (a draft left over from
+    #     before the transfer) records the unit's condition only. The tenancy
+    #     and its deposit carried on to the new unit, so no refund or
+    #     shortfall is worked out here.
+    if inspection.inspection_type == "move_out" and not (lease and lease.status == "transferred"):
         deductions = float(inspection.total_deduction_amount or 0)
+        chain_ids = tenancy_lease_ids(db, inspection.lease_id)
         deposit_held = float(
             db.query(func.coalesce(func.sum(Payment.amount), 0))
             .filter(
-                Payment.lease_id == inspection.lease_id,
+                Payment.lease_id.in_(chain_ids),
                 Payment.payment_type == "deposit",
             )
             .scalar()

@@ -46,6 +46,7 @@ from app.models.expense_category import ExpenseCategory
 from app.models.vendor import Vendor
 from app.core.roles import LANDLORD, PROPERTY_MANAGER, FINANCE
 from app.services.finance_scope import assigned_finance_property_ids
+from app.services.billing_service import tenancy_rent_balance
 from app.services.expense_service import (
     get_pm_property_ids,
     STATUS_PAID,
@@ -412,6 +413,10 @@ def rent_roll(db, *, org_id, property_ids, active_only=True) -> list:
       - Rent balance only considers RENT charges/payments.
       - Deposit is displayed separately.
       - Terminated leases are assumed to have no deposit held.
+      - Bundle 2 (transfers): a TRANSFERRED lease shows 0 balance and 0
+        deposit — its money carried over to the tenant's new lease. A lease
+        that was created by a transfer shows the balance of the whole
+        tenancy, so arrears/credit from the old unit appear here once.
     """
 
     if property_ids is not None and len(property_ids) == 0:
@@ -431,9 +436,9 @@ def rent_roll(db, *, org_id, property_ids, active_only=True) -> list:
     if property_ids is not None:
         q = q.filter(Unit.property_id.in_(property_ids))
 
-    # Active report includes active and terminated leases
+    # Active report includes active, terminated and transferred leases
     if active_only:
-        q = q.filter(Lease.status.in_(["active", "terminated"]))
+        q = q.filter(Lease.status.in_(["active", "terminated", "transferred"]))
 
     q = q.order_by(
         Property.name.asc(),
@@ -497,10 +502,18 @@ def rent_roll(db, *, org_id, property_ids, active_only=True) -> list:
 
         status = (lease.status or "").lower()
 
+        # Bundle 2: transfers. The tenancy's balance lives on its current
+        # lease; the transferred-out lease shows nothing so it isn't counted
+        # twice.
+        if status == "transferred":
+            balance = 0.0
+        elif lease.transferred_from_lease_id:
+            balance = tenancy_rent_balance(db, lease.id)
+
         # Deposit currently held
         deposit_held = (
             0.0
-            if status == "terminated"
+            if status in ("terminated", "transferred")
             else float(lease.deposit_amount or 0)
         )
 
@@ -518,6 +531,7 @@ def rent_roll(db, *, org_id, property_ids, active_only=True) -> list:
             "terminated": "Terminated",
             "pending": "Pending",
             "ended": "Ended",
+            "transferred": "Transferred",
         }.get(status, status.title())
 
         # Lease period

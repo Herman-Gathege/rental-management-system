@@ -47,6 +47,7 @@ from app.models.payment import Payment
 from app.models.charge import Charge
 from app.models.payment_review_item import PaymentReviewItem
 from app.core.encryption import blind_index, decrypt_value
+from app.services.billing_service import deposit_remaining, current_lease_id
 
 # "MPESA TO ACC 0100316372900 UDTQS2OHFR TIMESTAMP: 254724735509 TO 0100316372900"
 _CODE_RE = re.compile(r"ACC\s+\d+\s+([A-Z0-9-]+)\s+TIMESTAMP", re.IGNORECASE)
@@ -203,8 +204,12 @@ def build_preview(db: Session, org_id: str, parsed: list) -> dict:
         if ri.reference
     }
 
-    # Load deposit-outstanding map once for the whole preview.
-    deposit_outstanding = _deposit_outstanding_by_lease(db, org_id)
+    # Bundle 2: deposit outstanding is worked out per tenancy chain (the
+    # deposit charge may sit on an earlier lease after a transfer), so it's
+    # looked up per lease rather than from a per-lease map.
+    def _deposit_due(lid):
+        remaining = deposit_remaining(db, lid)
+        return remaining if remaining > 0 else None
 
     results = []
     for p in parsed:
@@ -289,7 +294,9 @@ def build_preview(db: Session, org_id: str, parsed: list) -> dict:
         # Determine lease: prefer review-item lease, then active leases for tenant.
         lease_id = None
         if review_item and review_item.lease_id:
-            lease_id = review_item.lease_id
+            # Bundle 2: evidence logged before a transfer points at the old
+            # lease — book it on the tenancy's current lease instead.
+            lease_id = current_lease_id(db, review_item.lease_id)
         else:
             active_leases = (
                 db.query(Lease)
@@ -312,7 +319,7 @@ def build_preview(db: Session, org_id: str, parsed: list) -> dict:
                         # Include deposit-outstanding per option so the frontend
                         # can render an inline warning against the specific
                         # lease the landlord picks.
-                        "deposit_outstanding": deposit_outstanding.get(l.id),
+                        "deposit_outstanding": _deposit_due(l.id),
                     }
                     for l in active_leases
                 ]
@@ -324,11 +331,11 @@ def build_preview(db: Session, org_id: str, parsed: list) -> dict:
             # If this lease still owes on its deposit and the row can't cover
             # the balance, flag it. Commit-time enforces this too — preview
             # is a heads-up.
-            deposit_remaining = deposit_outstanding.get(lease_id)
-            if deposit_remaining and float(p["amount"]) < deposit_remaining:
+            deposit_due = _deposit_due(lease_id)
+            if deposit_due and float(p["amount"]) < deposit_due:
                 item["status"] = "insufficient_first_payment"
                 item["lease_id"] = lease_id
-                item["deposit_outstanding"] = deposit_remaining
+                item["deposit_outstanding"] = deposit_due
                 results.append(item)
                 continue
 
@@ -337,8 +344,8 @@ def build_preview(db: Session, org_id: str, parsed: list) -> dict:
             # Attach deposit_outstanding on matched rows too so the frontend
             # can hint "Will be split: KES X to deposit, KES Y to rent" in the
             # preview row. Optional to display.
-            if deposit_remaining:
-                item["deposit_outstanding"] = deposit_remaining
+            if deposit_due:
+                item["deposit_outstanding"] = deposit_due
         else:
             item["status"] = "no_active_lease"
 

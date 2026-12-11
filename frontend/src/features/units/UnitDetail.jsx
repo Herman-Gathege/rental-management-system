@@ -1,14 +1,30 @@
 //frontend\src\features\units\UnitDetail.jsx
 //
-// Read-only unit detail (Option A fix for the blank "View" page).
+// Unit detail page.
 // Reached from the Units list "View" button, which passes the row's data via
-// router state for an instant, rich render. On a direct URL hit (no state) it
-// falls back to getUnit(id) for the unit's core fields; occupancy/tenant come
-// from the list row, so those show "—" on a cold direct load.
+// router state for an instant render, and also loaded directly by URL — e.g.
+// the redirect after a tenant transfer. getUnit(id) returns occupancy, current
+// tenant and property name, so a direct load shows the same details.
+//
+// Bundle 2 (Dec 2026): Lease history. Every lease ever held on this unit —
+// current, ended, terminated, transferred — newest first, each linking to its
+// lease page. After a transfer, the old unit shows the transferred lease here
+// and the new unit shows the new one.
 
 import { useEffect, useState } from "react";
 import { useParams, useLocation, Link } from "react-router-dom";
 import { getUnit } from "../../api/units";
+import { getLeases } from "../../api/leases";
+
+const fmtDate = (v) => (v ? new Date(v).toLocaleDateString() : null);
+
+const STATUS_LABEL = {
+  active: "Active",
+  ended: "Ended",
+  terminated: "Terminated",
+  transferred: "Transferred",
+  pending_inspection: "Pending inspection",
+};
 
 export default function UnitDetail() {
   const { unitId } = useParams();
@@ -19,15 +35,17 @@ export default function UnitDetail() {
   const [loading, setLoading] = useState(!passed);
   const [error, setError] = useState("");
 
+  const [leases, setLeases] = useState([]);
+  const [leasesLoading, setLeasesLoading] = useState(true);
+  const [leasesError, setLeasesError] = useState("");
+
   useEffect(() => {
     let active = true;
     const load = async () => {
       try {
         const data = await getUnit(unitId);
         if (!active) return;
-        // Keep the enriched fields the list passed (occupancy_status,
-        // tenant_name, property_name) and layer the canonical unit fields
-        // from the API on top.
+        // Layer the canonical API fields over anything the list passed.
         setUnit((prev) => ({ ...(prev || {}), ...data }));
       } catch (err) {
         if (!active) return;
@@ -36,7 +54,25 @@ export default function UnitDetail() {
         if (active) setLoading(false);
       }
     };
+    const loadLeases = async () => {
+      try {
+        const data = await getLeases({ unit_id: unitId });
+        if (!active) return;
+        const sorted = [...data].sort((a, b) =>
+          String(b.start_date || "").localeCompare(String(a.start_date || "")),
+        );
+        setLeases(sorted);
+      } catch (err) {
+        if (!active) return;
+        setLeasesError(err.response?.data?.detail || "Failed to load lease history");
+      } finally {
+        if (active) setLeasesLoading(false);
+      }
+    };
+    setLoading(!passed);
+    setLeasesLoading(true);
     load();
+    loadLeases();
     return () => {
       active = false;
     };
@@ -95,6 +131,62 @@ export default function UnitDetail() {
             <span>{unit.tenant_name || "—"}</span>
           </div>
         </div>
+      </div>
+
+      {/* ─── Lease history (Bundle 2) ─── */}
+      <div className="card detail-card mt-md">
+        <h3>Lease History</h3>
+        {leasesLoading ? (
+          <p className="text-sm text-muted">Loading lease history…</p>
+        ) : leasesError ? (
+          <p className="error-text">{leasesError}</p>
+        ) : leases.length === 0 ? (
+          <p className="text-sm text-muted">No leases on this unit yet.</p>
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table className="staff-table">
+              <thead>
+                <tr>
+                  <th>Tenant</th>
+                  <th>Period</th>
+                  <th>Rent (KES)</th>
+                  <th>Status</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {leases.map((l) => (
+                  <tr key={l.id}>
+                    <td>
+                      {l.tenant_name || "—"}
+                      {l.transferred_from_lease_id && (
+                        <div className="text-xs text-muted">Moved in by transfer</div>
+                      )}
+                      {l.status === "transferred" && (
+                        <div className="text-xs text-muted">Moved to another unit</div>
+                      )}
+                    </td>
+                    <td>
+                      {fmtDate(l.start_date) || "—"} →{" "}
+                      {fmtDate(l.end_date) || (l.status === "active" ? "present" : "—")}
+                    </td>
+                    <td>{Number(l.rent_amount || 0).toLocaleString()}</td>
+                    <td>
+                      <span className={`role-badge status-${l.status}`}>
+                        {STATUS_LABEL[l.status] || l.status}
+                      </span>
+                    </td>
+                    <td>
+                      <Link to={`/owner/leases/${l.id}`} className="btn btn-secondary btn-sm">
+                        View
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </section>
   );

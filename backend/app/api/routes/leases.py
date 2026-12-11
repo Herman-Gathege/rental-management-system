@@ -1,8 +1,17 @@
 #backend\app\api\routes\leases.py
+#
+# Bundle 2 (Dec 2026) — transfer a tenant between units:
+#   - POST /leases/{lease_id}/transfer  (Landlord + Property Manager only)
+#   - GET  /leases/?unit_id=...         (lease history for one unit)
+#   - enrich_lease adds property_id, transferred_from_lease_id and
+#     transferred_to_lease_id, and works out deposit_outstanding across the
+#     tenancy chain (the deposit charge may sit on an earlier lease).
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, UploadFile, File
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 import uuid
 from datetime import date
+from typing import Optional
 
 from app.db.deps import get_db
 from app.api.deps import get_current_user
@@ -17,11 +26,25 @@ from app.models.lease_inspection import LeaseInspection
 from app.schemas.rental import LeaseCreate, LeaseUpdate
 from app.services.audit_service import log_action
 from app.services.inspection_service import create_inspection_for_lease
-from app.services.billing_service import recompute_lease_settlement
+from app.services.billing_service import recompute_lease_settlement, deposit_remaining
+from app.services.lease_transfer_service import transfer_lease, TransferError
+from app.services.expense_service import get_pm_property_ids
+from app.core.roles import LANDLORD, PROPERTY_MANAGER
 from app.services.messaging import notify_lease_created
 from app.services.s3_service import upload_file
 
 router = APIRouter(prefix="/leases", tags=["Leases"])
+
+# Roles allowed to transfer a tenant between units (Bundle 2 decision).
+TRANSFER_ROLES = {LANDLORD, PROPERTY_MANAGER}
+
+
+class LeaseTransferRequest(BaseModel):
+    target_unit_id: str
+    rent_amount: float
+    # Defaults to today. Can be in the past (not before the lease started),
+    # never in the future.
+    effective_date: Optional[date] = None
 
 
 def get_user_org(user: User, db: Session):
@@ -58,15 +81,18 @@ def enrich_lease(lease, db):
     # deposit amount. Once the deposit is paid, the same form defaults to
     # "Rent" for subsequent monthly payments. True iff a deposit-type charge
     # exists for this lease and its status is not "paid".
-    deposit_charge = (
-        db.query(Charge)
-        .filter(
-            Charge.lease_id == lease.id,
-            Charge.charge_type == "deposit",
-        )
+    #
+    # Bundle 2: worked out across the tenancy chain. After a transfer the
+    # deposit charge stays on the first lease, so looking only at this lease
+    # would wrongly say "no deposit owed".
+    deposit_outstanding = deposit_remaining(db, lease.id) > 0
+
+    # Bundle 2: links to the lease this one replaced / was replaced by.
+    successor = (
+        db.query(Lease.id)
+        .filter(Lease.transferred_from_lease_id == lease.id)
         .first()
     )
-    deposit_outstanding = bool(deposit_charge and deposit_charge.status != "paid")
 
     return {
         "id": lease.id,
@@ -88,6 +114,9 @@ def enrich_lease(lease, db):
         "tenant_name": tenant.full_name if tenant else None,
         "unit_name": unit.name if unit else None,
         "property_name": prop.name if prop else None,
+        "property_id": prop.id if prop else None,
+        "transferred_from_lease_id": lease.transferred_from_lease_id,
+        "transferred_to_lease_id": successor.id if successor else None,
         "move_in_inspection": {
             "id": move_in_inspection.id,
             "status": move_in_inspection.status,
@@ -238,6 +267,7 @@ def create_lease(
 def list_leases(
     status: str = Query(None, description="Filter by status: active, ended, terminated"),
     property_id: str = Query(None, description="Filter by property"),
+    unit_id: str = Query(None, description="Filter by unit (lease history for one unit)"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -249,6 +279,9 @@ def list_leases(
 
     if status:
         query = query.filter(Lease.status == status)
+
+    if unit_id:
+        query = query.filter(Lease.unit_id == unit_id)
 
     if property_id:
         unit_ids = (
@@ -342,6 +375,78 @@ def update_lease(
     db.refresh(lease)
 
     return enrich_lease(lease, db)
+
+
+# ─── Transfer to another unit (Bundle 2) ───
+#
+# Moves the tenant to a vacant unit in the same property without ending the
+# tenancy. All-or-nothing: the service stages everything in this session and
+# we commit once; any error rolls the whole transfer back. No WhatsApp is sent.
+
+@router.post("/{lease_id}/transfer")
+def transfer_lease_route(
+    lease_id: str,
+    payload: LeaseTransferRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    membership = get_user_org(current_user, db)
+    org_id = membership.organization_id
+    role = membership.role.name if membership.role else None
+
+    if role not in TRANSFER_ROLES:
+        raise HTTPException(
+            status_code=403,
+            detail="Only a landlord or property manager can transfer a tenant.",
+        )
+
+    # A property manager may only transfer within properties assigned to them.
+    if role == PROPERTY_MANAGER:
+        lease_property_id = (
+            db.query(Unit.property_id)
+            .join(Lease, Lease.unit_id == Unit.id)
+            .filter(Lease.id == lease_id, Lease.organization_id == org_id)
+            .scalar()
+        )
+        allowed = get_pm_property_ids(db, current_user.id, org_id) or []
+        if lease_property_id not in allowed:
+            raise HTTPException(
+                status_code=403,
+                detail="You can only transfer tenants in properties assigned to you.",
+            )
+
+    try:
+        result = transfer_lease(
+            db,
+            organization_id=org_id,
+            user_id=current_user.id,
+            lease_id=lease_id,
+            target_unit_id=payload.target_unit_id,
+            rent_amount=payload.rent_amount,
+            effective_date=payload.effective_date or date.today(),
+        )
+        db.commit()
+    except TransferError as e:
+        db.rollback()
+        raise HTTPException(status_code=e.status_code, detail=e.message)
+    except Exception:
+        db.rollback()
+        raise
+
+    new_lease = result["new_lease"]
+    db.refresh(new_lease)
+
+    return {
+        "message": (
+            f"{result['tenant'].full_name} moved from unit {result['old_unit'].name} "
+            f"to unit {result['new_unit'].name}"
+        ),
+        "old_lease_id": result["old_lease"].id,
+        "new_unit_id": result["new_unit"].id,
+        "rent_balance": result["rent_balance"],
+        "deposit_outstanding": result["deposit_outstanding"],
+        "lease": enrich_lease(new_lease, db),
+    }
 
 
 # ─── Initiate Move-In ───
