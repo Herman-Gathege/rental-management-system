@@ -6,22 +6,23 @@ import API from "./client";
 
 // ─── Preview: upload CSV, get matched/flagged report (no writes) ───
 
-export const previewBatch = async (file) => {
+export const previewBatch = async (file, signal) => {
   const formData = new FormData();
   formData.append("file", file);
   const { data } = await API.post("/payments/batch/preview", formData, {
     headers: { "Content-Type": "multipart/form-data" },
+    ...(signal ? { signal } : {}),
   });
   return data;
 };
 
 // ─── Commit: record the rows the user confirmed ───
 
-export const commitBatch = async (payments, notify = false) => {
+export const commitBatch = async (payments, notify = false, signal) => {
   const { data } = await API.post("/payments/batch/commit", {
     payments,
     notify,
-  });
+  }, { ...(signal ? { signal } : {} ) });
   return data;
 };
 

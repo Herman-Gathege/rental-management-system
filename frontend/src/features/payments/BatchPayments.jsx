@@ -43,6 +43,7 @@ import {
 } from "../../api/paymentBatch";
 import { saveReviewItems } from "../../api/paymentReconciliation";
 import { exportFailedRows } from "../../utils/csvExport";
+import { createAbortController, isAbortError } from "../../utils/abortController";
 
 const money = (n) =>
   "KES " + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -97,6 +98,7 @@ function previewFailureReason(row) {
 
 export default function BatchPayments() {
   const fileInputRef = useRef(null);
+  const abortRef = useRef(null);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [selected, setSelected] = useState({});
@@ -132,6 +134,10 @@ export default function BatchPayments() {
   // DOM node so its visible filename disappears — React state doesn't
   // control that; the <input type="file"> keeps its own value.
   const handleClear = () => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
     setFile(null);
     setPreview(null);
     setSelected({});
@@ -162,13 +168,16 @@ export default function BatchPayments() {
     setError("");
     setResult(null);
     setSaveResult(null);
+    abortRef.current = createAbortController();
     try {
-      const data = await previewBatch(file);
+      const data = await previewBatch(file, abortRef.current.signal);
       applyPreview(data);
     } catch (err) {
+      if (isAbortError(err)) return;
       setError(err?.response?.data?.detail || "Could not read that file.");
     } finally {
       setLoading(false);
+      abortRef.current = null;
     }
   };
 
@@ -193,6 +202,7 @@ export default function BatchPayments() {
     if (toRecord.length === 0) return;
     setCommitting(true);
     setError("");
+    abortRef.current = createAbortController();
     try {
       const payments = toRecord.map((r) => ({
         tenant_id: r.tenant_id,
@@ -201,14 +211,16 @@ export default function BatchPayments() {
         reference: r.reference,
         payment_date: r.date,
       }));
-      const res = await commitBatch(payments, notify);
+      const res = await commitBatch(payments, notify, abortRef.current.signal);
       setResult(res);
-      const data = await previewBatch(file);
+      const data = await previewBatch(file, abortRef.current.signal);
       applyPreview(data);
     } catch (err) {
+      if (isAbortError(err)) return;
       setError(err?.response?.data?.detail || "Could not record payments.");
     } finally {
       setCommitting(false);
+      abortRef.current = null;
     }
   };
 
@@ -216,6 +228,7 @@ export default function BatchPayments() {
     if (savableRows.length === 0) return;
     setSavingForReview(true);
     setError("");
+    abortRef.current = createAbortController();
     try {
       const items = savableRows.map((r) => ({
         amount: r.amount,
@@ -229,12 +242,14 @@ export default function BatchPayments() {
         flag_reason: r.status,
         notes: null,
       }));
-      const res = await saveReviewItems(items);
+      const res = await saveReviewItems(items, abortRef.current.signal);
       setSaveResult(res);
     } catch (err) {
+      if (isAbortError(err)) return;
       setError(err?.response?.data?.detail || "Could not save for review.");
     } finally {
       setSavingForReview(false);
+      abortRef.current = null;
     }
   };
 

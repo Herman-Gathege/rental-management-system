@@ -9,8 +9,10 @@ import API from "./client";
 
 // Bulk save flagged items — usually called from BatchPayments right
 // after preview, with items derived from non-matched preview rows.
-export const saveReviewItems = async (items) => {
-  const { data } = await API.post("/payments/reconciliation", { items });
+export const saveReviewItems = async (items, signal) => {
+  const { data } = await API.post("/payments/reconciliation", { items }, {
+    ...(signal ? { signal } : {}),
+  });
   return data;
 };
 

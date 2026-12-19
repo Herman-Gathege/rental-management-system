@@ -50,6 +50,7 @@ import {
   downloadBlob,
 } from "../../api/bulkUploads";
 import { exportFailedRows } from "../../utils/csvExport";
+import { createAbortController, isAbortError } from "../../utils/abortController";
 import HistoricalImportPanel from "./HistoricalImportPanel";
 
 /* ─── Shared formatters ───────────────────────────────────────────── */
@@ -164,9 +165,9 @@ export default function BulkUpload() {
           templateCsvFilename="properties-template.csv"
           templateXlsxFn={downloadPropertiesTemplateXlsx}
           templateXlsxFilename="properties-template.xlsx"
-          previewFn={previewPropertiesCSV}
+          previewFn={(f, signal) => previewPropertiesCSV(f, signal)}
           previewColumns={PROPERTY_PREVIEW_COLUMNS}
-          uploadFn={uploadPropertiesCSV}
+          uploadFn={(f, signal) => uploadPropertiesCSV(f, signal)}
         />
       </div>
 
@@ -184,9 +185,9 @@ export default function BulkUpload() {
           templateCsvFilename="units-template.csv"
           templateXlsxFn={downloadUnitsTemplateXlsx}
           templateXlsxFilename="units-template.xlsx"
-          previewFn={previewUnitsCSV}
+          previewFn={(f, signal) => previewUnitsCSV(f, signal)}
           previewColumns={UNIT_PREVIEW_COLUMNS}
-          uploadFn={uploadUnitsCSV}
+          uploadFn={(f, signal) => uploadUnitsCSV(f, signal)}
         />
       </div>
 
@@ -210,9 +211,9 @@ export default function BulkUpload() {
           templateCsvFilename="tenants-template.csv"
           templateXlsxFn={downloadTenantsTemplateXlsx}
           templateXlsxFilename="tenants-template.xlsx"
-          previewFn={previewTenantsCSV}
+          previewFn={(f, signal) => previewTenantsCSV(f, signal)}
           previewColumns={TENANT_PREVIEW_COLUMNS}
-          uploadFn={uploadTenantsCSV}
+          uploadFn={(f, signal) => uploadTenantsCSV(f, signal)}
           renderImportedExtra={(r) => (
             <>
               {r.unit_name && ` → ${r.unit_name}`}
@@ -350,6 +351,7 @@ function PreviewableUploadPanel({
   renderImportedExtra,
 }) {
   const fileInputRef = useRef(null);
+  const abortRef = useRef(null);
   const [file, setFile] = useState(null);
   const [previewing, setPreviewing] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -387,19 +389,34 @@ function PreviewableUploadPanel({
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
+  const handleCancel = () => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+    setFile(null);
+    setPreview(null);
+    setResult(null);
+    setError(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
   const handlePreview = async () => {
     if (!file) return;
     setPreviewing(true);
     setError("");
     setPreview(null);
     setResult(null);
+    abortRef.current = createAbortController();
     try {
-      const data = await previewFn(file);
+      const data = await previewFn(file, abortRef.current.signal);
       setPreview(data);
     } catch (err) {
+      if (isAbortError(err)) return;
       setError(err?.response?.data?.detail || "Preview failed");
     } finally {
       setPreviewing(false);
+      abortRef.current = null;
     }
   };
 
@@ -408,14 +425,17 @@ function PreviewableUploadPanel({
     setUploading(true);
     setError("");
     setResult(null);
+    abortRef.current = createAbortController();
     try {
-      const data = await uploadFn(file);
+      const data = await uploadFn(file, abortRef.current.signal);
       setResult(data);
       setPreview(null);
     } catch (err) {
+      if (isAbortError(err)) return;
       setError(err?.response?.data?.detail || "Upload failed");
     } finally {
       setUploading(false);
+      abortRef.current = null;
     }
   };
 
@@ -499,13 +519,23 @@ function PreviewableUploadPanel({
         </button>
 
         {(file || preview || result) && (
-          <button
-            className="btn btn-secondary btn-sm"
-            onClick={handleClear}
-            disabled={uploading || previewing}
-          >
-            Clear
-          </button>
+          <>
+            <button
+              className="btn btn-secondary btn-sm"
+              onClick={handleClear}
+              disabled={uploading || previewing}
+            >
+              Clear
+            </button>
+            {(uploading || previewing) && (
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={handleCancel}
+              >
+                Cancel
+              </button>
+            )}
+          </>
         )}
       </div>
 
