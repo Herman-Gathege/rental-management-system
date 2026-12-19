@@ -52,7 +52,7 @@ Payments and charges can be created and listed, but neither has an edit endpoint
 
 ---
 
-## Bundle 2 — Transfer a tenant between units
+## Bundle 2 — Transfer a tenant between units ✅ (shipped)
 
 Move a tenant from one unit to another (A1 → A2) without ending the tenancy. The tenant keeps one identity, one balance, and one deposit. Both units keep a visible lease history, and the transfer itself is recorded as an auditable event.
 
@@ -83,10 +83,11 @@ There is no transfer action. The only way to move a tenant today is to end the t
 ### Depends on
 
 - Depends on: nothing in this sprint. Blocks: nothing.
+**Shipped:** commit a5a5e62, deployed to production
 
 ---
 
-## Bundle 3 — Optional charge-type deposits on lease creation
+## Bundle 3 — Optional charge-type deposits on lease creation ✅ (shipped)
 
 Some landlords charge separate deposits for water, garbage, electricity, and service charge. Others charge none of these. The mandatory base deposit stays exactly as it is today. On top of it, lease creation gains optional deposit fields that a landlord fills only when they apply.
 
@@ -117,10 +118,11 @@ A lease has one deposit field, `deposit_amount`. It is stored as optional with a
 ### Depends on
 
 - Blocks: Bundle 4. Depends on: nothing.
+**Shipped:** commit ba6ab03, deployed to production
 
 ---
 
-## Bundle 4 — Extend bulk upload to match Bundle 3
+## Bundle 4 — Extend bulk upload to match Bundle 3 ✅ (shipped)
 
 The tenant/lease bulk upload must accept the same optional deposit columns, so a landlord uploading 50 tenants fills them in one file instead of editing every lease afterwards.
 
@@ -148,6 +150,7 @@ The bulk tenant upload template has a single `deposit_amount` column. Required c
 ### Depends on
 
 - Depends on: Bundle 3 (same fields, same charge generation). Blocks: nothing.
+**Shipped:** commit 77ad96b, deployed to production
 
 ---
 
