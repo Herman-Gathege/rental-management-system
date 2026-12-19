@@ -166,7 +166,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
         />
       )}
       <aside
-        className={`sidebar hidden-mobile ${mobileOpen ? "mobile-open" : ""} ${collapsed ? "sidebar-collapsed" : ""}`}
+        className={`sidebar ${mobileOpen ? "mobile-open" : ""} ${collapsed ? "sidebar-collapsed" : ""}`}
       >
         {/* ===== HEADER ===== */}
         <div className="sidebar-header">
