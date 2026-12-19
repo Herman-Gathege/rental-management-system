@@ -549,3 +549,133 @@ button.sidebar-link {
         grid-template-columns:1fr;
     }
 }
+
+/* =============================
+   D3 REDESIGN — NEW CLASSES
+   ============================= */
+
+/* KPI row */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.kpi-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kpi-card-primary {
+  background: rgba(59, 130, 246, 0.06);
+  border-left: 3px solid var(--primary, #2563eb);
+}
+.kpi-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b7280;
+  font-weight: 600;
+}
+.kpi-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1.2;
+}
+.kpi-card-primary .kpi-value {
+  font-size: 28px;
+}
+.kpi-sub {
+  font-size: 12px;
+  color: #6b7280;
+}
+@media (max-width: 1024px) {
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 640px) {
+  .kpi-grid { grid-template-columns: 1fr; }
+}
+
+/* Property Performance chart */
+.perf-chart {
+  padding: 8px 0;
+}
+.perf-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.perf-legend {
+  display: flex;
+  gap: 16px;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: #6b7280;
+}
+.perf-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.perf-legend-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+}
+.perf-legend-bar {
+  background: rgba(59, 130, 246, 0.35);
+  border-radius: 2px;
+}
+.perf-legend-line {
+  height: 2px;
+  background: #16a34a;
+}
+.perf-empty {
+  padding: 32px;
+  text-align: center;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+/* Outstanding Rent mobile card */
+.outstanding-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  margin-bottom: 8px;
+}
+.outstanding-card-name {
+  font-weight: 600;
+  font-size: 14px;
+}
+.outstanding-card-unit {
+  font-size: 12px;
+  color: #6b7280;
+}
+.outstanding-card-amount {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* Panel header (flex row for title + "View all" link) */
+.dash-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+/* Extend .btn-link for text-style "View all →" links */
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

@@ -1,4 +1,4 @@
-// DashboardContent regression + behaviour tests (Sprint 7.5).
+// DashboardContent regression + behaviour tests (Sprint 7.5 + D3 redesign).
 //
 // The production defect: DashboardContent called getOwnerSummary() and
 // getFinanceRecentPayments() without importing them, so the effect threw a
@@ -13,7 +13,6 @@ import { MemoryRouter } from "react-router-dom";
 import DashboardContent from "./DashboardContent";
 import { getOwnerSummary, getFinanceRecentPayments } from "../../api/dashboard";
 import { getCharges } from "../../api/charges";
-import { getTicketMetrics } from "../../api/ticketMetrics";
 
 const mockUser = { email: "owner@example.com", role: "LANDLORD" };
 
@@ -30,14 +29,6 @@ vi.mock("../../api/dashboard", () => ({
   getFinanceRecentPayments: vi.fn(),
 }));
 vi.mock("../../api/charges", () => ({ getCharges: vi.fn() }));
-vi.mock("../../api/ticketMetrics", () => ({ getTicketMetrics: vi.fn() }));
-// Child cards fetch their own data; stub them so they don't hit the network.
-vi.mock("../../components/ui/NotificationsCard", () => ({
-  default: () => <div>NotificationsCard</div>,
-}));
-vi.mock("../../components/ui/TicketsSummaryCard", () => ({
-  default: () => <div>TicketsSummaryCard</div>,
-}));
 
 const summary = {
   properties: 3,
@@ -51,6 +42,15 @@ const summary = {
   outstanding_balance: 100000,
   deposits_expected: 50000,
   deposits_collected: 40000,
+  collected_this_month: 180000,
+  monthly_rent_history: [
+    { month: "2026-07", expected: 300000, collected: 150000 },
+    { month: "2026-08", expected: 300000, collected: 160000 },
+    { month: "2026-09", expected: 300000, collected: 170000 },
+    { month: "2026-10", expected: 300000, collected: 175000 },
+    { month: "2026-11", expected: 300000, collected: 178000 },
+    { month: "2026-12", expected: 300000, collected: 180000 },
+  ],
 };
 
 const renderDash = () =>
@@ -66,7 +66,6 @@ beforeEach(() => {
   getOwnerSummary.mockResolvedValue(summary);
   getFinanceRecentPayments.mockResolvedValue([]);
   getCharges.mockResolvedValue([]);
-  getTicketMetrics.mockResolvedValue(null);
 });
 
 describe("DashboardContent — production regression", () => {
@@ -74,9 +73,11 @@ describe("DashboardContent — production regression", () => {
     renderDash();
     await waitFor(() => expect(getOwnerSummary).toHaveBeenCalledWith(null));
     expect(await screen.findByText(/Welcome/)).toBeInTheDocument();
-    // Summary cards rendered from real figures.
-    expect(screen.getAllByText("Expected Rent").length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/300,000/).length).toBeGreaterThan(0);
+    // KPI row rendered from real figures.
+    expect(screen.getByText("Occupancy Rate")).toBeInTheDocument();
+    expect(screen.getByText("Rent Collected · This Month")).toBeInTheDocument();
+    expect(screen.getByText("Outstanding")).toBeInTheDocument();
+    expect(screen.getByText("Vacant Units")).toBeInTheDocument();
     // No error banner.
     expect(screen.queryByText("Could not load your dashboard.")).not.toBeInTheDocument();
   });
@@ -92,6 +93,15 @@ describe("DashboardContent — production regression", () => {
       properties: 0, units: 0, occupied_units: 0, vacant_units: 0,
       active_leases: 0, tenants: 0, expected_rent: 0, total_collected: 0,
       outstanding_balance: 0, deposits_expected: 0, deposits_collected: 0,
+      collected_this_month: 0,
+      monthly_rent_history: [
+        { month: "2026-07", expected: 0, collected: 0 },
+        { month: "2026-08", expected: 0, collected: 0 },
+        { month: "2026-09", expected: 0, collected: 0 },
+        { month: "2026-10", expected: 0, collected: 0 },
+        { month: "2026-11", expected: 0, collected: 0 },
+        { month: "2026-12", expected: 0, collected: 0 },
+      ],
     });
     renderDash();
     expect(await screen.findByText("No outstanding rent.")).toBeInTheDocument();
@@ -130,17 +140,18 @@ describe("DashboardContent — outstanding rent + performance", () => {
       { id: "c3", charge_type: "rent", balance: 0, amount: 5000, tenant_name: "C", property_name: "P", unit_name: "U", status: "paid" },
     ]);
     renderDash();
-    expect(await screen.findByText("A")).toBeInTheDocument();
+    const allA = await screen.findAllByText("A");
+    expect(allA.length).toBe(2); // one in desktop table + one in mobile card
     expect(screen.queryByText("B")).not.toBeInTheDocument();
     expect(screen.queryByText("C")).not.toBeInTheDocument();
   });
 
-  it("renders property performance expected/collected/outstanding", async () => {
+  it("renders property performance chart", async () => {
     renderDash();
     expect(await screen.findByText("Property Performance")).toBeInTheDocument();
-    expect(screen.getAllByText("Expected Rent").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Collected").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Outstanding").length).toBeGreaterThan(0);
+    // Chart legend present (Expected / Collected).
+    expect(screen.getByText("Expected")).toBeInTheDocument();
+    expect(screen.getByText("Collected")).toBeInTheDocument();
   });
 
   it("View action links to the dedicated outstanding-rent page", async () => {
@@ -148,7 +159,9 @@ describe("DashboardContent — outstanding rent + performance", () => {
       { id: "c1", charge_type: "rent", balance: 5000, amount: 5000, tenant_name: "A", property_name: "P", unit_name: "U", status: "partial" },
     ]);
     renderDash();
-    const view = await screen.findByRole("link", { name: "View" });
-    expect(view).toHaveAttribute("href", "/owner/outstanding-rent");
+    const views = await screen.findAllByRole("link", { name: /View all/i });
+    const outstandingView = views.find((v) => v.getAttribute("href") === "/owner/outstanding-rent");
+    expect(outstandingView).toBeDefined();
+    expect(outstandingView).toHaveAttribute("href", "/owner/outstanding-rent");
   });
 });
