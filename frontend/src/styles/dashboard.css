@@ -45,6 +45,7 @@
 
   overflow-y: auto;     /* <-- change */
   overflow-x: hidden;
+  background: white;
 }
 
 .sidebar-collapsed {
@@ -154,7 +155,40 @@
 
 .sidebar-collapse-btn:hover {
   background: #f3f4f6;
-  
+
+}
+
+.sidebar-close-btn {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .sidebar-collapse-btn {
+    display: none;
+  }
+
+  .sidebar-close-btn {
+    display: none;
+  }
+
+  .sidebar-close-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    margin-left: auto;
+    color: #374151;
+    flex-shrink: 0;
+  }
+
+  .sidebar-close-btn:hover {
+    background: #f3f4f6;
+  }
 }
 
 

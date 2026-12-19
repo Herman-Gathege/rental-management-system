@@ -8,7 +8,7 @@
 
 import { NavLink, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { FiChevronDown } from "react-icons/fi";
+import { FiChevronDown, FiX } from "react-icons/fi";
 import { useAuth } from "../../../context/AuthContext";
 import {
   ownerNavigation,
@@ -180,6 +180,14 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
             onClick={() => setCollapsed(!collapsed)}
           >
             <FiChevronDown className={collapsed ? "rotated" : ""} />
+          </button>
+          <button
+            type="button"
+            className="sidebar-close-btn"
+            onClick={onMobileClose}
+            aria-label="Close menu"
+          >
+            <FiX />
           </button>
         </div>
 

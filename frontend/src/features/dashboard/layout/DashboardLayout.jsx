@@ -7,13 +7,14 @@ import BottomNav from "../../../components/BottomNav";
 
 export default function DashboardLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const toggleMobile = () => setMobileOpen((v) => !v);
 
   return (
     <div className="dashboard-layout">
       <Sidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
 
       <div className="dashboard-main">
-        <Navbar onMobileMenuClick={() => setMobileOpen(true)} />
+        <Navbar mobileOpen={mobileOpen} onMobileMenuClick={toggleMobile} />
         <main className="dashboard-content">
           <Outlet />
         </main>

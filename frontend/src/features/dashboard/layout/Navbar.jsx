@@ -15,12 +15,12 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../../../context/AuthContext";
 import { useProperty } from "../../../context/PropertyContext";
-import { FiMaximize, FiMinimize, FiMenu } from "react-icons/fi";
+import { FiMaximize, FiMinimize, FiMenu, FiX } from "react-icons/fi";
 import { NavLink } from "react-router-dom";
 import PropertySwitcher from "../../../components/PropertySwitcher/PropertySwitcher";
 import TenantPropertySwitcher from "../../../components/PropertySwitcher/TenantPropertySwitcher";
 
-export default function Navbar({ onMobileMenuClick }) {
+export default function Navbar({ mobileOpen, onMobileMenuClick }) {
   const { user, logout } = useAuth();
   const { properties } = useProperty();
   const [open, setOpen] = useState(false);
@@ -138,10 +138,10 @@ export default function Navbar({ onMobileMenuClick }) {
           type="button"
           className="mobile-sidebar-toggle"
           onClick={onMobileMenuClick}
-          aria-label="Open menu"
-          aria-expanded={false}
+          aria-expanded={mobileOpen}
+          aria-label={mobileOpen ? "Close menu" : "Open menu"}
         >
-          <FiMenu />
+          {mobileOpen ? <FiX /> : <FiMenu />}
         </button>
         <button
           type="button"
