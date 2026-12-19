@@ -15,7 +15,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../../../context/AuthContext";
 import { useProperty } from "../../../context/PropertyContext";
-import { FiMaximize, FiMinimize, FiChevronDown } from "react-icons/fi";
+import { FiMaximize, FiMinimize } from "react-icons/fi";
 import { NavLink } from "react-router-dom";
 import PropertySwitcher from "../../../components/PropertySwitcher/PropertySwitcher";
 import TenantPropertySwitcher from "../../../components/PropertySwitcher/TenantPropertySwitcher";
@@ -176,15 +176,6 @@ export default function Navbar() {
         >
           {avatarLetter}
         </div>
-
-        {/* Chevron */}
-        <FiChevronDown
-          aria-hidden="true"
-          onClick={() => setOpen((o) => !o)}
-          className={`chevron cursor-pointer transition-transform duration-200 ${
-            open ? "rotate-180" : ""
-          }`}
-        />
 
         {/* DROPDOWN */}
         {open && (
