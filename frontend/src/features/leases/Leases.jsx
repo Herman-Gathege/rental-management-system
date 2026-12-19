@@ -22,6 +22,11 @@ export default function Leases() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Reset statusFilter when crossing between /leases and /leases/expired
+  useEffect(() => {
+    setStatusFilter(isExpiredView ? "ended" : "active");
+  }, [isExpiredView]);
+
   const fetchLeases = async () => {
     try {
       setLoading(true);
