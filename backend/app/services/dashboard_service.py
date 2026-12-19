@@ -45,7 +45,7 @@ tenants rent across more than one property).
 import json
 from datetime import date
 from fastapi import HTTPException
-from sqlalchemy import func
+from sqlalchemy import extract, func
 from sqlalchemy.orm import Session
 
 from app.models.property import Property
@@ -418,6 +418,50 @@ def get_owner_summary(db: Session, org_id: str, property_id: str = None) -> dict
             .all()
         ]
 
+    # ---- NEW: current-month + 6-month rent history ----
+    lease_ids = lease_ids_for_properties(db, property_ids) if property_ids else None
+
+    today = date.today()
+    monthly_rent_history = []
+    for i in range(5, -1, -1):
+        y = today.year
+        m = today.month - i
+        while m <= 0:
+            m += 12
+            y -= 1
+        month_key = f"{y:04d}-{m:02d}"
+
+        expected_q = db.query(
+            func.coalesce(func.sum(Charge.amount), 0)
+        ).filter(
+            Charge.organization_id == org_id,
+            Charge.charge_type == "rent",
+            extract("year", Charge.billing_month) == y,
+            extract("month", Charge.billing_month) == m,
+        )
+        collected_q = db.query(
+            func.coalesce(func.sum(Payment.amount), 0)
+        ).filter(
+            Payment.organization_id == org_id,
+            Payment.payment_type == "rent",
+            extract("year", Payment.payment_date) == y,
+            extract("month", Payment.payment_date) == m,
+        )
+        if lease_ids:
+            expected_q = expected_q.filter(Charge.lease_id.in_(lease_ids))
+            collected_q = collected_q.filter(Payment.lease_id.in_(lease_ids))
+
+        expected_val = float(expected_q.scalar() or 0)
+        collected_val = float(collected_q.scalar() or 0)
+
+        monthly_rent_history.append({
+            "month": month_key,
+            "expected": expected_val,
+            "collected": collected_val,
+        })
+
+    collected_this_month = monthly_rent_history[-1]["collected"]
+
     properties = len(property_ids)
     units = occupied_units = active_leases = tenants = 0
 
@@ -466,6 +510,9 @@ def get_owner_summary(db: Session, org_id: str, property_id: str = None) -> dict
         "deposits_collected": money["deposits_collected"],
         # Legacy alias retained for older frontend bundles.
         "deposits_held": money["deposits_held"],
+        # Current-month + 6-month rent history (Dashboard redesign D2).
+        "collected_this_month": collected_this_month,
+        "monthly_rent_history": monthly_rent_history,
     }
 
 
