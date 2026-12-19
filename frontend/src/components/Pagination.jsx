@@ -22,9 +22,9 @@ export default function Pagination({
   }
 
   return (
-    <div className="flex gap-sm justify-center mt-md">
+    <div className="pagination-nav">
       <button
-        className="btn btn-secondary"
+        className={`pagination-btn ${currentPage === 1 ? "disabled" : ""}`}
         onClick={() => onPageChange(currentPage - 1)}
         disabled={currentPage === 1}
       >
@@ -34,7 +34,7 @@ export default function Pagination({
       {pages.map((p) => (
         <button
           key={p}
-          className={`btn ${p === currentPage ? "btn-primary" : "btn-secondary"}`}
+          className={`pagination-btn ${p === currentPage ? "active" : ""}`}
           onClick={() => onPageChange(p)}
         >
           {p}
@@ -42,7 +42,7 @@ export default function Pagination({
       ))}
 
       <button
-        className="btn btn-secondary"
+        className={`pagination-btn ${currentPage === totalPages ? "disabled" : ""}`}
         onClick={() => onPageChange(currentPage + 1)}
         disabled={currentPage === totalPages}
       >

@@ -21,7 +21,9 @@ import {
 } from "../../api/paymentReconciliation";
 import { getTenants } from "../../api/tenants";
 import { getLeases } from "../../api/leases";
+import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
+import { FiX, FiCheck, FiTrash2 } from "react-icons/fi";
 
 const money = (n) => "KES " + Number(n || 0).toLocaleString();
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-GB") : "—");
@@ -69,7 +71,10 @@ export default function Reconciliation() {
 
   const [statusFilter, setStatusFilter] = useState("pending_review");
   const [sourceFilter, setSourceFilter] = useState("");
+  const [search, setSearch] = useState("");
   const [items, setItems] = useState([]);
+  const [page, setPage] = useState(1);
+  const PER_PAGE = 25;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -92,6 +97,29 @@ export default function Reconciliation() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter, sourceFilter]);
+
+  // Reset to page 1 when filters or search change.
+  useEffect(() => {
+    setPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusFilter, sourceFilter, search]);
+
+  // Client-side search filter over the fetched items.
+  const filteredItems = useMemo(() => {
+    if (!search) return items;
+    const q = search.toLowerCase();
+    return items.filter((item) =>
+      [item.tenant_name, item.reference, item.payer_name, item.amount,
+       item.status, item.source].some((v) =>
+        v != null && String(v).toLowerCase().includes(q))
+    );
+  }, [items, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PER_PAGE));
+  const paginated = filteredItems.slice(
+    (page - 1) * PER_PAGE,
+    page * PER_PAGE
+  );
 
   const handleReject = async (item) => {
     const reason = prompt(
@@ -136,30 +164,53 @@ export default function Reconciliation() {
         </div>
       </div>
 
-      {/* Status tabs */}
-      <div className="flex gap-sm mt-md flex-wrap">
-        {STATUS_TABS.map((t) => (
-          <button
-            key={t.key}
-            className={`btn btn-sm ${statusFilter === t.key ? "btn-primary" : "btn-secondary"}`}
-            onClick={() => setStatusFilter(t.key)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      {/* Status + source filters + search */}
+      <div className="filter-search-row">
+        <select
+          className="input filter-dropdown"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          aria-label="Filter by status"
+        >
+          {STATUS_TABS.map((t) => (
+            <option key={t.key} value={t.key}>
+              {t.label}
+            </option>
+          ))}
+        </select>
 
-      {/* Source tabs */}
-      <div className="flex gap-sm mt-sm flex-wrap">
-        {SOURCE_TABS.map((t) => (
-          <button
-            key={t.key}
-            className={`btn btn-sm ${sourceFilter === t.key ? "btn-primary" : "btn-secondary"}`}
-            onClick={() => setSourceFilter(t.key)}
-          >
-            {t.label}
-          </button>
-        ))}
+        <select
+          className="input filter-dropdown"
+          value={sourceFilter || ""}
+          onChange={(e) => setSourceFilter(e.target.value || null)}
+          aria-label="Filter by source"
+        >
+          {SOURCE_TABS.map((t) => (
+            <option key={t.key} value={t.key}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+
+        <div className="search-field-with-clear">
+          <input
+            className="input"
+            type="search"
+            placeholder="Search tenant, reference, payer…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              className="search-clear-btn"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+            >
+              <FiX size={16} />
+            </button>
+          )}
+        </div>
       </div>
 
       {error && <div className="error-text mt-md">{error}</div>}
@@ -189,7 +240,7 @@ export default function Reconciliation() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((it) => (
+                {paginated.map((it) => (
                   <ReviewRow
                     key={it.id}
                     item={it}
@@ -204,7 +255,7 @@ export default function Reconciliation() {
 
           {/* Mobile cards */}
           <div className="hidden-desktop properties-cards mt-md">
-            {items.map((it) => (
+            {paginated.map((it) => (
               <ReviewCard
                 key={it.id}
                 item={it}
@@ -214,6 +265,14 @@ export default function Reconciliation() {
               />
             ))}
           </div>
+
+          {totalPages > 1 && (
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
+          )}
         </>
       )}
 
@@ -270,15 +329,47 @@ function ReviewRow({ item, onApply, onReject, onDelete }) {
       </td>
       <td>
         {isPending ? (
-          <div className="flex gap-sm flex-wrap">
-            <button className="btn btn-primary btn-sm" onClick={onApply}>Fix & Apply</button>
-            <button className="btn btn-secondary btn-sm" onClick={onReject}>Reject</button>
-            <button className="btn btn-danger btn-sm" onClick={onDelete}>Delete</button>
+          <div className="flex gap-sm flex-wrap justify-end">
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={onApply}
+              aria-label="Apply fix"
+              title="Fix & Apply"
+            >
+              <FiCheck size={16} />
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={onReject}
+              aria-label="Reject"
+              title="Reject"
+            >
+              <FiX size={16} />
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={onDelete}
+              aria-label="Delete"
+              title="Delete"
+            >
+              <FiTrash2 size={16} />
+            </button>
           </div>
         ) : (
-          <div className="flex gap-sm">
+          <div className="flex gap-sm justify-end">
             {item.status !== "applied" && (
-              <button className="btn btn-danger btn-sm" onClick={onDelete}>Delete</button>
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={onDelete}
+                aria-label="Delete"
+                title="Delete"
+              >
+                <FiTrash2 size={16} />
+              </button>
             )}
           </div>
         )}
@@ -326,15 +417,47 @@ function ReviewCard({ item, onApply, onReject, onDelete }) {
         </div>
       </div>
       {isPending && (
-        <div className="flex gap-sm flex-wrap mt-sm">
-          <button className="btn btn-primary btn-sm" onClick={onApply}>Fix & Apply</button>
-          <button className="btn btn-secondary btn-sm" onClick={onReject}>Reject</button>
-          <button className="btn btn-danger btn-sm" onClick={onDelete}>Delete</button>
+        <div className="flex gap-sm flex-wrap mt-sm justify-end">
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={onApply}
+            aria-label="Apply fix"
+            title="Fix & Apply"
+          >
+            <FiCheck size={16} />
+          </button>
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={onReject}
+            aria-label="Reject"
+            title="Reject"
+          >
+            <FiX size={16} />
+          </button>
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={onDelete}
+            aria-label="Delete"
+            title="Delete"
+          >
+            <FiTrash2 size={16} />
+          </button>
         </div>
       )}
       {!isPending && item.status !== "applied" && (
-        <div className="flex gap-sm mt-sm">
-          <button className="btn btn-danger btn-sm" onClick={onDelete}>Delete</button>
+        <div className="flex gap-sm mt-sm justify-end">
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={onDelete}
+            aria-label="Delete"
+            title="Delete"
+          >
+            <FiTrash2 size={16} />
+          </button>
         </div>
       )}
       {item.status === "rejected" && item.rejection_reason && (

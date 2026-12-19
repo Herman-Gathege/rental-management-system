@@ -8,6 +8,7 @@ import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
 import EditPaymentModal from "./EditPaymentModal";
 import SEO from "../../components/SEO";
+import { FiX, FiEdit2 } from "react-icons/fi";
 
 const PER_PAGE = 25;
 
@@ -107,13 +108,25 @@ export default function Payments() {
       {error && <div className="error-text">{error}</div>}
       {success && <div className="success-banner">{success}</div>}
 
-      <input
-        className="input"
-        placeholder="Search tenant, method, reference…"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        style={{ marginBottom: 8, maxWidth: 320 }}
-      />
+      <div className="search-field-with-clear" style={{ marginBottom: 8 }}>
+        <input
+          className="input"
+          type="search"
+          placeholder="Search tenant, method, reference…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        {search && (
+          <button
+            type="button"
+            className="search-clear-btn"
+            onClick={() => setSearch("")}
+            aria-label="Clear search"
+          >
+            <FiX size={16} />
+          </button>
+        )}
+      </div>
 
       {loading ? (
         <p>Loading payments...</p>
@@ -155,11 +168,13 @@ export default function Payments() {
                     {canEdit && (
                       <td>
                         <button
-                          className="btn btn-secondary btn-sm"
+                          type="button"
+                          className="btn-ghost"
                           onClick={() => handleEdit(p)}
-                          style={{ padding: "4px 12px", height: "auto", minWidth: "auto" }}
+                          aria-label="Edit payment"
+                          title="Edit payment"
                         >
-                          Edit
+                          <FiEdit2 size={16} />
                         </button>
                       </td>
                     )}
@@ -178,11 +193,14 @@ export default function Payments() {
                 <div className="text-sm text-muted">{new Date(p.payment_date).toLocaleDateString()}</div>
                 {canEdit && (
                   <button
-                    className="btn btn-secondary btn-sm mt-sm"
+                    type="button"
+                    className="btn-ghost mt-sm"
                     onClick={() => handleEdit(p)}
-                    style={{ width: "auto", alignSelf: "flex-start" }}
+                    style={{ width: "auto", alignSelf: "flex-end" }}
+                    aria-label="Edit payment"
+                    title="Edit payment"
                   >
-                    Edit
+                    <FiEdit2 size={16} />
                   </button>
                 )}
               </div>

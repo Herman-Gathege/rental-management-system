@@ -9,6 +9,7 @@ import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
 import EditChargeModal from "./EditChargeModal";
 import SEO from "../../components/SEO";
+import { FiX } from "react-icons/fi";
 
 const money = (n) => Number(n || 0).toLocaleString();
 
@@ -177,27 +178,40 @@ export default function Billing() {
       {success && <div className="success-banner">{success}</div>}
       {error && <div className="error-text">{error}</div>}
 
-      {/* "pending" = unpaid and not yet past its due date; past-due balances
-          live under "overdue", so the two filters don't overlap. */}
-      <div className="flex gap-sm flex-wrap">
-        {["", "pending", "partial", "paid", "overdue"].map((s) => (
-          <button
-            key={s}
-            className={`btn btn-sm ${statusFilter === s ? "btn-primary" : "btn-secondary"}`}
-            onClick={() => setStatusFilter(s)}
-          >
-            {s || "All"}
-          </button>
-        ))}
-      </div>
+      <div className="filter-search-row">
+        <select
+          className="input filter-dropdown"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          aria-label="Filter charges by status"
+        >
+          <option value="">All</option>
+          <option value="pending">Pending</option>
+          <option value="partial">Partial</option>
+          <option value="paid">Paid</option>
+          <option value="overdue">Overdue</option>
+        </select>
 
-      <input
-        className="input"
-        placeholder="Search tenant, property, unit, status…"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        style={{ marginTop: 8, maxWidth: 320 }}
-      />
+        <div className="search-field-with-clear">
+          <input
+            className="input"
+            type="search"
+            placeholder="Search tenant, property, unit, status…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              className="search-clear-btn"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+            >
+              <FiX size={16} />
+            </button>
+          )}
+        </div>
+      </div>
 
       {loading ? (
         <p>Loading charges...</p>
@@ -282,7 +296,7 @@ export default function Billing() {
                   <button
                     className="btn btn-secondary btn-sm mt-sm"
                     onClick={() => handleEdit(c)}
-                    style={{ width: "auto", alignSelf: "flex-start" }}
+                    style={{ width: "auto", alignSelf: "flex-end" }}
                   >
                     Edit
                   </button>

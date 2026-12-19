@@ -72,27 +72,27 @@ describe("Payments - Edit permissions (Bundle 1)", () => {
     renderPayments("FINANCE");
     await waitFor(() => screen.findByText("Bob"));
     expect(screen.getByText("Actions")).toBeInTheDocument();
-    expect(screen.getByText("Edit")).toBeInTheDocument();
+    expect(screen.getByLabelText("Edit payment")).toBeInTheDocument();
   });
 
   it("shows Actions column and Edit button for LANDLORD role", async () => {
     renderPayments("LANDLORD");
     await waitFor(() => screen.findByText("Bob"));
     expect(screen.getByText("Actions")).toBeInTheDocument();
-    expect(screen.getByText("Edit")).toBeInTheDocument();
+    expect(screen.getByLabelText("Edit payment")).toBeInTheDocument();
   });
 
   it("hides Actions column and Edit button for PROPERTY_MANAGER role", async () => {
     renderPayments("PROPERTY_MANAGER");
     await waitFor(() => screen.findByText("Bob"));
     expect(screen.queryByText("Actions")).not.toBeInTheDocument();
-    expect(screen.queryByText("Edit")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Edit payment")).not.toBeInTheDocument();
   });
 
   it("hides Actions column and Edit button for TENANT role", async () => {
     renderPayments("TENANT");
     await waitFor(() => screen.findByText("Bob"));
     expect(screen.queryByText("Actions")).not.toBeInTheDocument();
-    expect(screen.queryByText("Edit")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Edit payment")).not.toBeInTheDocument();
   });
 });

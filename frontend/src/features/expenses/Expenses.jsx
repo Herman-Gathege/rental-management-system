@@ -5,12 +5,14 @@
 // Mirrors the Leases list: status filter + active-property filter, desktop table
 // + mobile cards. Links/create are role-aware via the user's dashboard prefix.
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { getExpenses } from "../../api/expenses";
 import { useAuth } from "../../context/AuthContext";
 import { useProperty } from "../../context/PropertyContext";
+import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
+import { FiX } from "react-icons/fi";
 
 const STATUS_FILTERS = ["", "draft", "submitted", "approved", "paid"];
 
@@ -52,6 +54,9 @@ export default function Expenses() {
 
   const [expenses, setExpenses] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const PER_PAGE = 25;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -75,6 +80,29 @@ export default function Expenses() {
     fetchExpenses();
   }, [statusFilter, activeProperty]);
 
+  // Reset to page 1 when filters or search change.
+  useEffect(() => {
+    setPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusFilter, search]);
+
+  // Client-side search filter over the fetched items.
+  const filteredExpenses = useMemo(() => {
+    if (!search) return expenses;
+    const q = search.toLowerCase();
+    return expenses.filter((e) =>
+      [e.title, e.description, e.category_name, e.vendor_name,
+       e.reference, e.status, String(e.amount)].some((v) =>
+        v != null && String(v).toLowerCase().includes(q))
+    );
+  }, [expenses, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredExpenses.length / PER_PAGE));
+  const paginated = filteredExpenses.slice(
+    (page - 1) * PER_PAGE,
+    page * PER_PAGE
+  );
+
   return (
     <section className="properties-page">
       <SEO title="Expenses · AlphaOne" />
@@ -85,17 +113,40 @@ export default function Expenses() {
         </Link>
       </div>
 
-      {/* Status filter */}
-      <div className="flex gap-sm flex-wrap mb-md">
-        {STATUS_FILTERS.map((s) => (
-          <button
-            key={s || "all"}
-            className={`btn btn-sm ${statusFilter === s ? "btn-primary" : "btn-secondary"}`}
-            onClick={() => setStatusFilter(s)}
-          >
-            {s || "All"}
-          </button>
-        ))}
+      {/* Status filter + search */}
+      <div className="filter-search-row mb-md">
+        <select
+          className="input filter-dropdown"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          aria-label="Filter expenses by status"
+        >
+          <option value="">All</option>
+          <option value="draft">Draft</option>
+          <option value="submitted">Submitted</option>
+          <option value="approved">Approved</option>
+          <option value="paid">Paid</option>
+        </select>
+
+        <div className="search-field-with-clear">
+          <input
+            className="input"
+            type="search"
+            placeholder="Search title, category, vendor…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              className="search-clear-btn"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+            >
+              <FiX size={16} />
+            </button>
+          )}
+        </div>
       </div>
 
       {loading ? (
@@ -130,7 +181,7 @@ export default function Expenses() {
                 </tr>
               </thead>
               <tbody>
-                {expenses.map((e) => (
+                {paginated.map((e) => (
                   <tr key={e.id}>
                     <td>{fmtDate(e.expense_date)}</td>
                     <td className="prop-name">{e.title}</td>
@@ -159,7 +210,7 @@ export default function Expenses() {
 
           {/* Mobile cards */}
           <div className="hidden-desktop properties-cards">
-            {expenses.map((e) => (
+            {paginated.map((e) => (
               <div key={e.id} className="property-card card">
                 <div className="property-card-header">
                   <strong>{e.title}</strong>
@@ -177,12 +228,21 @@ export default function Expenses() {
                 <Link
                   to={`${base}/expenses/${e.id}`}
                   className="btn btn-secondary btn-sm mt-sm"
+                  style={{ alignSelf: "flex-end" }}
                 >
                   View
                 </Link>
               </div>
             ))}
           </div>
+
+          {totalPages > 1 && (
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
+          )}
         </>
       )}
     </section>
