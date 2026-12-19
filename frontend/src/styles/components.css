@@ -386,6 +386,12 @@
   transform: translateX(2px);
 }
 
+.dropdown-email {
+  font-size: 12px;
+  color: #6b7280;
+  margin-top: 2px;
+}
+
 /* ================================
    LOGOUT
 ================================ */

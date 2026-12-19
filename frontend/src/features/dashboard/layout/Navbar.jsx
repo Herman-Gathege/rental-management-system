@@ -12,20 +12,13 @@
 // at least one assignment so an unassigned finance user doesn't see an empty
 // switcher.
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../../../context/AuthContext";
 import { useProperty } from "../../../context/PropertyContext";
 import { FiMaximize, FiMinimize, FiChevronDown } from "react-icons/fi";
 import { NavLink } from "react-router-dom";
 import PropertySwitcher from "../../../components/PropertySwitcher/PropertySwitcher";
 import TenantPropertySwitcher from "../../../components/PropertySwitcher/TenantPropertySwitcher";
-import {
-  ownerNavigation,
-  staffNavigation,
-  financeNavigation,
-  superAdminNavigation,
-  tenantNavigation,
-} from "../../../config/navigation";
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -60,24 +53,6 @@ export default function Navbar() {
   // ----------------------------
   const role = user.role?.toLowerCase();
 
-  const navigation = useMemo(() => {
-    switch (role) {
-      case "landlord":
-        return ownerNavigation;
-      case "tenant":
-        return tenantNavigation;
-      case "property_manager":
-        return staffNavigation;
-      case "finance":
-        return financeNavigation;
-      case "system":
-        return superAdminNavigation;
-      default:
-        // Unknown role - safest fallback is the most-restricted nav.
-        return tenantNavigation;
-    }
-  }, [role]);
-
   // Who sees the org property switcher. Landlord + property manager always;
   // finance only when they actually have assigned properties (strict scoping
   // means an unassigned finance user has none -> hide rather than show empty).
@@ -87,12 +62,46 @@ export default function Navbar() {
     (role === "finance" && (properties?.length || 0) > 0);
 
   // ----------------------------
-  // SAFE USER DISPLAY HELPERS
+  // USER DISPLAY HELPERS
   // ----------------------------
   const displayName = user.full_name || user.email || "User";
   const avatarLetter = (user.full_name || user.email || "U")
     .charAt(0)
     .toUpperCase();
+
+  // Role-aware profile / settings destinations for the avatar menu
+  const ROLE_PROFILE_PATHS = {
+    landlord: "/owner/profile",
+    property_manager: "/manager/profile",
+    finance: "/finance/profile",
+    tenant: "/tenant/profile",
+    system: "/super-admin/profile",
+  };
+  const profilePath = ROLE_PROFILE_PATHS[role];
+  const settingsPath = role === "landlord" ? "/owner/settings" : null;
+
+  /* ===== Avatar menu: Esc + outside-click close ===== */
+  const avatarRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onEsc = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onEsc);
+    return () => document.removeEventListener("keydown", onEsc);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e) => {
+      if (avatarRef.current && !avatarRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [open]);
 
   // ----------------------------
   // FORMATTED TIME
@@ -148,14 +157,29 @@ export default function Navbar() {
       </div>
 
       {/* RIGHT */}
-      <div className="relative flex items-center gap-xs">
+      <div className="relative flex items-center gap-xs" ref={avatarRef}>
         {/* Avatar */}
-        <div className="avatar cursor-pointer" onClick={() => setOpen((o) => !o)}>
+        <div
+          className="avatar cursor-pointer"
+          role="button"
+          tabIndex={0}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-label="Account menu"
+          onClick={() => setOpen((o) => !o)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setOpen((o) => !o);
+            }
+          }}
+        >
           {avatarLetter}
         </div>
 
         {/* Chevron */}
         <FiChevronDown
+          aria-hidden="true"
           onClick={() => setOpen((o) => !o)}
           className={`chevron cursor-pointer transition-transform duration-200 ${
             open ? "rotate-180" : ""
@@ -165,47 +189,52 @@ export default function Navbar() {
         {/* DROPDOWN */}
         {open && (
           <div className="dropdown dropdown-lg">
-            {/* USER HEADER */}
+            {/* Header: avatar + name + email */}
             <div className="dropdown-header">
               <div className="avatar avatar-sm">{avatarLetter}</div>
-              <div className="dropdown-user-info">
+              <div>
                 <div className="dropdown-name">{displayName}</div>
-                <div className="dropdown-role">{user.role}</div>
+                <div className="dropdown-email">{user.email || ""}</div>
               </div>
             </div>
 
             <div className="dropdown-divider" />
 
-            {/* NAVIGATION */}
-            {navigation.map((item) =>
-              item.children ? (
-                item.children.map((child) => (
-                  <NavLink
-                    key={child.path}
-                    to={child.path}
-                    className="dropdown-item"
-                    onClick={() => setOpen(false)}
-                  >
-                    {child.label}
-                  </NavLink>
-                ))
-              ) : (
-                <NavLink
-                  key={item.path}
-                  to={item.path}
-                  className="dropdown-item"
-                  onClick={() => setOpen(false)}
-                >
-                  {item.label}
-                </NavLink>
-              ),
+            {/* Menu items — role-aware */}
+            {profilePath && (
+              <NavLink
+                to={profilePath}
+                className="dropdown-item"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+              >
+                Profile
+              </NavLink>
+            )}
+            {settingsPath && (
+              <NavLink
+                to={settingsPath}
+                className="dropdown-item"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+              >
+                Settings
+              </NavLink>
             )}
 
             <div className="dropdown-divider" />
 
-            {/* LOGOUT */}
-            <button className="btn btn-secondary mr-sm ml-sm" onClick={logout}>
-              Logout
+            {/* Sign out — pinned at bottom */}
+            <button
+              type="button"
+              className="dropdown-item dropdown-danger"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                logout();
+              }}
+            >
+              Sign out
             </button>
           </div>
         )}
