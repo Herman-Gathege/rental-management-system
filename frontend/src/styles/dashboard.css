@@ -568,6 +568,7 @@ button.sidebar-link {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  position: relative;
 }
 .kpi-card-primary {
   background: rgba(59, 130, 246, 0.06);
@@ -678,4 +679,54 @@ button.sidebar-link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+/* KPI theme modifier classes (extend the D3 .kpi-card base) */
+.kpi-card-green {
+  background: linear-gradient(180deg, rgba(22, 163, 74, 0.06) 0%, rgba(22, 163, 74, 0.01) 100%);
+  border-left: 3px solid #16a34a;
+}
+.kpi-card-amber {
+  background: linear-gradient(180deg, rgba(217, 119, 6, 0.07) 0%, rgba(217, 119, 6, 0.01) 100%);
+  border-left: 3px solid #d97706;
+}
+.kpi-card-violet {
+  background: linear-gradient(180deg, rgba(124, 58, 237, 0.06) 0%, rgba(124, 58, 237, 0.01) 100%);
+  border-left: 3px solid #7c3aed;
+}
+
+.kpi-icon {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.kpi-card-primary .kpi-icon { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
+.kpi-card-green .kpi-icon { background: rgba(22, 163, 74, 0.12); color: #16a34a; }
+.kpi-card-amber .kpi-icon { background: rgba(217, 119, 6, 0.14); color: #d97706; }
+.kpi-card-violet .kpi-icon { background: rgba(124, 58, 237, 0.12); color: #7c3aed; }
+
+.kpi-card:hover {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+  transition: box-shadow 0.15s ease;
+}
+
+/* Panel title icons */
+.panel-title-icon {
+  margin-right: 6px;
+  vertical-align: -2px;
+  flex-shrink: 0;
+}
+.panel-title-amber { color: #d97706; }
+.panel-title-green { color: #16a34a; }
+
+/* Chart legend bar swatch */
+.perf-legend-bar {
+  background: linear-gradient(180deg, #60a5fa 0%, #93c5fd 100%);
+  border-radius: 2px;
 }

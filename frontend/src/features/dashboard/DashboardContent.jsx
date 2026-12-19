@@ -21,12 +21,12 @@ import { useProperty } from "../../context/PropertyContext";
 import { getCharges } from "../../api/charges";
 import { getOwnerSummary, getFinanceRecentPayments } from "../../api/dashboard";
 import PropertyPerformanceChart from "./PropertyPerformanceChart";
-import { FiArrowRight } from "react-icons/fi";
+import { FiArrowRight, FiHome, FiTrendingUp, FiAlertCircle, FiKey, FiCheckCircle } from "react-icons/fi";
 import SEO from "../../components/SEO";
 
 // Cap on dashboard-preview rows for Recent Payments. Full history is still
 // reachable via the "View all" link — this keeps the card compact.
-const RECENT_PAYMENTS_LIMIT = 4;
+const RECENT_PAYMENTS_LIMIT = 6;
 
 const money = (n) =>
   "KES " + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -150,6 +150,7 @@ export default function DashboardContent({ roleLabel }) {
           {/* ─── KPI ROW ─── */}
           <div className="kpi-grid mb-md">
             <div className="kpi-card kpi-card-primary">
+              <div className="kpi-icon"><FiHome size={18} aria-hidden="true" /></div>
               <div className="kpi-label">Occupancy Rate</div>
               <div className="kpi-value">{occRate}%</div>
               <div className="kpi-sub">
@@ -157,7 +158,8 @@ export default function DashboardContent({ roleLabel }) {
               </div>
             </div>
 
-            <div className="kpi-card">
+            <div className="kpi-card kpi-card-green">
+              <div className="kpi-icon"><FiTrendingUp size={18} aria-hidden="true" /></div>
               <div className="kpi-label">Rent Collected · This Month</div>
               <div className="kpi-value">{money(summary.collected_this_month)}</div>
               <div className="kpi-sub">
@@ -167,7 +169,8 @@ export default function DashboardContent({ roleLabel }) {
               </div>
             </div>
 
-            <div className="kpi-card">
+            <div className="kpi-card kpi-card-amber">
+              <div className="kpi-icon"><FiAlertCircle size={18} aria-hidden="true" /></div>
               <div className="kpi-label">Outstanding</div>
               <div className="kpi-value">{money(summary.outstanding_balance)}</div>
               <div className="kpi-sub">
@@ -176,7 +179,8 @@ export default function DashboardContent({ roleLabel }) {
               </div>
             </div>
 
-            <div className="kpi-card">
+            <div className="kpi-card kpi-card-violet">
+              <div className="kpi-icon"><FiKey size={18} aria-hidden="true" /></div>
               <div className="kpi-label">Vacant Units</div>
               <div className="kpi-value">{summary.vacant_units}</div>
               <div className="kpi-sub">of {summary.units} units</div>
@@ -188,7 +192,10 @@ export default function DashboardContent({ roleLabel }) {
             {/* LEFT: Outstanding Rent */}
             <div className="dash-panel">
               <div className="dash-panel-header">
-                <h2 className="dash-panel-title">Outstanding Rent</h2>
+                <h2 className="dash-panel-title">
+                  <FiAlertCircle size={16} className="panel-title-icon panel-title-amber" aria-hidden="true" />
+                  Outstanding Rent
+                </h2>
                 <Link to="/owner/outstanding-rent" className="btn-link">
                   View all <FiArrowRight size={14} aria-hidden="true" />
                 </Link>
@@ -202,22 +209,20 @@ export default function DashboardContent({ roleLabel }) {
                     <div className="table-responsive">
                       <table className="properties-table" style={{ width: "100%" }}>
                         <thead>
-                          <tr>
-                            <th>Tenant</th>
-                            <th>Property / Unit</th>
-                            <th>Due</th>
-                            <th>Balance</th>
-                            <th>Status</th>
-                          </tr>
+                            <tr>
+                              <th>Tenant</th>
+                              <th>Property / Unit</th>
+                              <th>Balance</th>
+                              <th>Status</th>
+                            </tr>
                         </thead>
                         <tbody>
-                          {rentArrears.slice(0, 8).map((c) => (
+                          {rentArrears.slice(0, 6).map((c) => (
                             <tr key={c.id}>
                               <td>{c.tenant_name || "—"}</td>
                               <td>
                                 {c.property_name || "—"} / {c.unit_name || "—"}
                               </td>
-                              <td>{money(c.amount)}</td>
                               <td>{money(c.balance)}</td>
                               <td>{c.status}</td>
                             </tr>
@@ -228,7 +233,7 @@ export default function DashboardContent({ roleLabel }) {
                   </div>
                   {/* Mobile cards */}
                   <div className="hidden-desktop">
-                    {rentArrears.slice(0, 8).map((c) => (
+                    {rentArrears.slice(0, 6).map((c) => (
                       <div className="outstanding-card" key={c.id}>
                         <div>
                           <div className="outstanding-card-name">{c.tenant_name || "—"}</div>
@@ -252,7 +257,10 @@ export default function DashboardContent({ roleLabel }) {
             {/* RIGHT: Recent Payments */}
             <div className="dash-panel">
               <div className="dash-panel-header">
-                <h2 className="dash-panel-title">Recent Payments</h2>
+                <h2 className="dash-panel-title">
+                  <FiCheckCircle size={16} className="panel-title-icon panel-title-green" aria-hidden="true" />
+                  Recent Payments
+                </h2>
                 <Link to={paymentsPath} className="btn-link">
                   View all <FiArrowRight size={14} aria-hidden="true" />
                 </Link>

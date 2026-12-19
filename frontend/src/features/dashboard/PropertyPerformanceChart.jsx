@@ -83,6 +83,12 @@ export default function PropertyPerformanceChart({ history = [] }) {
         role="img"
         aria-label="Property performance — 6-month rent expected vs collected"
       >
+        <defs>
+          <linearGradient id="barBlue" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="#93c5fd" stopOpacity="0.30" />
+          </linearGradient>
+        </defs>
         {ticks.map((t, i) => {
           const y = PAD_T + plotH - (t / yMax) * plotH;
           return (
@@ -110,13 +116,18 @@ export default function PropertyPerformanceChart({ history = [] }) {
             <rect
               key={`bar-${i}`}
               x={x} y={y} width={barW} height={Math.max(barH, 0)}
-              fill="rgba(59, 130, 246, 0.35)" rx="3"
+              fill="url(#barBlue)" rx="3"
             >
               <title>{`${shortMonth(h.month)}: KES ${Math.round(h.expected || 0).toLocaleString()}`}</title>
             </rect>
           );
         })}
 
+        <polygon
+          points={`${points[0].cx},${PAD_T + plotH} ${polylinePoints} ${points[points.length - 1].cx},${PAD_T + plotH}`}
+          fill="#16a34a"
+          fillOpacity="0.10"
+        />
         <polyline
           points={polylinePoints}
           fill="none" stroke="#16a34a" strokeWidth="2"
