@@ -1,6 +1,6 @@
 //frontend/src/features/auth/Login.jsx
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import SEO from "../../components/SEO";
 
@@ -16,6 +16,7 @@ export default function Login() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -50,6 +51,7 @@ export default function Login() {
 
         {error && <div className="error-text">{error}</div>}
 
+        <label htmlFor="login-email">Email</label>
         <input
           id="login-email"
           type="email"
@@ -61,9 +63,10 @@ export default function Login() {
           autoComplete="email"
         />
 
+        <label htmlFor="login-password">Password</label>
         <input
           id="login-password"
-          type="password"
+          type={showPassword ? "text" : "password"}
           placeholder="Password"
           required
           value={form.password}
@@ -71,10 +74,23 @@ export default function Login() {
           className="input"
           autoComplete="current-password"
         />
+        <button
+          type="button"
+          className="btn-link"
+          onClick={() => setShowPassword(v => !v)}
+          aria-label={showPassword ? "Hide password" : "Show password"}
+        >
+          {showPassword ? "Hide" : "Show"}
+        </button>
 
         <button className="btn btn-primary" type="submit" disabled={submitting}>
           {submitting ? "Signing in…" : "Login"}
         </button>
+        <div style={{ marginTop: "1rem", textAlign: "center" }}>
+          <Link to="/forgot-password" className="btn-link">Forgot password?</Link>
+          <span className="text-muted" style={{ margin: "0 0.5rem" }}> · </span>
+          <Link to="/register" className="btn-link">Don't have an account? Register</Link>
+        </div>
       </form>
     </div>
     </>

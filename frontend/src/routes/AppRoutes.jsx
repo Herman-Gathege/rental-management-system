@@ -7,6 +7,8 @@ import Contact from "../pages/public/Contact";
 import Featured from "../pages/public/Featured";
 import Login from "../features/auth/Login";
 import Register from "../features/auth/Register";
+import ForgotPassword from "../features/auth/ForgotPassword";
+import ResetPassword from "../features/auth/ResetPassword";
 import DashboardDecision from "../features/dashboard/DashboardDecision";
 import AcceptInvitation from "../features/team/AcceptInvitation";
 import RegisterInvite from "../features/auth/RegisterInvite";
@@ -119,6 +121,8 @@ export default function AppRoutes() {
       <Route path="/featured" element={<Featured />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/accept-invite/:token" element={<AcceptInvitation />} />
       <Route path="/register-invite/:token" element={<RegisterInvite />} />
 

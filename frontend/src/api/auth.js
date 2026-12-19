@@ -47,3 +47,13 @@ export const resendOtp = async (phone = null) => {
   const { data } = await API.post("/auth/resend-otp", phone ? { phone } : {});
   return data;
 };
+
+/* FORGOT PASSWORD — backend expects query params, not JSON body. */
+export const forgotPassword = (email) =>
+  API.post("/auth/forgot-password", null, { params: { email } });
+
+/* RESET PASSWORD — backend expects query params: token + new_password. */
+export const resetPassword = (token, new_password) =>
+  API.post("/auth/reset-password", null, {
+    params: { token, new_password },
+  });

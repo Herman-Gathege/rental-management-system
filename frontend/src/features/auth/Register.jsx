@@ -1,6 +1,6 @@
 //frontend/src/features/auth/Register.jsx
 import { useState, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { checkPasswordStrength } from "../../utils/passwordStrength";
 import SEO from "../../components/SEO";
@@ -17,6 +17,7 @@ export default function Register() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   // Live password checks. Purely a UX aid — the backend enforces the same
   // rules and rejects on submit if anything's off.
@@ -64,7 +65,9 @@ export default function Register() {
 
         {error && <div className="error-text">{error}</div>}
 
+        <label htmlFor="register-org">Organization Name</label>
         <input
+          id="register-org"
           className="input"
           placeholder="Organization Name"
           required
@@ -73,7 +76,9 @@ export default function Register() {
           }
         />
 
+        <label htmlFor="register-email">Email</label>
         <input
+          id="register-email"
           className="input"
           type="email"
           placeholder="Email"
@@ -81,7 +86,9 @@ export default function Register() {
           onChange={(e) => setForm({ ...form, email: e.target.value })}
         />
 
+        <label htmlFor="register-phone">Phone</label>
         <input
+          id="register-phone"
           className="input"
           type="tel"
           placeholder="Phone (e.g. 2547XXXXXXXX)"
@@ -93,15 +100,25 @@ export default function Register() {
           We'll send a verification code to this number on WhatsApp.
         </p>
 
+        <label htmlFor="register-password">Password</label>
         <input
+          id="register-password"
           className="input"
-          type="password"
+          type={showPassword ? "text" : "password"}
           placeholder="Password"
           autoComplete="new-password"
           required
           value={form.password}
           onChange={(e) => setForm({ ...form, password: e.target.value })}
         />
+        <button
+          type="button"
+          className="btn-link"
+          onClick={() => setShowPassword(v => !v)}
+          aria-label={showPassword ? "Hide password" : "Show password"}
+        >
+          {showPassword ? "Hide" : "Show"}
+        </button>
 
         {/* Password strength gauge — only shows once the user starts typing. */}
         {form.password && <PasswordStrength pw={pw} />}
@@ -113,6 +130,9 @@ export default function Register() {
         >
           {submitting ? "Creating account…" : "Register"}
         </button>
+        <div style={{ marginTop: "1rem", textAlign: "center" }}>
+          <Link to="/login" className="btn-link">Already have an account? Login</Link>
+        </div>
       </form>
     </div>
     </>
