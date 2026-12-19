@@ -1,9 +1,11 @@
 // frontend/src/features/leases/Leases.jsx
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { getLeases } from "../../api/leases";
 import { useProperty } from "../../context/PropertyContext";
+import { FiX } from "react-icons/fi";
 import SEO from "../../components/SEO";
+import Pagination from "../../components/Pagination";
 
 export default function Leases() {
   const { activeProperty } = useProperty();
@@ -14,6 +16,9 @@ export default function Leases() {
 
   const [leases, setLeases] = useState([]);
   const [statusFilter, setStatusFilter] = useState(isExpiredView ? "ended" : "active");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const PER_PAGE = 25;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -40,7 +45,26 @@ export default function Leases() {
     fetchLeases();
   }, [statusFilter, activeProperty]);
 
-  // The filter buttons differ depending on the view
+  useEffect(() => {
+    setPage(1);
+  }, [search, statusFilter]);
+
+  // Status is applied server-side by the fetch; search narrows the
+  // returned subset client-side.
+  const filtered = useMemo(() => {
+    if (!search) return leases;
+    const q = search.toLowerCase();
+    return leases.filter((l) =>
+      [l.tenant_name, l.unit_name, l.property_name, l.status].some((v) =>
+        v != null && String(v).toLowerCase().includes(q)
+      )
+    );
+  }, [leases, search]);
+
+  const totalPages = Math.ceil(filtered.length / PER_PAGE);
+  const paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
+  // The filter options differ depending on the view
   const filterOptions = isExpiredView
     ? ["ended", "terminated"]
     : ["active", "ended", "terminated", ""];
@@ -58,16 +82,39 @@ export default function Leases() {
       </div>
 
       {/* Status Filter */}
-      <div className="flex gap-sm flex-wrap mb-md">
-        {filterOptions.map((s) => (
-          <button
-            key={s || "all"}
-            className={`btn btn-sm ${statusFilter === s ? "btn-primary" : "btn-secondary"}`}
-            onClick={() => setStatusFilter(s)}
-          >
-            {s || "All"}
-          </button>
-        ))}
+      <div className="filter-search-row">
+        <select
+          className="input filter-dropdown"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          aria-label="Filter leases by status"
+        >
+          {filterOptions.map((s) => (
+            <option key={s || "all"} value={s}>
+              {s ? s.charAt(0).toUpperCase() + s.slice(1) : "All"}
+            </option>
+          ))}
+        </select>
+
+        <div className="search-field-with-clear" style={{ maxWidth: 360 }}>
+          <input
+            className="input"
+            type="search"
+            placeholder="Search tenant, unit, property, status…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              className="search-clear-btn"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+            >
+              <FiX size={16} />
+            </button>
+          )}
+        </div>
       </div>
 
       {loading ? (
@@ -86,6 +133,8 @@ export default function Leases() {
             </>
           )}
         </div>
+      ) : filtered.length === 0 ? (
+        <p className="text-muted">No leases match your search.</p>
       ) : (
         <>
           {/* Desktop Table */}
@@ -103,7 +152,7 @@ export default function Leases() {
                 </tr>
               </thead>
               <tbody>
-                {leases.map((l) => (
+                {paginated.map((l) => (
                   <tr key={l.id}>
                     <td className="prop-name">{l.tenant_name}</td>
                     <td>{l.unit_name}</td>
@@ -136,7 +185,7 @@ export default function Leases() {
 
           {/* Mobile Cards */}
           <div className="hidden-desktop properties-cards">
-            {leases.map((l) => (
+            {paginated.map((l) => (
               <div key={l.id} className="property-card card">
                 <div className="property-card-header">
                   <strong>{l.tenant_name}</strong>
@@ -163,6 +212,14 @@ export default function Leases() {
               </div>
             ))}
           </div>
+
+          {totalPages > 1 && (
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
+          )}
         </>
       )}
     </section>

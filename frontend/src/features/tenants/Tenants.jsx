@@ -1,19 +1,23 @@
 //frontend\src\features\tenants\Tenants.jsx
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getTenants } from "../../api/tenants";
 import { Link } from "react-router-dom";
+import { FiX } from "react-icons/fi";
 import SEO from "../../components/SEO";
+import Pagination from "../../components/Pagination";
 
 export default function Tenants() {
   const [tenants, setTenants] = useState([]);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const PER_PAGE = 25;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const fetchTenants = async (query = null) => {
+  const fetchTenants = async () => {
     try {
       setLoading(true);
-      const data = await getTenants(query);
+      const data = await getTenants(null);
       setTenants(data);
     } catch (err) {
       setError(err.response?.data?.detail || "Failed to load tenants");
@@ -26,10 +30,22 @@ export default function Tenants() {
     fetchTenants();
   }, []);
 
-  const handleSearch = (e) => {
-    e.preventDefault();
-    fetchTenants(search || null);
-  };
+  useEffect(() => {
+    setPage(1);
+  }, [search]);
+
+  const filtered = useMemo(() => {
+    if (!search) return tenants;
+    const q = search.toLowerCase();
+    return tenants.filter((t) =>
+      [t.full_name, t.phone, t.email, t.id_number, t.alternative_phone].some(
+        (v) => v != null && String(v).toLowerCase().includes(q)
+      )
+    );
+  }, [tenants, search]);
+
+  const totalPages = Math.ceil(filtered.length / PER_PAGE);
+  const paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
   return (
     <section className="properties-page">
@@ -40,15 +56,26 @@ export default function Tenants() {
       </div>
 
       {/* Search */}
-      <div className="flex gap-sm items-center flex-wrap">
-        <input
-          className="input"
-          placeholder="Search by name, phone, ID..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          style={{ maxWidth: 300 }}
-        />
-        <button className="btn btn-secondary btn-sm" onClick={handleSearch}>Search</button>
+      <div className="filter-search-row">
+        <div className="search-field-with-clear" style={{ maxWidth: 360 }}>
+          <input
+            className="input"
+            type="search"
+            placeholder="Search name, phone, email, ID…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              className="search-clear-btn"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+            >
+              <FiX size={16} />
+            </button>
+          )}
+        </div>
       </div>
 
       {loading ? (
@@ -61,6 +88,8 @@ export default function Tenants() {
           <p className="text-muted">Add tenants to assign them to units with leases.</p>
           <Link to="/owner/tenants/add" className="btn btn-primary">Add First Tenant</Link>
         </div>
+      ) : filtered.length === 0 ? (
+        <p className="text-muted">No tenants match your search.</p>
       ) : (
         <>
           {/* Desktop Table */}
@@ -76,7 +105,7 @@ export default function Tenants() {
                 </tr>
               </thead>
               <tbody>
-                {tenants.map((t) => (
+                {paginated.map((t) => (
                   <tr key={t.id}>
                     <td className="prop-name">{t.full_name}</td>
                     <td>{t.phone}</td>
@@ -93,15 +122,25 @@ export default function Tenants() {
 
           {/* Mobile Cards */}
           <div className="hidden-desktop properties-cards">
-            {tenants.map((t) => (
+            {paginated.map((t) => (
               <div key={t.id} className="property-card card">
-                <strong>{t.full_name}</strong>
+                <div className="property-card-header">
+                  <strong>{t.full_name}</strong>
+                </div>
                 <div className="text-sm">{t.phone}</div>
                 {t.email && <div className="text-sm text-muted">{t.email}</div>}
                 <Link to={`/owner/tenants/${t.id}`} className="btn btn-secondary btn-sm mt-sm">View</Link>
               </div>
             ))}
           </div>
+
+          {totalPages > 1 && (
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
+          )}
         </>
       )}
     </section>

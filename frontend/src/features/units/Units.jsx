@@ -1,9 +1,11 @@
 //frontend\src\features\units\Units.jsx
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getUnits } from "../../api/units";
 import { useProperty } from "../../context/PropertyContext";
 import { Link, useLocation } from "react-router-dom";
+import { FiX } from "react-icons/fi";
 import SEO from "../../components/SEO";
+import Pagination from "../../components/Pagination";
 
 export default function Units() {
   const { activeProperty } = useProperty();
@@ -16,6 +18,9 @@ export default function Units() {
 
   const [units, setUnits] = useState([]);
   const [statusFilter, setStatusFilter] = useState(isVacantRoute ? "vacant" : "");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const PER_PAGE = 25;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -40,12 +45,32 @@ export default function Units() {
     fetch();
   }, [activeProperty]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [search, statusFilter]);
+
+  const filtered = useMemo(() => {
+    const byStatus = statusFilter
+      ? units.filter((u) => u.occupancy_status === statusFilter)
+      : units;
+    if (!search) return byStatus;
+    const q = search.toLowerCase();
+    return byStatus.filter((u) =>
+      [
+        u.name,
+        u.description,
+        u.property_name,
+        u.tenant_name,
+        u.occupancy_status,
+      ].some((v) => v != null && String(v).toLowerCase().includes(q))
+    );
+  }, [units, statusFilter, search]);
+
+  const totalPages = Math.ceil(filtered.length / PER_PAGE);
+  const paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
   if (loading) return <p>Loading units...</p>;
   if (error) return <p className="error-text">{error}</p>;
-
-  const visible = statusFilter
-    ? units.filter((u) => u.occupancy_status === statusFilter)
-    : units;
 
   return (
     <section className="properties-page">
@@ -65,27 +90,41 @@ export default function Units() {
         </div>
       ) : (
         <>
-          {/* Status filter */}
-          <div className="flex gap-sm flex-wrap">
-            {[
-              { key: "", label: "All" },
-              { key: "occupied", label: "Occupied" },
-              { key: "vacant", label: "Vacant" },
-            ].map((f) => (
-              <button
-                key={f.key}
-                className={`btn btn-sm ${statusFilter === f.key ? "btn-primary" : "btn-secondary"}`}
-                onClick={() => setStatusFilter(f.key)}
-              >
-                {f.label}
-              </button>
-            ))}
+          <div className="filter-search-row">
+            <select
+              className="input filter-dropdown"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Filter units by status"
+            >
+              <option value="">All</option>
+              <option value="occupied">Occupied</option>
+              <option value="vacant">Vacant</option>
+            </select>
+
+            <div className="search-field-with-clear" style={{ maxWidth: 360 }}>
+              <input
+                className="input"
+                type="search"
+                placeholder="Search unit, property, tenant…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {search && (
+                <button
+                  type="button"
+                  className="search-clear-btn"
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search"
+                >
+                  <FiX size={16} />
+                </button>
+              )}
+            </div>
           </div>
 
-          {visible.length === 0 ? (
-            <p className="text-muted">
-              No {statusFilter || ""} units{statusFilter ? "" : ""}.
-            </p>
+          {filtered.length === 0 ? (
+            <p className="text-muted">No units match your filters.</p>
           ) : (
             <>
               {/* Desktop Table */}
@@ -102,7 +141,7 @@ export default function Units() {
                     </tr>
                   </thead>
                   <tbody>
-                    {visible.map((u) => (
+                    {paginated.map((u) => (
                       <tr key={u.id}>
                         <td className="prop-name">{u.name}</td>
                         <td>{u.property_name}</td>
@@ -130,7 +169,7 @@ export default function Units() {
 
               {/* Mobile Cards */}
               <div className="hidden-desktop properties-cards">
-                {visible.map((u) => (
+                {paginated.map((u) => (
                   <div key={u.id} className="property-card card">
                     <div className="property-card-header">
                       <strong>{u.name}</strong>
@@ -151,6 +190,14 @@ export default function Units() {
                   </div>
                 ))}
               </div>
+
+              {totalPages > 1 && (
+                <Pagination
+                  currentPage={page}
+                  totalPages={totalPages}
+                  onPageChange={setPage}
+                />
+              )}
             </>
           )}
         </>
