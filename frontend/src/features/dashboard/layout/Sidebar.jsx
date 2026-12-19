@@ -26,7 +26,7 @@ const NAV_BY_ROLE = {
   SYSTEM: superAdminNavigation,
 };
 
-export default function Sidebar() {
+export default function Sidebar({ mobileOpen = false, onMobileClose }) {
   const { user, organization } = useAuth();
   const location = useLocation();
 
@@ -37,6 +37,33 @@ export default function Sidebar() {
   useEffect(() => {
     localStorage.setItem("sidebarCollapsed", collapsed);
   }, [collapsed]);
+
+  /* ===== Mobile drawer: auto-close on route change ===== */
+  useEffect(() => {
+    if (mobileOpen && onMobileClose) onMobileClose();
+  }, [location.pathname]);
+
+  /* ===== Mobile drawer: Escape to close ===== */
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onEsc = (e) => {
+      if (e.key === "Escape") onMobileClose?.();
+    };
+    document.addEventListener("keydown", onEsc);
+    return () => document.removeEventListener("keydown", onEsc);
+  }, [mobileOpen]);
+
+  /* ===== ⌘/Ctrl+B: toggle sidebar collapse (desktop) ===== */
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "b") {
+        e.preventDefault();
+        setCollapsed((c) => !c);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   /* ===== Which groups are expanded (keyed by label) ===== */
   const [openMenus, setOpenMenus] = useState({});
@@ -131,33 +158,41 @@ export default function Sidebar() {
   };
 
   return (
-    <aside
-      className={`sidebar hidden-mobile ${collapsed ? "sidebar-collapsed" : ""}`}
-    >
-      {/* ===== HEADER ===== */}
-      <div className="sidebar-header">
-        {!collapsed && (
-          <h2 className="sidebar-logo text-lg font-bold company-blue">
-            {organization?.name || "Rental Manager"}
-          </h2>
-        )}
-        <button
-          className="sidebar-collapse-btn mr-sm"
-          onClick={() => setCollapsed(!collapsed)}
-        >
-          <FiChevronDown className={collapsed ? "rotated" : ""} />
-        </button>
-      </div>
+    <>
+      {mobileOpen && (
+        <div
+          className={`sidebar-backdrop ${mobileOpen ? "mobile-open" : ""}`}
+          onClick={onMobileClose}
+        />
+      )}
+      <aside
+        className={`sidebar hidden-mobile ${mobileOpen ? "mobile-open" : ""} ${collapsed ? "sidebar-collapsed" : ""}`}
+      >
+        {/* ===== HEADER ===== */}
+        <div className="sidebar-header">
+          {!collapsed && (
+            <h2 className="sidebar-logo text-lg font-bold company-blue">
+              {organization?.name || "Rental Manager"}
+            </h2>
+          )}
+          <button
+            className="sidebar-collapse-btn mr-sm"
+            onClick={() => setCollapsed(!collapsed)}
+          >
+            <FiChevronDown className={collapsed ? "rotated" : ""} />
+          </button>
+        </div>
 
-      {/* ===== NAV ===== */}
-      <nav className="sidebar-nav flex flex-col gap-sm p-sm">
-        {navigation.filter((item) => !item.pinned).map(renderItem)}
-      </nav>
+        {/* ===== NAV ===== */}
+        <nav className="sidebar-nav flex flex-col gap-sm p-sm">
+          {navigation.filter((item) => !item.pinned).map(renderItem)}
+        </nav>
 
-      {/* ===== PINNED SECTION ===== */}
-      <div className="sidebar-pinned">
-        {navigation.filter((item) => item.pinned).map(renderItem)}
-      </div>
-    </aside>
+        {/* ===== PINNED SECTION ===== */}
+        <div className="sidebar-pinned">
+          {navigation.filter((item) => item.pinned).map(renderItem)}
+        </div>
+      </aside>
+    </>
   );
 }

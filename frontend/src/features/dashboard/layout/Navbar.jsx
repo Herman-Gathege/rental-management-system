@@ -15,12 +15,12 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../../../context/AuthContext";
 import { useProperty } from "../../../context/PropertyContext";
-import { FiMaximize, FiMinimize } from "react-icons/fi";
+import { FiMaximize, FiMinimize, FiMenu } from "react-icons/fi";
 import { NavLink } from "react-router-dom";
 import PropertySwitcher from "../../../components/PropertySwitcher/PropertySwitcher";
 import TenantPropertySwitcher from "../../../components/PropertySwitcher/TenantPropertySwitcher";
 
-export default function Navbar() {
+export default function Navbar({ onMobileMenuClick }) {
   const { user, logout } = useAuth();
   const { properties } = useProperty();
   const [open, setOpen] = useState(false);
@@ -134,6 +134,15 @@ export default function Navbar() {
     <header className="navbar flex justify-between items-center p-md">
       {/* LEFT */}
       <div className="flex items-center gap-md">
+        <button
+          type="button"
+          className="mobile-sidebar-toggle"
+          onClick={onMobileMenuClick}
+          aria-label="Open menu"
+          aria-expanded={false}
+        >
+          <FiMenu />
+        </button>
         <button
           type="button"
           onClick={toggleFullscreen}

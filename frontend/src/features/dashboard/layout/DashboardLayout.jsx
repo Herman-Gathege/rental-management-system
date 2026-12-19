@@ -1,19 +1,19 @@
 //frontend/src/features/dashboard/layout/DashboardLayout.jsx
 import { Outlet } from "react-router-dom";
+import { useState } from "react";
 import Sidebar from "./Sidebar";
 import Navbar from "./Navbar";
 import BottomNav from "../../../components/BottomNav";
 
-
 export default function DashboardLayout() {
-  
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
     <div className="dashboard-layout">
-      <Sidebar />
+      <Sidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
 
       <div className="dashboard-main">
-        <Navbar />
+        <Navbar onMobileMenuClick={() => setMobileOpen(true)} />
         <main className="dashboard-content">
           <Outlet />
         </main>

@@ -354,9 +354,41 @@ button.sidebar-link {
     display: none;
   }
 
+  .sidebar.mobile-open {
+    display: flex;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 1000;
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.15);
+  }
+
   /* Optional: if you want to show a mobile toggle button */
   .mobile-sidebar-toggle {
     display: block; /* You can style a hamburger button */
+  }
+
+  .sidebar-backdrop {
+    display: none;
+  }
+
+  .sidebar-backdrop.mobile-open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 999;
+  }
+}
+
+@media (min-width: 769px) {
+  .mobile-sidebar-toggle {
+    display: none;
+  }
+
+  .sidebar-backdrop {
+    display: none !important;
   }
 }
 
