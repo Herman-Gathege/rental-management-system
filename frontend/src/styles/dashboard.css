@@ -231,6 +231,12 @@ button.sidebar-link {
   background: rgba(59, 130, 246, 0.12);
   color: var(--primary);
   font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.sidebar-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 
 /* Icons */
@@ -239,6 +245,12 @@ button.sidebar-link {
   width: 18px;
   height: 18px;
   display: block;
+}
+
+.sidebar-pinned {
+  margin-top: auto;
+  padding-top: 0.5rem;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
 }
 
 /* =============================

@@ -88,7 +88,7 @@ export const ownerNavigation = [
     ],
   },
 
-  { label: "Settings", icon: FiSettings, path: "/owner/settings" },
+  { label: "Settings", icon: FiSettings, path: "/owner/settings", pinned: true },
 ];
 
 /* ================= PROPERTY MANAGER =================

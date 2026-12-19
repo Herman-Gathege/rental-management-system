@@ -6,7 +6,7 @@
 // role's menu now means editing navigation.js only. Replaces the old version
 // that hardcoded every role's tree (and gave FINANCE the manager menu).
 
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { FiChevronDown } from "react-icons/fi";
 import { useAuth } from "../../../context/AuthContext";
@@ -28,6 +28,7 @@ const NAV_BY_ROLE = {
 
 export default function Sidebar() {
   const { user, organization } = useAuth();
+  const location = useLocation();
 
   /* ===== Collapse state (persisted) ===== */
   const [collapsed, setCollapsed] = useState(
@@ -41,6 +42,21 @@ export default function Sidebar() {
   const [openMenus, setOpenMenus] = useState({});
   const toggleMenu = (label) =>
     setOpenMenus((prev) => ({ ...prev, [label]: !prev[label] }));
+
+  /* ===== Auto-expand the group containing the active path ===== */
+  useEffect(() => {
+    const activePath = location.pathname;
+    navigation.forEach((item) => {
+      if (
+        item.children?.some(
+          (c) =>
+            activePath === c.path || activePath.startsWith(c.path + "/"),
+        )
+      ) {
+        setOpenMenus((prev) => ({ ...prev, [item.label]: true }));
+      }
+    });
+  }, [location.pathname]);
 
   if (!user) return null;
   console.group("===== Sidebar Debug =====");
@@ -61,6 +77,58 @@ export default function Sidebar() {
 
   const linkClass = ({ isActive }) =>
     `sidebar-link ${isActive ? "active" : ""}`;
+
+  const renderItem = (item, index) => {
+  console.log(
+    `Rendering menu ${index + 1}:`,
+    item.label,
+    item.path || "(group)"
+  );
+
+  const Icon = item.icon;
+
+  // Collapsible group (has children)
+  if (item.children) {
+    const open = !!openMenus[item.label];
+    return (
+      <div key={item.label}>
+        <button
+          className="sidebar-link"
+          onClick={() => toggleMenu(item.label)}
+        >
+          {Icon && <Icon />} {!collapsed && <span>{item.label}</span>}
+          {!collapsed && (
+            <FiChevronDown
+              className={`chevron ${open ? "rotated" : ""}`}
+            />
+          )}
+        </button>
+
+        {open && !collapsed && (
+          <div className="sidebar-submenu">
+            {item.children.map((child) => (
+              <NavLink
+                key={child.path}
+                to={child.path}
+                className={linkClass}
+                end
+              >
+                {child.label}
+              </NavLink>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Simple link
+  return (
+    <NavLink key={item.path} to={item.path} className={linkClass} end>
+      {Icon && <Icon />} {!collapsed && <span>{item.label}</span>}
+    </NavLink>
+  );
+  };
 
   return (
     <aside
@@ -83,58 +151,13 @@ export default function Sidebar() {
 
       {/* ===== NAV ===== */}
       <nav className="sidebar-nav flex flex-col gap-sm p-sm">
-        {navigation.map((item, index) => {
-  console.log(
-    `Rendering menu ${index + 1}/${navigation.length}:`,
-    item.label,
-    item.path || "(group)"
-  );
-
-  const Icon = item.icon;
-
-          // Collapsible group (has children)
-          if (item.children) {
-            const open = !!openMenus[item.label];
-            return (
-              <div key={item.label}>
-                <button
-                  className="sidebar-link"
-                  onClick={() => toggleMenu(item.label)}
-                >
-                  {Icon && <Icon />} {!collapsed && <span>{item.label}</span>}
-                  {!collapsed && (
-                    <FiChevronDown
-                      className={`chevron ${open ? "rotated" : ""}`}
-                    />
-                  )}
-                </button>
-
-                {open && !collapsed && (
-                  <div className="sidebar-submenu">
-                    {item.children.map((child) => (
-                      <NavLink
-                        key={child.path}
-                        to={child.path}
-                        className={linkClass}
-                        end
-                      >
-                        {child.label}
-                      </NavLink>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          }
-
-          // Simple link
-          return (
-            <NavLink key={item.path} to={item.path} className={linkClass} end>
-              {Icon && <Icon />} {!collapsed && <span>{item.label}</span>}
-            </NavLink>
-          );
-        })}
+        {navigation.filter((item) => !item.pinned).map(renderItem)}
       </nav>
+
+      {/* ===== PINNED SECTION ===== */}
+      <div className="sidebar-pinned">
+        {navigation.filter((item) => item.pinned).map(renderItem)}
+      </div>
     </aside>
   );
 }
