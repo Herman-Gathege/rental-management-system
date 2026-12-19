@@ -2,7 +2,36 @@
 
 **Date:** 2026-08-25
 **Scope:** Full frontend + targeted backend inspection
-**Status:** Reconnaissance only — NO files modified
+**Status:** Reconnaissance only — NO files modified at recon time
+**Implementation Status:** Phases 1-3 ✅ shipped 2026-12-19. Phases 4-8 ⏳ pending — see below.
+
+---
+
+## Implementation Status
+
+_Last updated: 2026-12-19_
+
+**Phase 1 — ✅ Shipped — commit e70dddf**
+- `.btn-link` CSS added at `components.css` (genuinely missing before Phase 1)
+- `AbortController` util created at `utils/abortController.js`
+- Dead files deleted: `authSlice.js`, `AuthForm.module.css`
+- Correction: `.error-text` already existed as a red banner style — see §8 corrections below
+
+**Phase 2 — ✅ Shipped — commit 9142425**
+- Login: labels, Show/Hide password toggle, Forgot password + Register links
+- Register: labels, Login link, Show/Hide password toggle
+- ForgotPassword.jsx + ResetPassword.jsx created
+- `/forgot-password` + `/reset-password` routes added
+- `api/auth.js`: `forgotPassword`, `resetPassword` added (query params; anti-enumeration on 404)
+- Correction: Login already had inline `.error-text` and a submitting state before Phase 2 — see §8 corrections below
+
+**Phase 3 — ✅ Shipped — commit 7615bb2**
+- `PreviewableUploadPanel` (shared by Properties/Units/Tenants): Cancel button + abort handling
+- `BatchPayments`: Clear button now also aborts in-flight
+- `api/bulkUploads.js`, `api/paymentBatch.js`, `api/paymentReconciliation.js`: optional `signal` threaded through
+- Bundle 4 deposit column code verified untouched
+
+**Phases 4-8 — ⏳ Pending** — see §11 and §13
 
 ---
 
@@ -23,6 +52,8 @@ The application is a **React 19 + Vite SPA** with a **hand-rolled CSS design sys
 - **Dashboard:** The Owner dashboard (`DashboardContent.jsx`) contains the Ticket Overview at lines 220-283. It fetches via `GET /tickets/metrics/summary` as a best-effort secondary call. Commenting it out is a low-risk, single-file change.
 
 - **Auth Pages:** Login and Register have significant UX gaps (alert() for errors, no loading state on login, no forgot password, no labels, .error-text CSS missing). The backend already supports password reset.
+
+> _Note (2026-12-19): the auth-page issues described above were addressed in Phases 1-2. Several specifics were stale at implementation time (Login already had inline .error-text and a submitting state; .error-text was defined as a banner style). See "Implementation Status" at the top and §8 corrections for the exact mismatches._
 
 ---
 
@@ -390,6 +421,8 @@ DashboardContent
 | Password toggle | Missing | No show/hide |
 | Branding | None | No logo, no navbar, bare card |
 
+> _Correction (2026-12-19): two claims in the table above were stale at implementation time. (1) The Login page already used inline `.error-text` — not `alert()`. (2) Login already had a submitting/loading state ("Signing in…"). Phase 2 did not need to add either — only labels, password toggle, and the two navigation links._
+
 ### Register Page (`features/auth/Register.jsx`)
 | Aspect | Current State | Issue |
 |--------|--------------|-------|
@@ -413,6 +446,8 @@ DashboardContent
 ### Critical CSS Gaps
 - `.error-text` — **NOT DEFINED** in any stylesheet. Used in 25+ components. Errors render in default text color (#111827) instead of red (#ef4444).
 - `.btn-link` — **NOT DEFINED**. Used in VerifyPhone "Sign out". Renders as full-height button instead of text link.
+
+> _Correction (2026-12-19): `.error-text` was already defined as a red banner style in components.css (color #b91c1c + light-red background + border + padding) — the "NOT DEFINED" claims in this section and in the Register table above were stale. `.btn-link` was genuinely missing and was added in Phase 1 (commit e70dddf). The existing .error-text banner style was preserved untouched — no duplicate rule was added._
 
 ### Dead Files
 - `features/auth/authSlice.js` — 0 bytes, empty (Redux leftover, Context API used instead)
@@ -543,14 +578,14 @@ DashboardContent
 
 ## 11. Recommended Implementation Order
 
-### Phase 1: Foundation (Low Risk, High Value)
+### Phase 1: Foundation (Low Risk, High Value) — ✅ Shipped 2026-12-19
 | Step | Change | Rationale |
 |------|--------|-----------|
 | 1.1 | Add `.error-text` and `.btn-link` CSS | Fixes invisible errors across 25+ components, including auth pages |
 | 1.2 | Add shared `AbortController` utility | Foundation for cancellable requests (used by bulk upload + future features) |
 | 1.3 | Remove dead files (`authSlice.js`, `AuthForm.module.css`) | Clean foundation |
 
-### Phase 2: Auth Page UX (Low Risk, User-Facing)
+### Phase 2: Auth Page UX (Low Risk, User-Facing) — ✅ Shipped 2026-12-19
 | Step | Change | Rationale |
 |------|--------|-----------|
 | 2.1 | Fix Login: inline errors, loading state, labels | Critical UX gap — alert() is blocking |
@@ -558,7 +593,7 @@ DashboardContent
 | 2.3 | Create ForgotPassword + ResetPassword pages | Backend already supports this — wire it up |
 | 2.4 | Create AuthLayout wrapper with branding | Consistent auth experience |
 
-### Phase 3: Bulk Upload Cancel (Low Risk, Predictable)
+### Phase 3: Bulk Upload Cancel (Low Risk, Predictable) — ✅ Shipped 2026-12-19
 | Step | Change | Rationale |
 |------|--------|-----------|
 | 3.1 | Add Cancel to Properties/Units/Tenants panels | Straightforward state reset |
@@ -630,6 +665,8 @@ DashboardContent
 | **Mobile** | Auth pages usable, dashboard cards stack, tables become cards |
 | **Regression** | All existing bulk uploads work, all list views render, all detail pages load |
 
+> _Note (2026-12-19): Phase 1-3 manual checks exercised during shipping: login with invalid credentials → inline error; login with valid credentials → redirect; forgot-password flow → anti-enumeration success message (404 and 200 paths show same message); register labels + Show/Hide toggle; login password toggle; cancel during bulk upload → UI resets with no error shown._
+
 ### Critical Regression Tests
 1. Tenant bulk upload with lease onboarding (recently added, must not break)
 2. Payment batch deposit-first splitting (core business logic)
@@ -642,7 +679,7 @@ DashboardContent
 
 ## 13. Proposed Implementation Plan
 
-### Phase 1: CSS Foundation + Cleanup
+### Phase 1: CSS Foundation + Cleanup — ✅ Shipped 2026-12-19
 
 **Objective:** Fix invisible errors, add missing utilities, clean dead code
 
@@ -656,7 +693,7 @@ DashboardContent
 
 ---
 
-### Phase 2: Auth Page UX Improvements
+### Phase 2: Auth Page UX Improvements — ✅ Shipped 2026-12-19
 
 **Objective:** Wire up missing auth UX, fix Login/Register gaps
 
@@ -673,7 +710,7 @@ DashboardContent
 
 ---
 
-### Phase 3: Bulk Upload Cancel
+### Phase 3: Bulk Upload Cancel — ✅ Shipped 2026-12-19
 
 | File | Change | Risk |
 |------|--------|------|
@@ -764,6 +801,9 @@ DashboardContent
 ### Frontend Structure
 ```
 frontend/src/
+# NOTE (2026-12-19): authSlice.js + AuthForm.module.css deleted in Phase 1.
+# Login.jsx no longer uses alert() — was inline .error-text before Phase 2.
+# Password toggles added to Login, Register, ResetPassword in Phase 2.
 ├── api/
 │   ├── auth.js              # loginUser, registerUser, getMe, verifyOtp, resendOtp
 │   ├── client.js            # Axios instance + JWT refresh interceptor
@@ -955,6 +995,8 @@ backend/app/
 |-------|-----------|------------|
 | `.error-text` | 25+ components | `color: #ef4444; font-size: 0.875rem;` |
 | `.btn-link` | VerifyPhone | `background: none; border: none; color: var(--primary); cursor: pointer; padding: 0; font: inherit;` |
+
+> _Correction (2026-12-19): `.error-text` was already defined as a red banner style — no add needed. `.btn-link` was added in Phase 1 (commit e70dddf)._
 
 ---
 
