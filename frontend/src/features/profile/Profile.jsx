@@ -19,6 +19,7 @@ import {
   uploadMyDocument,
   deleteMyDocument,
 } from "../../api/tenants";
+import SEO from "../../components/SEO";
 
 const DOC_TYPE_LABELS = {
   national_id_front: "National ID (Front)",
@@ -158,6 +159,7 @@ export default function Profile() {
 
   return (
     <div className="p-6">
+      <SEO title="Profile · AlphaOne" />
       <div className="text-lg font-bold mb-md">Profile</div>
 
       {/* Tab strip — tenants only (Account | Documents) */}

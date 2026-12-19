@@ -8,6 +8,7 @@ import { useAuth } from "../../context/AuthContext";
 import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
 import EditChargeModal from "./EditChargeModal";
+import SEO from "../../components/SEO";
 
 const money = (n) => Number(n || 0).toLocaleString();
 
@@ -161,6 +162,7 @@ export default function Billing() {
 
   return (
     <section className="properties-page">
+      <SEO title="Billing & Charges · AlphaOne" />
       <div className="properties-header">
         <h2>Billing & Charges</h2>
         <button

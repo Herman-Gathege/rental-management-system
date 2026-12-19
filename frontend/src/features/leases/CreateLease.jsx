@@ -12,6 +12,7 @@ import { getUnits } from "../../api/units";
 import { getTenants } from "../../api/tenants";
 import { getProperties } from "../../api/properties";
 import CollapsibleSection from "../../components/CollapsibleSection";
+import SEO from "../../components/SEO";
 
 const OPTIONAL_DEPOSITS = [
   { field: "garbage_deposit", switch: "offers_garbage_deposit", label: "Garbage deposit" },
@@ -237,7 +238,8 @@ export default function CreateLease() {
 
   return (
     <section className="properties-page">
-      <h2>Create New Lease</h2>
+      <SEO title="Create Lease · AlphaOne" />
+      <h2>Create Lease</h2>
 
       {error && <div className="error-text">{error}</div>}
 

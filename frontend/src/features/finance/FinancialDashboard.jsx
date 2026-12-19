@@ -1,5 +1,6 @@
 //frontend\src\features\finance\FinancialDashboard.jsx
 import { useEffect, useState } from "react";
+import SEO from "../../components/SEO";
 import { getDashboardSummary } from "../../api/finance";
 import {
   getExpenseSummary,
@@ -110,7 +111,8 @@ export default function FinancialDashboard() {
 
   return (
     <section className="properties-page">
-      <h2>Financial Overview</h2>
+      <SEO title="Finance Overview · AlphaOne" />
+      <h2>Finance Overview</h2>
 
       {/* Existing rent/occupancy cards */}
       <div className="grid-summary">

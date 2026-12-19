@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { getLeases } from "../../api/leases";
 import { useProperty } from "../../context/PropertyContext";
+import SEO from "../../components/SEO";
 
 export default function Leases() {
   const { activeProperty } = useProperty();
@@ -46,8 +47,9 @@ export default function Leases() {
 
   return (
     <section className="properties-page">
+      <SEO title={isExpiredView ? "Expired Leases · AlphaOne" : "Leases · AlphaOne"} />
       <div className="properties-header">
-        <h2>{isExpiredView ? "Expired & Terminated Leases" : "Leases"}</h2>
+        <h2>{isExpiredView ? "Expired Leases" : "Leases"}</h2>
         {!isExpiredView && (
           <Link to="/owner/leases/create" className="btn btn-primary btn-sm">
             + Create Lease

@@ -11,6 +11,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useProperty } from "../../context/PropertyContext";
 import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
+import SEO from "../../components/SEO";
 
 const STATUSES = ["", "open", "assigned", "in_progress", "waiting", "resolved", "closed"];
 const PRIORITIES = ["", "low", "medium", "high", "critical"];
@@ -98,8 +99,9 @@ export default function Tickets() {
 
   return (
     <section className="properties-page">
+      <SEO title="Tickets · AlphaOne" />
       <div className="properties-header">
-        <h2>Support Tickets</h2>
+        <h2>Tickets</h2>
         {canCreate && (
           <Link to={`${base}/tickets/create`} className="btn btn-primary btn-sm">
             + New Ticket

@@ -32,6 +32,7 @@ import { getOwnerSummary, getFinanceRecentPayments } from "../../api/dashboard";
 import { getTicketMetrics } from "../../api/ticketMetrics";
 import NotificationsCard from "../../components/ui/NotificationsCard";
 import TicketsSummaryCard from "../../components/ui/TicketsSummaryCard";
+import SEO from "../../components/SEO";
 
 // Cap on dashboard-preview rows for Recent Payments. Full history is still
 // reachable via the "View all" link — this keeps the card compact.
@@ -190,9 +191,9 @@ export default function DashboardContent({ roleLabel }) {
 
   return (
     <div className="p-6">
-      <div className="text-lg font-bold mb-md">
-        Welcome, <span className="company-blue text-bold">{greeting}</span> 👋
-      </div>
+      <SEO title="Dashboard · AlphaOne" />
+      <h1 className="text-lg font-bold mb-md">Dashboard</h1>
+      <p className="text-muted">Welcome, <span className="company-blue text-bold">{greeting}</span> 👋</p>
 
       <div className="text-muted mb-md">
         Viewing: {activeProperty ? activeProperty.name : "All Properties"}

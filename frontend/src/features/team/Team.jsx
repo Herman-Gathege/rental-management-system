@@ -7,6 +7,7 @@ import {
   getInvitations,
 } from "../../api/organizations";
 // import "./Team.css";
+import SEO from "../../components/SEO";
 
 const INVITABLE_ROLES = ["PROPERTY_MANAGER", "FINANCE", "TENANT"];
 
@@ -73,7 +74,9 @@ export default function Team() {
 
   return (
     <section className="team-page">
-      <h2>{org?.name} — Team</h2>
+      <SEO title="Team · AlphaOne" />
+      <h2>Team</h2>
+      <p className="text-muted">{org?.name}</p>
 
       {success && <div className="success-banner">{success}</div>}
       {error && <div className="error-text">{error}</div>}

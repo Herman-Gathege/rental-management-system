@@ -10,6 +10,7 @@ import { Link } from "react-router-dom";
 import { getExpenses } from "../../api/expenses";
 import { useAuth } from "../../context/AuthContext";
 import { useProperty } from "../../context/PropertyContext";
+import SEO from "../../components/SEO";
 
 const STATUS_FILTERS = ["", "draft", "submitted", "approved", "paid"];
 
@@ -76,6 +77,7 @@ export default function Expenses() {
 
   return (
     <section className="properties-page">
+      <SEO title="Expenses · AlphaOne" />
       <div className="properties-header">
         <h2>Expenses</h2>
         <Link to={`${base}/expenses/create`} className="btn btn-primary btn-sm">

@@ -10,6 +10,7 @@ import {
   markNotificationRead,
   markAllNotificationsRead,
 } from "../../api/notifications";
+import SEO from "../../components/SEO";
 
 const fmtDate = (d) =>
   d
@@ -74,6 +75,7 @@ export default function Notifications() {
 
   return (
     <div className="p-6">
+      <SEO title="Notifications · AlphaOne" />
       <div className="flex items-center justify-between mb-md">
         <div className="text-lg font-bold">
           Notifications

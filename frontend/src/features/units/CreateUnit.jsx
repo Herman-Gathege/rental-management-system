@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { createUnit } from "../../api/units";
 import { getProperties } from "../../api/properties";
 import { useProperty } from "../../context/PropertyContext";
+import SEO from "../../components/SEO";
 
 export default function CreateUnit() {
   const navigate = useNavigate();
@@ -68,7 +69,8 @@ export default function CreateUnit() {
 
   return (
     <section className="properties-page">
-      <h2>Add New Unit</h2>
+      <SEO title="Add Unit · AlphaOne" />
+      <h2>Add Unit</h2>
       {error && <div className="error-text">{error}</div>}
 
       <div className="property-form card">

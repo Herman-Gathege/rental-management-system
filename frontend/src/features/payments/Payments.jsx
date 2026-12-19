@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
 import EditPaymentModal from "./EditPaymentModal";
+import SEO from "../../components/SEO";
 
 const PER_PAGE = 25;
 
@@ -93,8 +94,9 @@ export default function Payments() {
 
   return (
     <section className="properties-page">
+      <SEO title="Payment History · AlphaOne" />
       <div className="properties-header">
-        <h2>Payments</h2>
+        <h2>Payment History</h2>
         {canRecord && (
           <Link to="/owner/payments/record" className="btn btn-primary btn-sm">
             + Record Payment

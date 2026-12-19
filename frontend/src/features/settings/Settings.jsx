@@ -1,6 +1,7 @@
 //frontend\src\features\settings\Settings.jsx
 import { Link } from "react-router-dom";
 import { FiCheckSquare, FiClock, FiTag, FiTruck } from "react-icons/fi";
+import SEO from "../../components/SEO";
 
 export default function Settings() {
   const settingsTiles = [
@@ -37,6 +38,7 @@ export default function Settings() {
 
   return (
     <section className="properties-page">
+      <SEO title="Settings · AlphaOne" />
       <h2>Settings</h2>
       <p className="text-muted">
         Manage organization-level configuration for your property portfolio.

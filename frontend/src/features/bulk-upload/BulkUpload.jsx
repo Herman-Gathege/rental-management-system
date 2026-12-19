@@ -34,6 +34,7 @@
 
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import SEO from "../../components/SEO";
 import {
   downloadPropertiesTemplate,
   downloadPropertiesTemplateXlsx,
@@ -135,6 +136,7 @@ const TENANT_PREVIEW_COLUMNS = [
 export default function BulkUpload() {
   return (
     <section className="properties-page">
+      <SEO title="Bulk Upload · AlphaOne" />
       <div className="flex items-center gap-sm mb-sm">
         <Link to="/owner/dashboard" className="text-sm checklist-back-link">
           ← Dashboard

@@ -28,6 +28,7 @@ import VendorTable from "./VendorTable";
 import ProfitTable from "./ProfitTable";
 import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
+import SEO from "../../components/SEO";
 
 const RENT_ROLL_PER_PAGE = 25;
 
@@ -189,12 +190,13 @@ export default function Reports() {
 
   return (
     <section className="properties-page">
+      <SEO title="Reports · AlphaOne" />
 
       {/* Header */}
 
       <div className="properties-header">
 
-        <h2>Financial Reports</h2>
+        <h2>Reports</h2>
 
         <button
           className="btn btn-primary"

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { createTenant, uploadTenantDocument } from "../../api/tenants";
 import CollapsibleSection from "../../components/CollapsibleSection";
+import SEO from "../../components/SEO";
 
 export default function CreateTenant() {
   const navigate = useNavigate();
@@ -90,7 +91,8 @@ export default function CreateTenant() {
 
   return (
     <section className="properties-page">
-      <h2>Add New Tenant</h2>
+      <SEO title="Add Tenant · AlphaOne" />
+      <h2>Add Tenant</h2>
 
       {error && <div className="error-text">{error}</div>}
 

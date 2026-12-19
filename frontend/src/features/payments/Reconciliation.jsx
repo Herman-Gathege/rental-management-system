@@ -21,6 +21,7 @@ import {
 } from "../../api/paymentReconciliation";
 import { getTenants } from "../../api/tenants";
 import { getLeases } from "../../api/leases";
+import SEO from "../../components/SEO";
 
 const money = (n) => "KES " + Number(n || 0).toLocaleString();
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-GB") : "—");
@@ -118,6 +119,7 @@ export default function Reconciliation() {
 
   return (
     <section className="properties-page">
+      <SEO title="Payment Review · AlphaOne" />
       <div className="flex items-center gap-sm mb-sm">
         <Link to={`${base}/dashboard`} className="text-sm checklist-back-link">
           ← Dashboard

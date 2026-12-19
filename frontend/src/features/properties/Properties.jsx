@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { getProperties } from "../../api/properties";
 import { Link } from "react-router-dom";
 // import "./Properties.css";
+import SEO from "../../components/SEO";
 
 export default function Properties() {
   const [properties, setProperties] = useState([]);
@@ -29,6 +30,7 @@ export default function Properties() {
 
   return (
     <section className="properties-page">
+      <SEO title="Properties · AlphaOne" />
       <div className="properties-header">
         <h2>Properties</h2>
         <Link to="/owner/properties/new" className="btn btn-primary btn-sm">

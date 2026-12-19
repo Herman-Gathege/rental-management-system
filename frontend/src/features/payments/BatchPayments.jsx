@@ -44,6 +44,7 @@ import {
 import { saveReviewItems } from "../../api/paymentReconciliation";
 import { exportFailedRows } from "../../utils/csvExport";
 import { createAbortController, isAbortError } from "../../utils/abortController";
+import SEO from "../../components/SEO";
 
 const money = (n) =>
   "KES " + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -362,7 +363,8 @@ export default function BatchPayments() {
 
   return (
     <div className="p-6">
-          <div className="text-lg font-bold mb-md">Batch Upload</div>
+      <SEO title="Batch Upload · AlphaOne" />
+      <div className="text-lg font-bold mb-md">Batch Upload</div>
 
       <div className="dash-panel mb-md">
         <div className="dash-panel-title">Upload statement (CSV)</div>

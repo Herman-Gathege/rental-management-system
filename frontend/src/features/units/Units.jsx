@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { getUnits } from "../../api/units";
 import { useProperty } from "../../context/PropertyContext";
 import { Link, useLocation } from "react-router-dom";
+import SEO from "../../components/SEO";
 
 export default function Units() {
   const { activeProperty } = useProperty();
@@ -48,6 +49,7 @@ export default function Units() {
 
   return (
     <section className="properties-page">
+      <SEO title="Units · AlphaOne" />
       <div className="properties-header">
         <h2>Units {activeProperty ? `— ${activeProperty.name}` : ""}</h2>
         <Link to="/owner/units/add" className="btn btn-primary btn-sm">

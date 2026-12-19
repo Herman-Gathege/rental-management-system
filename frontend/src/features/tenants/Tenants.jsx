@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { getTenants } from "../../api/tenants";
 import { Link } from "react-router-dom";
+import SEO from "../../components/SEO";
 
 export default function Tenants() {
   const [tenants, setTenants] = useState([]);
@@ -32,6 +33,7 @@ export default function Tenants() {
 
   return (
     <section className="properties-page">
+      <SEO title="Tenants · AlphaOne" />
       <div className="properties-header">
         <h2>Tenants</h2>
         <Link to="/owner/tenants/add" className="btn btn-primary btn-sm">+ Add Tenant</Link>

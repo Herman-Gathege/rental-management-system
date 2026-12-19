@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { createProperty } from "../../api/properties";
 import { useProperty } from "../../context/PropertyContext";
 // import "./Properties.css";
+import SEO from "../../components/SEO";
 
 export default function CreateProperty() {
   const navigate = useNavigate();
@@ -40,7 +41,8 @@ export default function CreateProperty() {
 
   return (
     <section className="properties-page">
-      <h2>Add New Property</h2>
+      <SEO title="Add Property · AlphaOne" />
+      <h2>Add Property</h2>
 
       {error && <div className="error-text">{error}</div>}
 
