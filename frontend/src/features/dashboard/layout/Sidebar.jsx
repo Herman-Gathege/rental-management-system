@@ -127,6 +127,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
           {!collapsed && (
             <FiChevronDown
               className={`chevron ${open ? "rotated" : ""}`}
+              aria-hidden="true"
             />
           )}
         </button>
@@ -178,6 +179,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
           <button
             className="sidebar-collapse-btn mr-sm"
             onClick={() => setCollapsed(!collapsed)}
+            aria-label="Collapse sidebar"
           >
             <FiChevronDown className={collapsed ? "rotated" : ""} />
           </button>

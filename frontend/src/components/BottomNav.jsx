@@ -49,7 +49,7 @@ export default function BottomNav() {
             end={!!item.end}
             className={linkClass}
           >
-            {Icon && <Icon />}
+            {Icon && <Icon aria-hidden="true" />}
             <span>{item.label}</span>
           </NavLink>
         );

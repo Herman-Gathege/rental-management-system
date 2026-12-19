@@ -8,28 +8,28 @@ export default function Settings() {
     {
       title: "Inspection Checklist",
       description: "Customize the items inspectors check during move-in and move-out.",
-      icon: <FiCheckSquare size={28} />,
+      icon: <FiCheckSquare size={24} aria-hidden="true" />,
       link: "/owner/settings/checklist",
       colorClass: "", // default blue
     },
     {
       title: "Expense Categories",
       description: "Manage the categories used when recording expenses.",
-      icon: <FiTag size={28} />,
+      icon: <FiTag size={24} aria-hidden="true" />,
       link: "/owner/settings/expense-categories",
       colorClass: "",
     },
     {
       title: "Vendors",
       description: "Manage suppliers and service providers you record expenses against.",
-      icon: <FiTruck size={28} />,
+      icon: <FiTruck size={24} aria-hidden="true" />,
       link: "/owner/settings/vendors",
       colorClass: "",
     },
     {
       title: "Activity History",
       description: "View a log of all changes made across the system.",
-      icon: <FiClock size={28} />,
+      icon: <FiClock size={24} aria-hidden="true" />,
       link: "/owner/history",
       colorClass: "tile-purple",
     },

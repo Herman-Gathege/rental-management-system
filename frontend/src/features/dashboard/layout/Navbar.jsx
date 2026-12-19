@@ -141,7 +141,7 @@ export default function Navbar({ mobileOpen, onMobileMenuClick }) {
           aria-expanded={mobileOpen}
           aria-label={mobileOpen ? "Close menu" : "Open menu"}
         >
-          {mobileOpen ? <FiX /> : <FiMenu />}
+          {mobileOpen ? <FiX size={20} /> : <FiMenu size={20} />}
         </button>
         <button
           type="button"
