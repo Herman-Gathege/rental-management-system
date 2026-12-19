@@ -22,6 +22,7 @@ import {
   FiBell,
   FiCreditCard,
   FiAlertCircle,
+  FiActivity,
 } from "react-icons/fi";
 
 /* ================= LANDLORD / PORTFOLIO OWNER =================
@@ -49,7 +50,7 @@ export const ownerNavigation = [
     label: "Money",
     icon: FiDollarSign,
     children: [
-      { label: "Rent Dashboard", path: "/owner/billing" },
+      { label: "Billing & Charges", path: "/owner/billing" },
       { label: "Payment History", path: "/owner/payments/history" },
       { label: "Batch Upload", path: "/owner/payments/batch" },
       { label: "Payment Review", path: "/owner/payments/reconciliation" },
@@ -59,54 +60,35 @@ export const ownerNavigation = [
     ],
   },
 
-  { label: "Notifications", icon: FiBell, path: "/owner/notifications" },
-
   {
-    label: "Properties",
+    label: "Portfolio",
     icon: FiBriefcase,
     children: [
-      { label: "All Properties", path: "/owner/properties" },
-      { label: "Add Property", path: "/owner/properties/new" },
-    ],
-  },
-
-  { label: "Bulk Upload", icon: FiUploadCloud, path: "/owner/bulk-upload" },
-
-  {
-    label: "Units",
-    icon: FiLayers,
-    children: [
-      { label: "All Units", path: "/owner/units" },
-      { label: "Vacant Units", path: "/owner/units/vacant" },
-      { label: "Add Unit", path: "/owner/units/add" },
-    ],
-  },
-
-  {
-    label: "Tenants",
-    icon: FiUsers,
-    children: [
-      { label: "All Tenants", path: "/owner/tenants" },
-      { label: "Add Tenant", path: "/owner/tenants/add" },
+      { label: "Properties", path: "/owner/properties" },
+      { label: "Units", path: "/owner/units" },
+      { label: "Tenants", path: "/owner/tenants" },
+      // TODO: Notices & Evictions — the /owner/tenants/notices route
+      // does not exist in AppRoutes.jsx yet. Kept in nav as a placeholder
+      // for the future page. When the route lands, this item will start
+      // working. Do NOT remove — deliberate placeholder.
       { label: "Notices & Evictions", path: "/owner/tenants/notices" },
+      { label: "Leases", path: "/owner/leases" },
+      { label: "Expired Leases", path: "/owner/leases/expired" },
+      { label: "Bulk Upload", path: "/owner/bulk-upload" },
     ],
   },
 
   {
-    label: "Leases",
-    icon: FiFileText,
+    label: "Operations",
+    icon: FiActivity,
     children: [
-      { label: "Active Leases", path: "/owner/leases" },
-      { label: "Create Lease", path: "/owner/leases/create" },
-      { label: "Expired Leases", path: "/owner/leases/expired" },
+      { label: "Tickets", path: "/owner/tickets" },
+      { label: "Team", path: "/owner/team" },
+      { label: "Notifications", path: "/owner/notifications" },
     ],
   },
 
-  { label: "Tickets", icon: FiAlertCircle, path: "/owner/tickets" },
-
-  { label: "Team", icon: FiKey, path: "/owner/team" },
   { label: "Settings", icon: FiSettings, path: "/owner/settings" },
-  { label: "Profile", icon: FiUser, path: "/owner/profile" },
 ];
 
 /* ================= PROPERTY MANAGER =================
