@@ -42,6 +42,16 @@ class Lease(Base):
     electricity_deposit = Column(Numeric(12, 2), nullable=True)
     service_charge_deposit = Column(Numeric(12, 2), nullable=True)
 
+    # ─── Utility billing fields (D14.3) ───
+    # Blank (NULL) means not charged for that utility.
+    water_per_unit_rate = Column(Numeric(12, 2), nullable=True)
+    water_previous_reading = Column(Numeric(12, 2), nullable=True)
+    water_current_reading = Column(Numeric(12, 2), nullable=True)
+    water_last_read_at = Column(Date, nullable=True)
+    garbage_monthly = Column(Numeric(12, 2), nullable=True)
+    electricity_monthly = Column(Numeric(12, 2), nullable=True)
+    service_charge_monthly = Column(Numeric(12, 2), nullable=True)
+
     # ─── Signing details ───
     # If the lease is signed by someone acting on behalf of the actual landlord
     # (e.g. "Adam Sirali signing for Erick Sirali"), this records that
