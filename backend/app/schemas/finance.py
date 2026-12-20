@@ -14,6 +14,7 @@ class ChargeOut(BaseModel):
     due_date: date
     billing_month: date
     status: str
+    charge_type: Optional[str] = None
     created_at: datetime
     tenant_name: Optional[str] = None
     unit_name: Optional[str] = None

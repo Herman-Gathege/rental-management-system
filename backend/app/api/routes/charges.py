@@ -173,6 +173,82 @@ def generate_monthly_charges(
         new_charge_ids.append(charge.id)
         affected_lease_ids.add(lease.id)
 
+        # ─── Water charge (metered) ─────────────────────────────────────
+        # Only billed when rate > 0 AND both readings set AND consumption > 0.
+        if (
+            lease.water_per_unit_rate
+            and float(lease.water_per_unit_rate) > 0
+            and lease.water_previous_reading is not None
+            and lease.water_current_reading is not None
+        ):
+            units_used = float(lease.water_current_reading) - float(
+                lease.water_previous_reading
+            )
+            if units_used > 0:
+                water_amount = round(
+                    units_used * float(lease.water_per_unit_rate), 2
+                )
+                water_charge = Charge(
+                    id=str(uuid.uuid4()),
+                    organization_id=org_id,
+                    lease_id=lease.id,
+                    amount=water_amount,
+                    charge_type="water",
+                    due_date=due,
+                    billing_month=billing_month,
+                    status="pending",
+                )
+                db.add(water_charge)
+                new_charge_ids.append(water_charge.id)
+                # advance readings for next cycle
+                lease.water_previous_reading = lease.water_current_reading
+                lease.water_last_read_at = billing_date
+
+        # ─── Garbage (flat monthly) ─────────────────────────────────────
+        if lease.garbage_monthly and float(lease.garbage_monthly) > 0:
+            db.add(
+                Charge(
+                    id=str(uuid.uuid4()),
+                    organization_id=org_id,
+                    lease_id=lease.id,
+                    amount=float(lease.garbage_monthly),
+                    charge_type="garbage",
+                    due_date=due,
+                    billing_month=billing_month,
+                    status="pending",
+                )
+            )
+
+        # ─── Electricity (flat monthly) ─────────────────────────────────
+        if lease.electricity_monthly and float(lease.electricity_monthly) > 0:
+            db.add(
+                Charge(
+                    id=str(uuid.uuid4()),
+                    organization_id=org_id,
+                    lease_id=lease.id,
+                    amount=float(lease.electricity_monthly),
+                    charge_type="electricity",
+                    due_date=due,
+                    billing_month=billing_month,
+                    status="pending",
+                )
+            )
+
+        # ─── Service charge (flat monthly) ──────────────────────────────
+        if lease.service_charge_monthly and float(lease.service_charge_monthly) > 0:
+            db.add(
+                Charge(
+                    id=str(uuid.uuid4()),
+                    organization_id=org_id,
+                    lease_id=lease.id,
+                    amount=float(lease.service_charge_monthly),
+                    charge_type="service_charge",
+                    due_date=due,
+                    billing_month=billing_month,
+                    status="pending",
+                )
+            )
+
     created = len(new_charge_ids)
 
     # Re-settle each lease that got a new charge so any existing credit is
