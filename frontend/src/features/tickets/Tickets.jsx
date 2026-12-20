@@ -4,13 +4,13 @@
 // scopes what each role sees. Mirrors the Expenses/Leases list pattern:
 // filter bar, desktop table, mobile cards, role-aware "+ Create" button.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getTickets } from "../../api/tickets";
+import { FiX } from "react-icons/fi";
 import { useAuth } from "../../context/AuthContext";
 import { useProperty } from "../../context/PropertyContext";
 import Pagination from "../../components/Pagination";
-import useServerPagination from "../../hooks/useServerPagination";
 import SEO from "../../components/SEO";
 
 const STATUSES = ["", "open", "assigned", "in_progress", "waiting", "resolved", "closed"];
@@ -59,23 +59,17 @@ export default function Tickets() {
   const [tickets, setTickets] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
-  const pg = useServerPagination(PER_PAGE);
-  const { page, setPage, total, setTotal, totalPages, limit, offset, reset } = pg;
 
   const fetchTickets = async () => {
     try {
       setLoading(true);
       setError("");
-      const filters = { limit, offset };
-      if (statusFilter) filters.status = statusFilter;
-      if (priorityFilter) filters.priority = priorityFilter;
-      if (activeProperty?.id) filters.property_id = activeProperty.id;
-      const res = await getTickets(filters);
-      setTickets(res.items || []);
-      setTotal(res.total || 0);
+      const res = await getTickets();
+      setTickets(Array.isArray(res) ? res : res.items || []);
     } catch (err) {
       setError(err.response?.data?.detail || "Failed to load tickets");
     } finally {
@@ -83,19 +77,39 @@ export default function Tickets() {
     }
   };
 
-  // Reset to page 1 when any filter changes.
-  useEffect(() => {
-    reset();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, priorityFilter, activeProperty]);
-
   useEffect(() => {
     fetchTickets();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, priorityFilter, activeProperty, page]);
+  }, [activeProperty]);
 
-  const showingFrom = total === 0 ? 0 : offset + 1;
-  const showingTo = Math.min(offset + limit, total);
+  useEffect(() => {
+    setPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, statusFilter, priorityFilter]);
+
+  const filteredByFilters = useMemo(() => {
+    return tickets.filter((t) => {
+      if (statusFilter && t.status !== statusFilter) return false;
+      if (priorityFilter && t.priority !== priorityFilter) return false;
+      return true;
+    });
+  }, [tickets, statusFilter, priorityFilter]);
+
+  const filtered = useMemo(() => {
+    if (!search) return filteredByFilters;
+    const q = search.toLowerCase();
+    return filteredByFilters.filter((t) =>
+      [t.title, t.description, t.category, t.status, t.priority,
+       t.source_phone, t.tenant_name, t.property_name]
+        .some(v => v != null && String(v).toLowerCase().includes(q))
+    );
+  }, [filteredByFilters, search]);
+
+  const totalPages = Math.ceil(filtered.length / PER_PAGE);
+  const paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
+  const showingFrom = filtered.length === 0 ? 0 : (page - 1) * PER_PAGE + 1;
+  const showingTo = Math.min(page * PER_PAGE, filtered.length);
 
   return (
     <section className="properties-page">
@@ -109,36 +123,58 @@ export default function Tickets() {
         )}
       </div>
 
-      {/* Filters */}
-      <div className="flex gap-sm flex-wrap mb-md">
-        {STATUSES.map((s) => (
-          <button
-            key={s || "all"}
-            className={`btn btn-sm ${statusFilter === s ? "btn-primary" : "btn-secondary"}`}
-            onClick={() => setStatusFilter(s)}
-          >
-            {s ? s.replace("_", " ") : "All"}
-          </button>
-        ))}
-      </div>
+      {/* Filters + Search */}
+      <div className="filter-search-row">
+        <select
+          className="input filter-dropdown"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          aria-label="Filter tickets by status"
+        >
+          <option value="">All statuses</option>
+          {STATUSES.filter((s) => s).map((s) => (
+            <option key={s} value={s}>{s.replace("_", " ")}</option>
+          ))}
+        </select>
 
-      <div className="flex gap-sm flex-wrap mb-md">
-        {PRIORITIES.map((p) => (
-          <button
-            key={p || "any"}
-            className={`btn btn-sm ${priorityFilter === p ? "btn-primary" : "btn-secondary"}`}
-            onClick={() => setPriorityFilter(p)}
-          >
-            {p || "Any priority"}
-          </button>
-        ))}
+        <select
+          className="input filter-dropdown"
+          value={priorityFilter}
+          onChange={(e) => setPriorityFilter(e.target.value)}
+          aria-label="Filter tickets by priority"
+        >
+          <option value="">All priorities</option>
+          {PRIORITIES.filter((p) => p).map((p) => (
+            <option key={p} value={p}>{p}</option>
+          ))}
+        </select>
+
+        <div className="search-field-with-clear" style={{ maxWidth: 360 }}>
+          <input
+            className="input"
+            type="search"
+            placeholder="Search title, description, category, tenant…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              className="search-clear-btn"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+            >
+              <FiX size={16} />
+            </button>
+          )}
+        </div>
       </div>
 
       {loading ? (
         <p>Loading tickets...</p>
       ) : error ? (
         <p className="error-text">{error}</p>
-      ) : total === 0 ? (
+      ) : filtered.length === 0 ? (
         <div className="empty-state">
           <p>No tickets found.</p>
           {canCreate && (
@@ -153,7 +189,7 @@ export default function Tickets() {
       ) : (
         <>
           <div className="text-sm text-muted mb-sm">
-            Showing {showingFrom}–{showingTo} of {total}
+            Showing {showingFrom}–{showingTo} of {filtered.length}
           </div>
 
           {/* Desktop table */}
@@ -171,7 +207,7 @@ export default function Tickets() {
                 </tr>
               </thead>
               <tbody>
-                {tickets.map((t) => (
+                {paginated.map((t) => (
                   <tr key={t.id}>
                     <td className="prop-name">{t.title}</td>
                     <td>{t.category?.replace(/_/g, " ") || "—"}</td>
@@ -203,7 +239,7 @@ export default function Tickets() {
 
           {/* Mobile cards */}
           <div className="hidden-desktop properties-cards">
-            {tickets.map((t) => (
+            {paginated.map((t) => (
               <div key={t.id} className="property-card card">
                 <div className="property-card-header">
                   <strong>{t.title}</strong>
@@ -229,11 +265,13 @@ export default function Tickets() {
             ))}
           </div>
 
-          <Pagination
-            currentPage={page}
-            totalPages={totalPages}
-            onPageChange={setPage}
-          />
+          {totalPages > 1 && (
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
+          )}
         </>
       )}
     </section>

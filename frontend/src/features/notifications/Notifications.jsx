@@ -1,16 +1,21 @@
 //frontend\src\features\notifications\Notifications.jsx
 //
 // Notifications page — the sidebar "Notifications" menu destination for every
-// role. Shows the last 50 notifications (unread first), with mark-read and
-// mark-all-read. The unread count badge in the page title stays live.
+// role. Shows notifications with read/unread filter, search, and pagination,
+// plus mark-read and mark-all-read. The unread count badge in the page title
+// stays live.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   getNotifications,
   markNotificationRead,
   markAllNotificationsRead,
 } from "../../api/notifications";
+import { FiX } from "react-icons/fi";
+import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
+
+const PER_PAGE = 25;
 
 const fmtDate = (d) =>
   d
@@ -38,6 +43,9 @@ const typeLabel = (type) => {
 
 export default function Notifications() {
   const [notifications, setNotifications] = useState([]);
+  const [readFilter, setReadFilter] = useState(""); // ""=all, "read", "unread"
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -57,6 +65,11 @@ export default function Notifications() {
 
   useEffect(() => { load(); }, []);
 
+  useEffect(() => {
+    setPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, readFilter]);
+
   const handleMarkRead = async (id) => {
     try {
       await markNotificationRead(id);
@@ -72,6 +85,28 @@ export default function Notifications() {
       setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
     } catch { /* best-effort */ }
   };
+
+  const filteredByRead = useMemo(() => {
+    if (!readFilter) return notifications;
+    if (readFilter === "read") return notifications.filter((n) => n.is_read);
+    if (readFilter === "unread") return notifications.filter((n) => !n.is_read);
+    return notifications;
+  }, [notifications, readFilter]);
+
+  const filtered = useMemo(() => {
+    if (!search) return filteredByRead;
+    const q = search.toLowerCase();
+    return filteredByRead.filter((n) =>
+      [n.title, n.body, n.notification_type]
+        .some(v => v != null && String(v).toLowerCase().includes(q))
+    );
+  }, [filteredByRead, search]);
+
+  const totalPages = Math.ceil(filtered.length / PER_PAGE);
+  const paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
+  const showingFrom = filtered.length === 0 ? 0 : (page - 1) * PER_PAGE + 1;
+  const showingTo = Math.min(page * PER_PAGE, filtered.length);
 
   return (
     <div className="p-6">
@@ -103,13 +138,51 @@ export default function Notifications() {
         )}
       </div>
 
+      {/* Filters + Search */}
+      <div className="filter-search-row">
+        <select
+          className="input filter-dropdown"
+          value={readFilter}
+          onChange={(e) => setReadFilter(e.target.value)}
+          aria-label="Filter notifications"
+        >
+          <option value="">All</option>
+          <option value="unread">Unread</option>
+          <option value="read">Read</option>
+        </select>
+
+        <div className="search-field-with-clear" style={{ maxWidth: 360 }}>
+          <input
+            className="input"
+            type="search"
+            placeholder="Search title, body, type…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              className="search-clear-btn"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+            >
+              <FiX size={16} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="text-sm text-muted mb-sm">
+        Showing {showingFrom}–{showingTo} of {filtered.length}
+      </div>
+
       {error && <p className="error-text">{error}</p>}
 
       {loading ? (
         <div className="dash-panel">
           <div className="text-muted">Loading…</div>
         </div>
-      ) : notifications.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <div className="dash-panel">
           <div className="text-muted">
             You're all caught up — no new notifications.
@@ -117,7 +190,7 @@ export default function Notifications() {
         </div>
       ) : (
         <div className="card">
-          {notifications.map((n) => (
+          {paginated.map((n) => (
             <div
               key={n.id}
               className="dash-row"
@@ -164,6 +237,13 @@ export default function Notifications() {
               </div>
             </div>
           ))}
+          {totalPages > 1 && (
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
+          )}
         </div>
       )}
     </div>

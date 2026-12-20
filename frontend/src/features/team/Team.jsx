@@ -1,15 +1,19 @@
 /*frontend\src\features\team\team.jsx*/
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   getMyOrganization,
   inviteUser,
   getInvitations,
 } from "../../api/organizations";
 // import "./Team.css";
+import { FiX } from "react-icons/fi";
+import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
 
 const INVITABLE_ROLES = ["PROPERTY_MANAGER", "FINANCE", "TENANT"];
+
+const PER_PAGE = 25;
 
 export default function Team() {
   const [org, setOrg] = useState(null);
@@ -25,6 +29,11 @@ export default function Team() {
   const [invitePhone, setInvitePhone] = useState("");
   const [inviteRole, setInviteRole] = useState("PROPERTY_MANAGER");
   const [inviting, setInviting] = useState(false);
+
+  // Member list filters
+  const [roleFilter, setRoleFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
 
   const fetchData = async () => {
     try {
@@ -49,6 +58,11 @@ export default function Team() {
     fetchData();
   }, []);
 
+  useEffect(() => {
+    setPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, roleFilter]);
+
   const handleInvite = async (e) => {
     e.preventDefault();
     setError("");
@@ -71,6 +85,35 @@ export default function Team() {
   if (loading) return <p>Loading team...</p>;
 
   const pending = invitations.filter((i) => i.status === "pending");
+
+  const roleOptions = useMemo(() => {
+    const set = new Set();
+    members.forEach((m) => {
+      const roleName = m.role || "";
+      if (roleName) set.add(roleName);
+    });
+    return Array.from(set).sort();
+  }, [members]);
+
+  const filteredByRole = useMemo(() => {
+    if (!roleFilter) return members;
+    return members.filter((m) => m.role === roleFilter);
+  }, [members, roleFilter]);
+
+  const filtered = useMemo(() => {
+    if (!search) return filteredByRole;
+    const q = search.toLowerCase();
+    return filteredByRole.filter((m) =>
+      [m.full_name, m.name, m.email, m.phone, m.role]
+        .some(v => v != null && String(v).toLowerCase().includes(q))
+    );
+  }, [filteredByRole, search]);
+
+  const totalPages = Math.ceil(filtered.length / PER_PAGE);
+  const paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
+  const showingFrom = filtered.length === 0 ? 0 : (page - 1) * PER_PAGE + 1;
+  const showingTo = Math.min(page * PER_PAGE, filtered.length);
 
   return (
     <section className="team-page">
@@ -124,6 +167,45 @@ export default function Team() {
         </div>
       )}
 
+      {/* ─── Filters + Search ─── */}
+      <div className="filter-search-row">
+        <select
+          className="input filter-dropdown"
+          value={roleFilter}
+          onChange={(e) => setRoleFilter(e.target.value)}
+          aria-label="Filter members by role"
+        >
+          <option value="">All roles</option>
+          {roleOptions.map((r) => (
+            <option key={r} value={r}>{r.replace("_", " ")}</option>
+          ))}
+        </select>
+
+        <div className="search-field-with-clear" style={{ maxWidth: 360 }}>
+          <input
+            className="input"
+            type="search"
+            placeholder="Search name, email, phone, role…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              className="search-clear-btn"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+            >
+              <FiX size={16} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="text-sm text-muted mb-sm">
+        Showing {showingFrom}–{showingTo} of {filtered.length}
+      </div>
+
       {/* ─── Members ─── */}
       <div className="card">
         <h3>Members</h3>
@@ -138,7 +220,7 @@ export default function Team() {
               </tr>
             </thead>
             <tbody>
-              {members.map((m) => (
+              {paginated.map((m) => (
                 <tr key={m.user_id}>
                   <td>{m.email}</td>
                   <td>
@@ -154,7 +236,7 @@ export default function Team() {
 
         {/* Mobile */}
         <div className="hidden-desktop team-cards">
-          {members.map((m) => (
+          {paginated.map((m) => (
             <div key={m.user_id} className="team-card">
               <strong>{m.email}</strong>
               <span className={`role-badge role-${m.role.toLowerCase()}`}>
@@ -164,6 +246,14 @@ export default function Team() {
           ))}
         </div>
       </div>
+
+      {totalPages > 1 && (
+        <Pagination
+          currentPage={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+        />
+      )}
 
       {/* ─── Pending Invitations ─── */}
       {pending.length > 0 && (
