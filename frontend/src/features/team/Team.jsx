@@ -167,48 +167,48 @@ export default function Team() {
         </div>
       )}
 
-      {/* ─── Filters + Search ─── */}
-      <div className="filter-search-row">
-        <select
-          className="input filter-dropdown"
-          value={roleFilter}
-          onChange={(e) => setRoleFilter(e.target.value)}
-          aria-label="Filter members by role"
-        >
-          <option value="">All roles</option>
-          {roleOptions.map((r) => (
-            <option key={r} value={r}>{r.replace("_", " ")}</option>
-          ))}
-        </select>
-
-        <div className="search-field-with-clear" style={{ maxWidth: 360 }}>
-          <input
-            className="input"
-            type="search"
-            placeholder="Search name, email, phone, role…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button
-              type="button"
-              className="search-clear-btn"
-              onClick={() => setSearch("")}
-              aria-label="Clear search"
-            >
-              <FiX size={16} />
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="text-sm text-muted mb-sm">
-        Showing {showingFrom}–{showingTo} of {filtered.length}
-      </div>
-
       {/* ─── Members ─── */}
       <div className="card">
         <h3>Members</h3>
+
+        {/* Filters + Search */}
+        <div className="filter-search-row">
+          <select
+            className="input filter-dropdown"
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value)}
+            aria-label="Filter members by role"
+          >
+            <option value="">All roles</option>
+            {roleOptions.map((r) => (
+              <option key={r} value={r}>{r.replace("_", " ")}</option>
+            ))}
+          </select>
+
+          <div className="search-field-with-clear" style={{ maxWidth: 360 }}>
+            <input
+              className="input"
+              type="search"
+              placeholder="Search name, email, phone, role…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button
+                type="button"
+                className="search-clear-btn"
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+              >
+                <FiX size={16} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="text-sm text-muted mb-sm">
+          Showing {showingFrom}–{showingTo} of {filtered.length}
+        </div>
 
         {/* Desktop */}
         <div className="hidden-mobile">
