@@ -18,6 +18,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import Modal from "../../components/Modal";
 import {
   getLease,
   initiateMoveIn,
@@ -312,29 +313,11 @@ function TransferDialog({ lease, onClose, onDone }) {
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="transfer-title"
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(15, 23, 42, 0.45)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "16px",
-        zIndex: 1000,
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !submitting) onClose();
-      }}
+    <Modal
+      title={`Transfer ${lease.tenant_name} to another unit`}
+      onClose={onClose}
+      disabledClose={submitting}
     >
-      <div
-        className="card"
-        style={{ width: "100%", maxWidth: 520, maxHeight: "90vh", overflowY: "auto" }}
-      >
-        <h3 id="transfer-title">Transfer {lease.tenant_name} to another unit</h3>
         <p className="text-sm text-muted">
           Currently in unit <strong>{lease.unit_name}</strong>, {lease.property_name}.
           The tenancy continues: balance and deposit carry over unchanged, and
@@ -449,8 +432,7 @@ function TransferDialog({ lease, onClose, onDone }) {
             Cancel
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
