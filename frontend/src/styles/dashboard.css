@@ -534,7 +534,7 @@ button.sidebar-link {
 
 .dashboard-bottom-grid{
     display:grid;
-    grid-template-columns:1fr 1fr;
+    grid-template-columns:1.5fr 1fr;
     gap:1.5rem;
     align-items:start;
     margin-top:1.5rem;
@@ -549,6 +549,96 @@ button.sidebar-link {
         grid-template-columns:1fr;
     }
 }
+
+/* Panel weighting modifiers */
+.dash-panel--primary {
+  border-left: 4px solid #d97706;
+}
+.dash-panel--secondary .dash-panel-title {
+  color: #4b5563;
+}
+.dash-panel--secondary .panel-title-icon { color: #6b7280; }
+.dash-panel--report {
+  border-color: #e5e7eb;
+}
+.dash-panel-sub {
+  margin: 0 0 8px 0;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+/* De-emphasized "View all" on secondary panels */
+.btn-link--quiet {
+  font-size: 12px;
+  color: #6b7280;
+  gap: 2px;
+}
+.btn-link--quiet svg { color: #6b7280; }
+.btn-link--quiet:hover { color: #111827; }
+
+.panel-title-muted { color: #6b7280; }
+
+/* Header */
+.dash-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+.dash-branding {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dash-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0;
+}
+.dash-greeting {
+  font-size: 13px;
+  color: #6b7280;
+  margin: 0;
+}
+.dash-greeting-name {
+  color: #111827;
+  font-weight: 600;
+}
+.dash-selector {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #4b5563;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 2px 10px;
+  background: #ffffff;
+}
+.dash-selector-label {
+  color: #9ca3af;
+  font-weight: 500;
+}
+.dash-selector-value {
+  color: #111827;
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .dash-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .dash-selector {
+    width: 100%;
+    justify-content: space-between;
+    padding: 2px 10px;
+  }
+}
+
+/* Outstanding Rent mobile card */
 
 /* =============================
    D3 REDESIGN — NEW CLASSES
@@ -570,10 +660,34 @@ button.sidebar-link {
   gap: 4px;
   position: relative;
 }
-.kpi-card-primary {
-  background: rgba(59, 130, 246, 0.06);
-  border-left: 3px solid var(--primary, #2563eb);
+
+/* Outstanding Rent — primary KPI: prominent, restrained amber attention signal */
+.kpi-card-outstanding {
+  border-left: 4px solid #d97706;
+  background: #fdf4e3;
 }
+.kpi-card-outstanding .kpi-value {
+  font-size: 30px;
+}
+.kpi-card-outstanding .kpi-label { color: #92400e; }
+.kpi-card-outstanding .kpi-icon { background: rgba(217, 119, 6, 0.14); color: #d97706; }
+
+/* Quiet KPIs — occupancy, vacant units: neutral, informational */
+.kpi-card-quiet {
+  border-left: 3px solid transparent;
+}
+.kpi-card-quiet .kpi-value {
+  font-size: 24px;
+  color: #374151;
+}
+.kpi-card-quiet .kpi-icon { background: #f3f4f6; color: #4b5563; }
+
+.kpi-card-green {
+  background: linear-gradient(180deg, rgba(22, 163, 74, 0.06) 0%, rgba(22, 163, 74, 0.01) 100%);
+  border-left: 3px solid #16a34a;
+}
+.kpi-card-green .kpi-icon { background: rgba(22, 163, 74, 0.12); color: #16a34a; }
+
 .kpi-label {
   font-size: 11px;
   text-transform: uppercase;
@@ -586,9 +700,6 @@ button.sidebar-link {
   font-weight: 700;
   color: #111827;
   line-height: 1.2;
-}
-.kpi-card-primary .kpi-value {
-  font-size: 28px;
 }
 .kpi-sub {
   font-size: 12px;
@@ -682,18 +793,11 @@ button.sidebar-link {
 }
 
 /* KPI theme modifier classes (extend the D3 .kpi-card base) */
-.kpi-card-green {
-  background: linear-gradient(180deg, rgba(22, 163, 74, 0.06) 0%, rgba(22, 163, 74, 0.01) 100%);
-  border-left: 3px solid #16a34a;
-}
-.kpi-card-amber {
-  background: linear-gradient(180deg, rgba(217, 119, 6, 0.07) 0%, rgba(217, 119, 6, 0.01) 100%);
-  border-left: 3px solid #d97706;
-}
-.kpi-card-violet {
-  background: linear-gradient(180deg, rgba(124, 58, 237, 0.06) 0%, rgba(124, 58, 237, 0.01) 100%);
-  border-left: 3px solid #7c3aed;
-}
+/* .kpi-card-green, .kpi-card-outstanding and .kpi-card-quiet are defined
+   above with the KPI row; .kpi-card-violet / .kpi-card-primary removed:
+   violet and blue decorative accents are no longer used on the dashboard. */
+
+.kpi-card-amber .kpi-icon { background: rgba(217, 119, 6, 0.14); color: #d97706; }
 
 .kpi-icon {
   position: absolute;
@@ -706,10 +810,6 @@ button.sidebar-link {
   align-items: center;
   justify-content: center;
 }
-.kpi-card-primary .kpi-icon { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
-.kpi-card-green .kpi-icon { background: rgba(22, 163, 74, 0.12); color: #16a34a; }
-.kpi-card-amber .kpi-icon { background: rgba(217, 119, 6, 0.14); color: #d97706; }
-.kpi-card-violet .kpi-icon { background: rgba(124, 58, 237, 0.12); color: #7c3aed; }
 
 .kpi-card:hover {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
@@ -730,3 +830,194 @@ button.sidebar-link {
   background: linear-gradient(180deg, #60a5fa 0%, #93c5fd 100%);
   border-radius: 2px;
 }
+.perf-legend-gap {
+  display: inline-block;
+  width: 10px;
+  height: 1px;
+  margin-top: 5px;
+  border-top: 3px dashed #d97706;
+  border-radius: 2px;
+}
+
+/* Summary ribbon above the chart */
+.perf-ribbon {
+  display: flex;
+  gap: 1rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: #ffffff;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.perf-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 150px;
+}
+.perf-metric-value {
+  font-size: 19px;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1.25;
+}
+.perf-metric-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+  color: #6b7280;
+}
+.perf-metric-sub {
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+/* Collection gap: semantic, never silently clamped */
+.perf-gap-positive { color: #d97706; }        /* expected > collected: attention */
+.perf-gap-negative { color: #4b5563; }        /* collected > expected: neutral, not clamped */
+
+/* Duration selector */
+.perf-duration {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.perf-duration-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #4b5563;
+}
+.duration-group {
+  display: inline-flex;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+.duration-btn {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7280;
+  background: #ffffff;
+  border: none;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.duration-btn + .duration-btn { border-left: 1px solid #e5e7eb; }
+.duration-btn:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+}
+.duration-btn-active {
+  color: #ffffff;
+  background: #2563eb;
+}
+.duration-btn-active + .duration-btn-active { border-left-color: transparent; }
+
+.perf-note {
+  margin: 4px 0 0 0;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+/* Custom tooltip (viewport-positioned via JS, never clipped) */
+.perf-tooltip {
+  position: fixed;
+  z-index: 50;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #ffffff;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+  font-size: 12px;
+  min-width: 170px;
+}
+.perf-tooltip::before {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 7px;
+  border-style: solid;
+  border-color: #e5e7eb transparent transparent transparent;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.08));
+}
+.perf-tooltip-month {
+  font-size: 14px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0 0 6px 0;
+}
+.perf-tooltip-divider {
+  height: 1px;
+  background: #e5e7eb;
+  margin: 0 0 8px 0;
+}
+.perf-tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 4px 0;
+}
+.perf-tooltip-label {
+  color: #6b7280;
+  font-size: 11px;
+}
+.perf-tooltip-value {
+  font-weight: 700;
+  color: #111827;
+  font-size: 12px;
+}
+.perf-tooltip-row--variance .perf-tooltip-label {
+  color: #9ca3af;
+}
+.perf-tooltip-value--gap { color: #d97706; }
+.perf-tooltip-value--over { color: #4b5563; }
+
+/* Month-by-month variance table */
+.perf-table-section {
+  margin-top: 14px;
+}
+.perf-table-wrapper {
+  overflow-x: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  max-width: 100%;
+}
+.perf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+.perf-table th {
+  background: #f9fafb;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b7280;
+  padding: 8px 10px;
+  border-bottom: 1px solid #e5e7eb;
+  white-space: nowrap;
+}
+.perf-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #f3f4f6;
+  color: #374151;
+}
+.perf-table tbody tr:last-child td { border-bottom: none; }
+.perf-table-month { font-weight: 600; color: #111827; white-space: nowrap; }
+.perf-table-value { font-weight: 600; white-space: nowrap; }
+.perf-table-variance--gap { color: #d97706; }
+.perf-table-variance--over { color: #4b5563; }
+.perf-table-status {
+  font-weight: 600;
+  color: #4b5563;
+  white-space: nowrap;
+}
+
+/* Gap markers are already styled inline; keep them subtle */

@@ -128,7 +128,7 @@ describe("DashboardContent — property scoping", () => {
     mockActiveProperty = { id: "prop-1", name: "Sunset Court" };
     renderDash();
     await waitFor(() => expect(getOwnerSummary).toHaveBeenCalledWith("prop-1"));
-    expect(screen.getByText(/Viewing: Sunset Court/)).toBeInTheDocument();
+    expect(screen.getByText(/Sunset Court/)).toBeInTheDocument();
   });
 });
 
@@ -150,8 +150,8 @@ describe("DashboardContent — outstanding rent + performance", () => {
     renderDash();
     expect(await screen.findByText("Property Performance")).toBeInTheDocument();
     // Chart legend present (Expected / Collected).
-    expect(screen.getByText("Expected")).toBeInTheDocument();
-    expect(screen.getByText("Collected")).toBeInTheDocument();
+    expect(screen.getAllByText("Expected").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Collected").length).toBeGreaterThan(0);
   });
 
   it("View action links to the dedicated outstanding-rent page", async () => {

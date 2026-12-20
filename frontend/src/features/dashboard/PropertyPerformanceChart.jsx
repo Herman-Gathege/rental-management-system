@@ -1,7 +1,14 @@
+import { useEffect, useRef, useState } from "react";
 import { FiTrendingUp } from "react-icons/fi";
 
 const MONTH_NAMES = ["Jan","Feb","Mar","Apr","May","Jun",
                      "Jul","Aug","Sep","Oct","Nov","Dec"];
+
+const DURATIONS = [
+  { label: "3 months", value: 3 },
+  { label: "6 months", value: 6 },
+  { label: "12 months", value: 12 },
+];
 
 function shortMonth(ym) {
   const [, m] = ym.split("-");
@@ -9,11 +16,23 @@ function shortMonth(ym) {
   return MONTH_NAMES[idx] || ym;
 }
 
+// Coerce a possibly missing/malformed numeric value to a safe number.
+function toNumber(n) {
+  const v = Number(n || 0);
+  return Number.isFinite(v) ? v : 0;
+}
+
 function formatKes(n) {
-  if (!n || n <= 0) return "0";
-  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1).replace(/\.0$/, "") + "M";
-  if (n >= 1_000) return Math.round(n / 1_000) + "k";
-  return String(Math.round(n));
+  const v = toNumber(n);
+  if (!v) return "0";
+  if (v >= 1_000_000) return (v / 1_000_000).toFixed(1).replace(/\.0$/, "") + "M";
+  if (v >= 1_000) return Math.round(v / 1_000) + "k";
+  return String(Math.round(v));
+}
+
+function formatKesFull(n) {
+  const v = toNumber(n);
+  return "KES " + v.toLocaleString("en-US", { maximumFractionDigits: 0 });
 }
 
 function niceMax(raw) {
@@ -29,19 +48,60 @@ function niceMax(raw) {
 }
 
 export default function PropertyPerformanceChart({ history = [] }) {
+  const svgRef = useRef(null);
+  const tooltipRef = useRef(null);
+  const [months, setMonths] = useState(6);
+  const [tip, setTip] = useState(null);
+
+  // Reposition the viewport-fixed tooltip whenever its content changes so it
+  // can never be clipped by the chart container.
+  useEffect(() => {
+    if (!tip) return;
+    const el = tooltipRef.current;
+    if (!el) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const { width, height } = el.getBoundingClientRect();
+    let left = tip.clientX - width / 2;
+    left = Math.min(Math.max(left, 8), vw - width - 8);
+    let top = tip.clientY - height - 12;
+    top = Math.min(Math.max(top, 8), vh - height - 8);
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+  }, [tip]);
+
   if (!history || history.length === 0) {
     return <div className="perf-empty">No rent history yet</div>;
   }
 
   const allZero = history.every(
-    (h) => (h.expected || 0) === 0 && (h.collected || 0) === 0
+    (h) => toNumber(h.expected) === 0 && toNumber(h.collected) === 0
   );
   if (allZero) {
     return <div className="perf-empty">No rent history yet</div>;
   }
 
+  // The backend returns six rolling months, newest last. Honor the requested
+  // window by taking the most recent `months` entries. A 12-month request can
+  // only show what exists — never invent history.
+  const windowSize = Math.min(months, history.length);
+  const displayHistory = history.slice(-windowSize);
+  const limited = months > history.length;
+
+  // Period-level totals over the displayed window.
+  let totalExpected = 0;
+  let totalCollected = 0;
+  displayHistory.forEach((h) => {
+    totalExpected += toNumber(h.expected);
+    totalCollected += toNumber(h.collected);
+  });
+  const collectionRate = totalExpected > 0
+    ? (totalCollected / totalExpected) * 100
+    : null;
+  const collectionGap = totalExpected - totalCollected;
+
   const maxVal = Math.max(
-    ...history.flatMap((h) => [h.expected || 0, h.collected || 0])
+    ...displayHistory.flatMap((h) => [toNumber(h.expected), toNumber(h.collected)])
   );
   const yMax = niceMax(maxVal);
   const tickCount = 4;
@@ -57,17 +117,86 @@ export default function PropertyPerformanceChart({ history = [] }) {
   const PAD_B = 24;
   const plotW = W - PAD_L - PAD_R;
   const plotH = H - PAD_T - PAD_B;
-  const colW = plotW / history.length;
+  const colW = plotW / displayHistory.length;
 
-  const points = history.map((h, i) => {
+  const points = displayHistory.map((h, i) => {
     const cx = PAD_L + colW * i + colW / 2;
-    const y = PAD_T + plotH - ((h.collected || 0) / yMax) * plotH;
-    return { cx, y, value: h.collected || 0 };
+    const y = PAD_T + plotH - (toNumber(h.collected) / yMax) * plotH;
+    return { cx, y, value: toNumber(h.collected) };
   });
   const polylinePoints = points.map((p) => `${p.cx},${p.y}`).join(" ");
 
+  const showTip = (index, clientX, clientY) => {
+    const h = displayHistory[index];
+    const expected = toNumber(h.expected);
+    const collected = toNumber(h.collected);
+    setTip({
+      index,
+      clientX,
+      clientY,
+      month: h.month,
+      expected,
+      collected,
+      variance: expected - collected,
+    });
+  };
+
+  const hideTip = () => setTip(null);
+
   return (
     <div className="perf-chart">
+      {/* ─── Summary ribbon ─── */}
+      <div className="perf-ribbon">
+        <div className="perf-metric">
+          <span className="perf-metric-value">
+            {collectionRate === null ? "—" : collectionRate.toFixed(1)}%
+          </span>
+          <span className="perf-metric-label">Collection Rate</span>
+          <span className="perf-metric-sub">period: collected ÷ expected</span>
+        </div>
+        <div className="perf-metric">
+          <span className={`perf-metric-value perf-gap-value${
+            collectionGap > 0 ? " perf-gap-positive" :
+            collectionGap < 0 ? " perf-gap-negative" : ""
+          }`}>
+            {formatKesFull(collectionGap)}
+          </span>
+          <span className="perf-metric-label">Collection Gap</span>
+          <span className="perf-metric-sub">expected − collected</span>
+        </div>
+        <div className="perf-metric">
+          <span className="perf-metric-value">{displayHistory.length}</span>
+          <span className="perf-metric-label">Months Tracked</span>
+          <span className="perf-metric-sub">in this window</span>
+        </div>
+      </div>
+
+      {/* ─── Duration selector ─── */}
+      <div className="perf-duration">
+        <span className="perf-duration-label">Period</span>
+        <div className="duration-group" role="radiogroup" aria-label="History window">
+          {DURATIONS.map((d) => (
+            <button
+              key={d.value}
+              type="button"
+              role="menuitemradio"
+              aria-checked={months === d.value}
+              aria-keyshortcuts="Enter"
+              className={`duration-btn${months === d.value ? " duration-btn-active" : ""}`}
+              onClick={() => setMonths(d.value)}
+            >
+              {d.label}
+            </button>
+          ))}
+        </div>
+        {limited && (
+          <p className="perf-note">
+            Only {history.length} months of rent history are available from the
+            backend; this view shows all available months.
+          </p>
+        )}
+      </div>
+
       <div className="perf-legend">
         <span className="perf-legend-item">
           <span className="perf-legend-swatch perf-legend-bar" /> Expected
@@ -75,13 +204,20 @@ export default function PropertyPerformanceChart({ history = [] }) {
         <span className="perf-legend-item">
           <span className="perf-legend-swatch perf-legend-line" /> Collected
         </span>
+        {displayHistory.some((h) => toNumber(h.collected) < toNumber(h.expected)) ? (
+          <span className="perf-legend-item">
+            <span className="perf-legend-swatch perf-legend-gap" /> Variance gap
+          </span>
+        ) : null}
       </div>
+
       <svg
+        ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="xMidYMid meet"
         className="perf-svg"
         role="img"
-        aria-label="Property performance — 6-month rent expected vs collected"
+        aria-label={`Property performance — expected vs collected rent (${displayHistory.length} months)`}
       >
         <defs>
           <linearGradient id="barBlue" x1="0" y1="0" x2="0" y2="1">
@@ -89,6 +225,7 @@ export default function PropertyPerformanceChart({ history = [] }) {
             <stop offset="100%" stopColor="#93c5fd" stopOpacity="0.30" />
           </linearGradient>
         </defs>
+
         {ticks.map((t, i) => {
           const y = PAD_T + plotH - (t / yMax) * plotH;
           return (
@@ -107,19 +244,45 @@ export default function PropertyPerformanceChart({ history = [] }) {
           );
         })}
 
-        {history.map((h, i) => {
+        {displayHistory.map((h, i) => {
+          const expected = toNumber(h.expected);
+          const collected = toNumber(h.collected);
           const barW = colW * 0.55;
           const x = PAD_L + colW * i + (colW - barW) / 2;
-          const barH = ((h.expected || 0) / yMax) * plotH;
+          const barH = (expected / yMax) * plotH;
           const y = PAD_T + plotH - barH;
           return (
             <rect
               key={`bar-${i}`}
               x={x} y={y} width={barW} height={Math.max(barH, 0)}
               fill="url(#barBlue)" rx="3"
+              tabIndex={0}
+              role="button"
+              aria-label={`${shortMonth(h.month)} — expected ${formatKes(expected)}, collected ${formatKes(collected)}`}
+              onMouseEnter={() => showTip(i, null, null)}
+              onFocus={() => showTip(i, null, null)}
+              onMouseLeave={hideTip}
+              onBlur={hideTip}
             >
-              <title>{`${shortMonth(h.month)}: KES ${Math.round(h.expected || 0).toLocaleString()}`}</title>
+              <title>{`${shortMonth(h.month)}: KES ${Math.round(expected).toLocaleString()} expected`}</title>
             </rect>
+          );
+        })}
+
+        {/* Subtle variance gap markers: expected − collected, where below target */}
+        {displayHistory.map((h, i) => {
+          const expected = toNumber(h.expected);
+          const collected = toNumber(h.collected);
+          if (collected >= expected) return null;
+          const cx = PAD_L + colW * i + colW / 2;
+          const yTop = PAD_T + plotH - (expected / yMax) * plotH;
+          return (
+            <line
+              key={`gap-${i}`}
+              x1={cx} y1={points[i].y} x2={cx} y2={yTop}
+              stroke="#d97706" strokeOpacity="0.4" strokeWidth="1.5"
+              strokeDasharray="4,3" pointerEvents="none"
+            />
           );
         })}
 
@@ -138,12 +301,22 @@ export default function PropertyPerformanceChart({ history = [] }) {
           <circle
             key={`pt-${i}`} cx={p.cx} cy={p.y} r="3"
             fill="#16a34a"
+            tabIndex={0}
+            role="button"
+            aria-label={`${shortMonth(displayHistory[i].month)} — collected ${formatKes(p.value)}`}
+            onMouseEnter={(e) => showTip(i, e.clientX, e.clientY)}
+            onFocus={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              showTip(i, rect.left + rect.width / 2, rect.top + rect.height / 2);
+            }}
+            onMouseLeave={hideTip}
+            onBlur={hideTip}
           >
-            <title>{`${shortMonth(history[i].month)}: KES ${Math.round(p.value).toLocaleString()}`}</title>
+            <title>{`${shortMonth(displayHistory[i].month)}: KES ${Math.round(p.value).toLocaleString()}`}</title>
           </circle>
         ))}
 
-        {history.map((h, i) => {
+        {displayHistory.map((h, i) => {
           const cx = PAD_L + colW * i + colW / 2;
           return (
             <text
@@ -156,6 +329,72 @@ export default function PropertyPerformanceChart({ history = [] }) {
           );
         })}
       </svg>
+
+      {/* ─── Custom tooltip ─── */}
+      {tip && (
+        <div ref={tooltipRef} className="perf-tooltip" role="tooltip" aria-live="polite">
+          <div className="perf-tooltip-month">{shortMonth(tip.month)}</div>
+          <div className="perf-tooltip-divider" />
+          <div className="perf-tooltip-row">
+            <span className="perf-tooltip-label">Expected</span>
+            <span className="perf-tooltip-value">{formatKesFull(tip.expected)}</span>
+          </div>
+          <div className="perf-tooltip-row">
+            <span className="perf-tooltip-label">Collected</span>
+            <span className="perf-tooltip-value">{formatKesFull(tip.collected)}</span>
+          </div>
+          <div className="perf-tooltip-row perf-tooltip-row--variance">
+            <span className="perf-tooltip-label">Variance</span>
+            <span className={`perf-tooltip-value${
+              tip.variance > 0 ? " perf-tooltip-value--gap" :
+              tip.variance < 0 ? " perf-tooltip-value--over" : ""
+            }`}>
+              {formatKesFull(tip.variance)}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* ─── Month-by-month variance table ─── */}
+      <div className="perf-table-section">
+        <div className="perf-table-wrapper">
+          <table className="perf-table" aria-label="Monthly rent expected vs collected">
+            <thead>
+              <tr>
+                <th scope="col">Month</th>
+                <th scope="col">Expected</th>
+                <th scope="col">Collected</th>
+                <th scope="col">Variance</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {displayHistory.map((h) => {
+                const expected = toNumber(h.expected);
+                const collected = toNumber(h.collected);
+                const variance = expected - collected;
+                const status =
+                  variance === 0 ? "On target" :
+                  variance > 0 ? "Below target" : "Over target · unusual";
+                return (
+                  <tr key={h.month}>
+                    <td className="perf-table-month">{shortMonth(h.month)}</td>
+                    <td className="perf-table-value">{formatKesFull(expected)}</td>
+                    <td className="perf-table-value">{formatKesFull(collected)}</td>
+                    <td className={`perf-table-variance${
+                      variance > 0 ? " perf-table-variance--gap" :
+                      variance < 0 ? " perf-table-variance--over" : ""
+                    }`}>
+                      {formatKesFull(variance)}
+                    </td>
+                    <td className="perf-table-status">{status}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 }

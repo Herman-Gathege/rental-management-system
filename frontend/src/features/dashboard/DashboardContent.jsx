@@ -130,12 +130,18 @@ export default function DashboardContent({ roleLabel }) {
   return (
     <div className="p-6">
       <SEO title="Dashboard · AlphaOne" />
-      <h1 className="text-lg font-bold mb-md">Dashboard</h1>
-      <p className="text-muted">Welcome, <span className="company-blue text-bold">{greeting}</span> 👋</p>
-
-      <div className="text-muted mb-md">
-        Viewing: {activeProperty ? activeProperty.name : "All Properties"}
-      </div>
+      <header className="dash-header">
+        <div className="dash-branding">
+          <h1 className="dash-title">Dashboard</h1>
+          <p className="dash-greeting">Welcome, <span className="dash-greeting-name">{greeting}</span></p>
+        </div>
+        <div className="dash-selector">
+          <span className="dash-selector-label">Viewing:</span>{" "}
+          <span className="dash-selector-value">
+            {activeProperty ? activeProperty.name : "All Properties"}
+          </span>
+        </div>
+      </header>
 
       {loading && <div className="dash-panel">Loading your dashboard…</div>}
 
@@ -149,7 +155,19 @@ export default function DashboardContent({ roleLabel }) {
         <>
           {/* ─── KPI ROW ─── */}
           <div className="kpi-grid mb-md">
-            <div className="kpi-card kpi-card-primary">
+            {/* Outstanding Rent — primary KPI, action-first */}
+            <div className="kpi-card kpi-card-outstanding">
+              <div className="kpi-icon"><FiAlertCircle size={18} aria-hidden="true" /></div>
+              <div className="kpi-label">Outstanding</div>
+              <div className="kpi-value">{money(summary.outstanding_balance)}</div>
+              <div className="kpi-sub">
+                {summary.overdue_charges} overdue charge
+                {summary.overdue_charges === 1 ? "" : "s"}
+              </div>
+            </div>
+
+            {/* Occupancy — quiet, informational */}
+            <div className="kpi-card kpi-card-quiet">
               <div className="kpi-icon"><FiHome size={18} aria-hidden="true" /></div>
               <div className="kpi-label">Occupancy Rate</div>
               <div className="kpi-value">{occRate}%</div>
@@ -158,6 +176,7 @@ export default function DashboardContent({ roleLabel }) {
               </div>
             </div>
 
+            {/* Rent Collected — green, semantic */}
             <div className="kpi-card kpi-card-green">
               <div className="kpi-icon"><FiTrendingUp size={18} aria-hidden="true" /></div>
               <div className="kpi-label">Rent Collected · This Month</div>
@@ -169,17 +188,8 @@ export default function DashboardContent({ roleLabel }) {
               </div>
             </div>
 
-            <div className="kpi-card kpi-card-amber">
-              <div className="kpi-icon"><FiAlertCircle size={18} aria-hidden="true" /></div>
-              <div className="kpi-label">Outstanding</div>
-              <div className="kpi-value">{money(summary.outstanding_balance)}</div>
-              <div className="kpi-sub">
-                {summary.overdue_charges} overdue charge
-                {summary.overdue_charges === 1 ? "" : "s"}
-              </div>
-            </div>
-
-            <div className="kpi-card kpi-card-violet">
+            {/* Vacant Units — quiet, informational */}
+            <div className="kpi-card kpi-card-quiet">
               <div className="kpi-icon"><FiKey size={18} aria-hidden="true" /></div>
               <div className="kpi-label">Vacant Units</div>
               <div className="kpi-value">{summary.vacant_units}</div>
@@ -187,10 +197,10 @@ export default function DashboardContent({ roleLabel }) {
             </div>
           </div>
 
-          {/* ─── PANEL PAIR: Outstanding Rent + Recent Payments ─── */}
+          {/* ─── PANELS: Outstanding Rent (primary) + Recent Payments (secondary) ─── */}
           <div className="dashboard-bottom-grid mb-md">
-            {/* LEFT: Outstanding Rent */}
-            <div className="dash-panel">
+            {/* LEFT: Outstanding Rent — primary actionable panel */}
+            <div className="dash-panel dash-panel--primary">
               <div className="dash-panel-header">
                 <h2 className="dash-panel-title">
                   <FiAlertCircle size={16} className="panel-title-icon panel-title-amber" aria-hidden="true" />
@@ -254,14 +264,14 @@ export default function DashboardContent({ roleLabel }) {
               )}
             </div>
 
-            {/* RIGHT: Recent Payments */}
-            <div className="dash-panel">
+            {/* RIGHT: Recent Payments — secondary */}
+            <div className="dash-panel dash-panel--secondary">
               <div className="dash-panel-header">
                 <h2 className="dash-panel-title">
-                  <FiCheckCircle size={16} className="panel-title-icon panel-title-green" aria-hidden="true" />
+                  <FiCheckCircle size={16} className="panel-title-icon panel-title-muted" aria-hidden="true" />
                   Recent Payments
                 </h2>
-                <Link to={paymentsPath} className="btn-link">
+                <Link to={paymentsPath} className="btn-link btn-link--quiet">
                   View all <FiArrowRight size={14} aria-hidden="true" />
                 </Link>
               </div>
@@ -285,10 +295,11 @@ export default function DashboardContent({ roleLabel }) {
             </div>
           </div>
 
-          {/* ─── Property Performance CHART ─── */}
-          <div className="dash-panel mb-md">
+          {/* ─── Property Performance CHART (supporting mini-report) ─── */}
+          <div className="dash-panel dash-panel--report mb-md">
             <div className="dash-panel-header">
               <h2 className="dash-panel-title">Property Performance</h2>
+              <p className="dash-panel-sub">Expected vs collected rent over the selected window.</p>
             </div>
             <PropertyPerformanceChart history={summary.monthly_rent_history} />
           </div>
