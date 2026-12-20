@@ -48,6 +48,13 @@ export default function CreateLease() {
     service_charge_deposit: "",
   });
 
+  // D14.3: monthly recurring utility charges (blank = not charged)
+  const [waterPerUnitRate, setWaterPerUnitRate] = useState("");
+  const [waterPrevReading, setWaterPrevReading] = useState("");
+  const [garbageMonthly, setGarbageMonthly] = useState("");
+  const [electricityMonthly, setElectricityMonthly] = useState("");
+  const [serviceChargeMonthly, setServiceChargeMonthly] = useState("");
+
   // Optional signed lease PDF — uploaded after the lease is created
   const [signedLeaseFile, setSignedLeaseFile] = useState(null);
 
@@ -140,6 +147,26 @@ export default function CreateLease() {
     return "";
   };
 
+  // D14.3: validate monthly recurring utility charges.
+  const utilityError = () => {
+    const rate = toNum(waterPerUnitRate);
+    const prev = toNum(waterPrevReading);
+    if ((rate !== null && rate < 0) || (prev !== null && prev < 0)) {
+      return "Water rate and reading can't be negative.";
+    }
+    if ((rate > 0) !== (prev > 0) && (rate || prev)) {
+      return "Water needs both a per-unit rate and a starting reading, or leave both blank.";
+    }
+    for (const [label, v] of [
+      ["Garbage", toNum(garbageMonthly)],
+      ["Electricity", toNum(electricityMonthly)],
+      ["Service charge", toNum(serviceChargeMonthly)],
+    ]) {
+      if (v !== null && (Number.isNaN(v) || v < 0)) return `${label} can't be negative.`;
+    }
+    return "";
+  };
+
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
@@ -189,6 +216,11 @@ export default function CreateLease() {
       setError(depositMsg);
       return;
     }
+    const utilMsg = utilityError();
+    if (utilMsg) {
+      setError(utilMsg);
+      return;
+    }
     setSubmitting(true);
 
     try {
@@ -215,6 +247,13 @@ export default function CreateLease() {
         const v = toNum(form[d.field]);
         if (v && v > 0) payload[d.field] = v;
       });
+
+      // D14.3: send monthly recurring utility charges (blank = not charged).
+      if (waterPerUnitRate) payload.water_per_unit_rate = parseFloat(waterPerUnitRate);
+      if (waterPrevReading) payload.water_previous_reading = parseFloat(waterPrevReading);
+      if (garbageMonthly) payload.garbage_monthly = parseFloat(garbageMonthly);
+      if (electricityMonthly) payload.electricity_monthly = parseFloat(electricityMonthly);
+      if (serviceChargeMonthly) payload.service_charge_monthly = parseFloat(serviceChargeMonthly);
 
       // Step 1: create the lease
       const lease = await createLease(payload);
@@ -409,6 +448,93 @@ export default function CreateLease() {
             )}
           </div>
         )}
+
+        {/* ─── Monthly recurring charges (D14.3) ─── */}
+        <div className="card mb-md">
+          <h3 className="text-bold mb-sm">Monthly Recurring Charges</h3>
+          <p className="text-muted text-sm mb-md">
+            Optional monthly charges added to every generated bill. Water is
+            billed by meter reading difference × rate; the others are flat.
+          </p>
+
+          {/* Water */}
+          <div className="form-group mb-md">
+            <label className="text-sm text-bold">Water billing</label>
+            <p className="text-muted text-sm mb-sm">
+              Enter the per-unit rate and the starting meter reading. Leave
+              rate blank if this lease does not bill water.
+            </p>
+            <div className="grid-2 gap-sm">
+              <div>
+                <label className="text-sm">Per-unit rate (KES)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  className="input"
+                  placeholder="e.g. 100"
+                  value={waterPerUnitRate}
+                  onChange={(e) => setWaterPerUnitRate(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="text-sm">Starting meter reading</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  className="input"
+                  placeholder="e.g. 10"
+                  value={waterPrevReading}
+                  onChange={(e) => setWaterPrevReading(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Flat charges — 3 inputs in one row */}
+          <div className="form-group">
+            <label className="text-sm text-bold mb-sm">Other monthly charges</label>
+            <div className="grid-3 gap-sm">
+              <div>
+                <label className="text-sm">Garbage (KES)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  className="input"
+                  placeholder="Optional"
+                  value={garbageMonthly}
+                  onChange={(e) => setGarbageMonthly(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="text-sm">Electricity (KES)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  className="input"
+                  placeholder="Optional"
+                  value={electricityMonthly}
+                  onChange={(e) => setElectricityMonthly(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="text-sm">Service charge (KES)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  className="input"
+                  placeholder="Optional"
+                  value={serviceChargeMonthly}
+                  onChange={(e) => setServiceChargeMonthly(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
 
         <div className="form-group">
           <label htmlFor="billing_day">Billing Day (day of month)</label>

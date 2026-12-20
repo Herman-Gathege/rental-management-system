@@ -147,6 +147,14 @@ def enrich_lease(lease, db):
         # Bundle 3: optional deposits on this lease + what the property offers.
         **lease_deposit_fields(lease),
         "deposit_settings": property_deposit_settings(prop) if prop else {},
+        # D14.3: utility billing fields.
+        "water_per_unit_rate": float(lease.water_per_unit_rate) if lease.water_per_unit_rate is not None else None,
+        "water_previous_reading": float(lease.water_previous_reading) if lease.water_previous_reading is not None else None,
+        "water_current_reading": float(lease.water_current_reading) if lease.water_current_reading is not None else None,
+        "water_last_read_at": lease.water_last_read_at,
+        "garbage_monthly": float(lease.garbage_monthly) if lease.garbage_monthly is not None else None,
+        "electricity_monthly": float(lease.electricity_monthly) if lease.electricity_monthly is not None else None,
+        "service_charge_monthly": float(lease.service_charge_monthly) if lease.service_charge_monthly is not None else None,
     }
 
 
@@ -221,7 +229,14 @@ def create_lease(
         signed_on_behalf_of=payload.signed_on_behalf_of,
         status="active",
         custom_fields=payload.custom_fields or [],
-        
+        # D14.3: utility billing fields (blank = not charged).
+        water_per_unit_rate=payload.water_per_unit_rate,
+        water_previous_reading=payload.water_previous_reading,
+        water_current_reading=payload.water_current_reading,
+        water_last_read_at=payload.water_last_read_at,
+        garbage_monthly=payload.garbage_monthly,
+        electricity_monthly=payload.electricity_monthly,
+        service_charge_monthly=payload.service_charge_monthly,
     )
     db.add(lease)
     db.flush()

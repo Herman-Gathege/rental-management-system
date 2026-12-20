@@ -457,6 +457,9 @@ export default function LeaseDetail() {
   const [initiating, setInitiating] = useState(false);
   const [initiatingMoveIn, setInitiatingMoveIn] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
+  const [currentReadingInput, setCurrentReadingInput] = useState("");
+  const [savingReading, setSavingReading] = useState(false);
+  const [currentReadingError, setCurrentReadingError] = useState("");
 
   const fetchLease = async () => {
     try {
@@ -509,6 +512,37 @@ export default function LeaseDetail() {
       alert(err.response?.data?.detail || "Failed to initiate move-out");
     } finally {
       setInitiating(false);
+    }
+  };
+
+  /* Save the current water meter reading on an active lease. */
+  const handleSaveCurrentReading = async () => {
+    setSavingReading(true);
+    setCurrentReadingError("");
+    try {
+      const val = parseFloat(currentReadingInput);
+      if (isNaN(val)) {
+        setCurrentReadingError("Enter a valid number.");
+        return;
+      }
+      if (
+        lease.water_previous_reading != null &&
+        val < lease.water_previous_reading
+      ) {
+        setCurrentReadingError(
+          "Current reading cannot be lower than previous reading."
+        );
+        return;
+      }
+      await updateLease(lease.id, { water_current_reading: val });
+      setCurrentReadingInput("");
+      await fetchLease();
+    } catch (err) {
+      setCurrentReadingError(
+        err?.response?.data?.detail || "Could not save reading."
+      );
+    } finally {
+      setSavingReading(false);
     }
   };
 
@@ -812,6 +846,107 @@ export default function LeaseDetail() {
 
       {/* ─── Deposits (Bundle 3) ─── */}
       <DepositsCard lease={lease} canEdit={canTransfer} onSaved={fetchLease} />
+
+      {/* ─── Monthly Utilities (D14.3) ─── */}
+      <div className="card mb-md">
+        <h3 className="text-bold mb-sm">Monthly Utilities</h3>
+
+        {/* Water meter */}
+        {(
+          lease.water_per_unit_rate ||
+          lease.water_previous_reading != null ||
+          lease.water_current_reading != null
+        ) && (
+          <div className="mb-md">
+            <h4 className="text-bold text-sm mb-sm">Water</h4>
+            <div className="text-sm mb-sm">
+              <div>
+                Rate per unit:{lease.water_per_unit_rate != null
+                  ? ` KES ${lease.water_per_unit_rate}`
+                  : " —"}
+              </div>
+              <div>
+                Previous reading:{lease.water_previous_reading != null
+                  ? ` ${lease.water_previous_reading}`
+                  : " —"}
+              </div>
+              {lease.water_current_reading != null && (
+                <div>
+                  Current reading: {lease.water_current_reading}
+                </div>
+              )}
+              {lease.water_last_read_at && (
+                <div>
+                  Last read:{new Date(lease.water_last_read_at).toLocaleDateString()}
+                </div>
+              )}
+            </div>
+
+            <div className="flex gap-sm items-end">
+              <div style={{ flex: 1 }}>
+                <label className="text-sm">New meter reading</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  className="input"
+                  value={currentReadingInput}
+                  onChange={(e) => setCurrentReadingInput(e.target.value)}
+                  placeholder="Enter current reading"
+                />
+              </div>
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={handleSaveCurrentReading}
+                disabled={savingReading || !currentReadingInput}
+              >
+                {savingReading ? "Saving…" : "Save reading"}
+              </button>
+            </div>
+            {currentReadingError && (
+              <p className="error-text text-sm mt-sm">{currentReadingError}</p>
+            )}
+          </div>
+        )}
+
+        {/* Flat charges */}
+        {(
+          lease.garbage_monthly != null ||
+          lease.electricity_monthly != null ||
+          lease.service_charge_monthly != null
+        ) && (
+          <div>
+            <h4 className="text-bold text-sm mb-sm">Other monthly charges</h4>
+            {lease.garbage_monthly != null && (
+              <div className="text-sm">
+                Garbage: KES {lease.garbage_monthly}
+              </div>
+            )}
+            {lease.electricity_monthly != null && (
+              <div className="text-sm">
+                Electricity: KES {lease.electricity_monthly}
+              </div>
+            )}
+            {lease.service_charge_monthly != null && (
+              <div className="text-sm">
+                Service charge: KES {lease.service_charge_monthly}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Empty state if nothing configured */}
+        {!lease.water_per_unit_rate &&
+          lease.water_previous_reading == null &&
+          lease.water_current_reading == null &&
+          lease.garbage_monthly == null &&
+          lease.electricity_monthly == null &&
+          lease.service_charge_monthly == null && (
+          <p className="text-muted text-sm">
+            No recurring utilities configured on this lease.
+          </p>
+        )}
+      </div>
 
       {/* ─── Transfer action (Bundle 2 — landlord + property manager) ─── */}
       {lease.status === "active" && canTransfer && (

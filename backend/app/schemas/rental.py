@@ -152,6 +152,15 @@ class LeaseCreate(BaseModel):
     electricity_deposit: Optional[float] = None
     service_charge_deposit: Optional[float] = None
 
+    # D14.3: utility billing fields. Blank = not charged for that utility.
+    water_per_unit_rate: Optional[float] = None
+    water_previous_reading: Optional[float] = None
+    water_current_reading: Optional[float] = None
+    water_last_read_at: Optional[date] = None
+    garbage_monthly: Optional[float] = None
+    electricity_monthly: Optional[float] = None
+    service_charge_monthly: Optional[float] = None
+
 
 class LeaseUpdate(BaseModel):
     end_date: Optional[date] = None
@@ -168,6 +177,15 @@ class LeaseUpdate(BaseModel):
     garbage_deposit: Optional[float] = None
     electricity_deposit: Optional[float] = None
     service_charge_deposit: Optional[float] = None
+
+    # D14.3: utility billing fields.
+    water_per_unit_rate: Optional[float] = None
+    water_previous_reading: Optional[float] = None
+    water_current_reading: Optional[float] = None
+    water_last_read_at: Optional[date] = None
+    garbage_monthly: Optional[float] = None
+    electricity_monthly: Optional[float] = None
+    service_charge_monthly: Optional[float] = None
 
 
 class LeaseOut(BaseModel):
