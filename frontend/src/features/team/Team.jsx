@@ -63,29 +63,6 @@ export default function Team() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, roleFilter]);
 
-  const handleInvite = async (e) => {
-    e.preventDefault();
-    setError("");
-    setInviting(true);
-
-    try {
-      const data = await inviteUser(inviteEmail, invitePhone, inviteRole);
-      setSuccess(data.message);
-      setInviteEmail("");
-      setInvitePhone("");
-      await fetchData();
-      setTimeout(() => setSuccess(""), 4000);
-    } catch (err) {
-      setError(err.response?.data?.detail || "Failed to send invitation");
-    } finally {
-      setInviting(false);
-    }
-  };
-
-  if (loading) return <p>Loading team...</p>;
-
-  const pending = invitations.filter((i) => i.status === "pending");
-
   const roleOptions = useMemo(() => {
     const set = new Set();
     members.forEach((m) => {
@@ -108,6 +85,29 @@ export default function Team() {
         .some(v => v != null && String(v).toLowerCase().includes(q))
     );
   }, [filteredByRole, search]);
+
+  if (loading) return <p>Loading team...</p>;
+
+  const pending = invitations.filter((i) => i.status === "pending");
+
+  const handleInvite = async (e) => {
+    e.preventDefault();
+    setError("");
+    setInviting(true);
+
+    try {
+      const data = await inviteUser(inviteEmail, invitePhone, inviteRole);
+      setSuccess(data.message);
+      setInviteEmail("");
+      setInvitePhone("");
+      await fetchData();
+      setTimeout(() => setSuccess(""), 4000);
+    } catch (err) {
+      setError(err.response?.data?.detail || "Failed to send invitation");
+    } finally {
+      setInviting(false);
+    }
+  };
 
   const totalPages = Math.ceil(filtered.length / PER_PAGE);
   const paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);

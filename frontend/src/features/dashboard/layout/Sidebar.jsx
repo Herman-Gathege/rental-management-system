@@ -86,21 +86,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
   }, [location.pathname]);
 
   if (!user) return null;
-  console.group("===== Sidebar Debug =====");
-  console.log("User:", user);
-  console.log("Role:", user.role);
-
-  // Unknown role falls back to the most-restricted menu (tenant) rather than
-  // exposing management links.
   const navigation = NAV_BY_ROLE[user.role] || tenantNavigation;
-
-  console.log("Navigation array:", navigation);
-  console.log(
-    "Navigation labels:",
-    navigation.map((item) => item.label),
-  );
-  console.log("Navigation count:", navigation.length);
-  console.groupEnd();
 
   const linkClass = ({ isActive }) =>
     `sidebar-link ${isActive ? "active" : ""}`;
