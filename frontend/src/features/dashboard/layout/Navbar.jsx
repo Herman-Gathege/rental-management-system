@@ -227,7 +227,7 @@ export default function Navbar({ mobileOpen, onMobileMenuClick }) {
             {/* Sign out — pinned at bottom */}
             <button
               type="button"
-              className="dropdown-item"
+              className="dropdown-item btn btn-primary"
               role="menuitem"
               onClick={() => {
                 setOpen(false);
