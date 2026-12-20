@@ -267,7 +267,7 @@
 .dropdown {
   position: absolute;
   top: 52px;
-  right: 0;
+  right: 10px;
 
   display: flex;              /* ADD THIS */
   flex-direction: column;     /* ADD THIS */
