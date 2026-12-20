@@ -8,7 +8,8 @@ import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
 import EditPaymentModal from "./EditPaymentModal";
 import SEO from "../../components/SEO";
-import { FiX, FiEdit2 } from "react-icons/fi";
+import { FiEdit2 } from "react-icons/fi";
+import SearchBar from "../../components/ui/SearchBar";
 
 const PER_PAGE = 25;
 
@@ -108,25 +109,12 @@ export default function Payments() {
       {error && <div className="error-text">{error}</div>}
       {success && <div className="success-banner">{success}</div>}
 
-      <div className="search-field-with-clear" style={{ marginBottom: 8 }}>
-        <input
-          className="input"
-          type="search"
-          placeholder="Search tenant, method, reference…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        {search && (
-          <button
-            type="button"
-            className="search-clear-btn"
-            onClick={() => setSearch("")}
-            aria-label="Clear search"
-          >
-            <FiX size={16} />
-          </button>
-        )}
-      </div>
+      <SearchBar
+        placeholder="Search tenant, method, reference…"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        style={{ marginBottom: 12 }}
+      />
 
       {loading ? (
         <p>Loading payments...</p>

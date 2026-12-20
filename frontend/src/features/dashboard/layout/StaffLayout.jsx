@@ -6,18 +6,22 @@
 // shows the right items pointing at real /manager/* routes — replacing the old
 // StaffBottomNav, which linked to dead /staff/* paths.
 
+import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Navbar from "./Navbar";
 import BottomNav from "../../../components/BottomNav";
 
 export default function StaffLayout() {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const toggleMobile = () => setMobileOpen((v) => !v);
+
   return (
     <div className="dashboard-layout">
-      <Sidebar />
+      <Sidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
 
       <div className="dashboard-main">
-        <Navbar />
+        <Navbar mobileOpen={mobileOpen} onMobileMenuClick={toggleMobile} />
         <main className="dashboard-content">
           <Outlet />
         </main>

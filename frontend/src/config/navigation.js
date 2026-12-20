@@ -92,68 +92,119 @@ export const ownerNavigation = [
 ];
 
 /* ================= PROPERTY MANAGER =================
- * Guide Phase 8: Dashboard, Properties, Units, Tenants, Leases.
+ * Organized into collapsible groups matching the admin sidebar rhythm.
  * Paths use /manager/* (matches the StaffLayout mount in AppRoutes).
  */
 export const staffNavigation = [
   { label: "Dashboard", icon: FiHome, path: "/manager/dashboard" },
-  { label: "Notifications", icon: FiBell, path: "/manager/notifications" },
-  { label: "Properties", icon: FiBriefcase, path: "/manager/properties" },
-  { label: "Units", icon: FiLayers, path: "/manager/units" },
-  { label: "Tenants", icon: FiUsers, path: "/manager/tenants" },
-  { label: "Leases", icon: FiFileText, path: "/manager/leases" },
-  { label: "Expenses", icon: FiCreditCard, path: "/manager/expenses" },
-  { label: "Tickets", icon: FiAlertCircle, path: "/manager/tickets" },
-  { label: "Profile", icon: FiUser, path: "/manager/profile" },
+
+  {
+    label: "Portfolio",
+    icon: FiBriefcase,
+    children: [
+      { label: "Properties", path: "/manager/properties" },
+      { label: "Units", path: "/manager/units" },
+      { label: "Tenants", path: "/manager/tenants" },
+      { label: "Leases", path: "/manager/leases" },
+    ],
+  },
+
+  {
+    label: "Operations",
+    icon: FiActivity,
+    children: [
+      { label: "Expenses", path: "/manager/expenses" },
+      { label: "Tickets", path: "/manager/tickets" },
+      { label: "Notifications", path: "/manager/notifications" },
+    ],
+  },
+
+  { label: "Profile", icon: FiUser, path: "/manager/profile", pinned: true },
 ];
 
 /* ================= FINANCE =================
- * Guide Phase 8: Dashboard, Billing, Payments, Finance.
+ * Organized into collapsible groups matching the admin sidebar rhythm.
+ * Kept distinct from the owner "Money" label (see navigation.test.js).
  * Paths use /finance/* (matches the finance mount in AppRoutes).
- * Distinct icons per menu (was all FiDollarSign): Billing=invoices,
- * Payments=money in, Batch Upload=upload, Finance=analytics.
- *
- * Sprint 7 cleanup Batch 3: "Payment Review" for the reconciliation
- * queue. Placed right after Batch Upload since that's where flagged
- * items originate. FiAlertCircle picks up on the "needs attention"
- * feel (same icon Tickets uses in every other role).
  */
 export const financeNavigation = [
   { label: "Dashboard", icon: FiHome, path: "/finance" },
-  { label: "Notifications", icon: FiBell, path: "/finance/notifications" },
-  { label: "Billing", icon: FiFileText, path: "/finance/billing" },
-  { label: "Payments", icon: FiDollarSign, path: "/finance/payments" },
-  { label: "Batch Upload", icon: FiUploadCloud, path: "/finance/payments/batch" },
-  { label: "Payment Review", icon: FiAlertCircle, path: "/finance/payments/reconciliation" },
-  { label: "Expenses", icon: FiCreditCard, path: "/finance/expenses" },
-  { label: "Reports", icon: FiBarChart2, path: "/finance/reports" },
-  { label: "Tickets", icon: FiAlertCircle, path: "/finance/tickets" },
-  { label: "Finance", icon: FiBarChart2, path: "/finance/finance" },
-  { label: "Profile", icon: FiUser, path: "/finance/profile" },
+
+  {
+    label: "Collections",
+    icon: FiDollarSign,
+    children: [
+      { label: "Billing & Charges", path: "/finance/billing" },
+      { label: "Payment History", path: "/finance/payments" },
+      { label: "Batch Upload", path: "/finance/payments/batch" },
+      { label: "Payment Review", path: "/finance/payments/reconciliation" },
+    ],
+  },
+
+  {
+    label: "Accounting",
+    icon: FiBarChart2,
+    children: [
+      { label: "Expenses", path: "/finance/expenses" },
+      { label: "Finance Overview", path: "/finance/finance" },
+      { label: "Reports", path: "/finance/reports" },
+    ],
+  },
+
+  {
+    label: "Operations",
+    icon: FiActivity,
+    children: [
+      { label: "Tickets", path: "/finance/tickets" },
+      { label: "Notifications", path: "/finance/notifications" },
+    ],
+  },
+
+  { label: "Profile", icon: FiUser, path: "/finance/profile", pinned: true },
 ];
 
 /* ================= TENANT =================
- * Guide Phase 8: Dashboard, My Lease, My Payments, My Charges.
- * Lease Checklist (Sprint 4.5 spinoff): read-only move-in / move-out
- * inspection records for the tenant.
+ * Organized into collapsible groups matching the admin sidebar rhythm.
  */
 export const tenantNavigation = [
   { label: "Dashboard", icon: FiHome, path: "/tenant" },
-  { label: "Notifications", icon: FiBell, path: "/tenant/notifications" },
-  { label: "My Lease", icon: FiFileText, path: "/tenant/lease" },
-  { label: "Lease Checklist", icon: FiCheckSquare, path: "/tenant/inspections" },
-  { label: "My Payments", icon: FiDollarSign, path: "/tenant/payments" },
-  { label: "My Charges", icon: FiDollarSign, path: "/tenant/charges" },
-  { label: "My Tickets", icon: FiAlertCircle, path: "/tenant/tickets" },
-  { label: "Profile", icon: FiUser, path: "/tenant/profile" },
+
+  {
+    label: "My Home",
+    icon: FiKey,
+    children: [
+      { label: "My Lease", path: "/tenant/lease" },
+      { label: "Lease Checklist", path: "/tenant/inspections" },
+    ],
+  },
+
+  {
+    label: "Billing",
+    icon: FiCreditCard,
+    children: [
+      { label: "My Payments", path: "/tenant/payments" },
+      { label: "My Charges", path: "/tenant/charges" },
+    ],
+  },
+
+  {
+    label: "Support",
+    icon: FiActivity,
+    children: [
+      { label: "My Tickets", path: "/tenant/tickets" },
+      { label: "Notifications", path: "/tenant/notifications" },
+    ],
+  },
+
+  { label: "Profile", icon: FiUser, path: "/tenant/profile", pinned: true },
 ];
 
 /* ================= SYSTEM / SUPER ADMIN ================= */
 export const superAdminNavigation = [
   { label: "Dashboard", icon: FiHome, path: "/super-admin/dashboard" },
-  { label: "Notifications", icon: FiBell, path: "/super-admin/notifications" },
   { label: "Organizations", icon: FiUsers, path: "/super-admin/organizations" },
-  { label: "Profile", icon: FiUser, path: "/super-admin/profile" },
+  { label: "Notifications", icon: FiBell, path: "/super-admin/notifications" },
+  { label: "Profile", icon: FiUser, path: "/super-admin/profile", pinned: true },
 ];
 
 /* ================= MOBILE BOTTOM NAV =================

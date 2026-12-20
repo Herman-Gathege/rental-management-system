@@ -9,7 +9,7 @@ import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
 import EditChargeModal from "./EditChargeModal";
 import SEO from "../../components/SEO";
-import { FiX } from "react-icons/fi";
+import SearchBar from "../../components/ui/SearchBar";
 
 const money = (n) => Number(n || 0).toLocaleString();
 
@@ -192,25 +192,11 @@ export default function Billing() {
           <option value="overdue">Overdue</option>
         </select>
 
-        <div className="search-field-with-clear">
-          <input
-            className="input"
-            type="search"
-            placeholder="Search tenant, property, unit, status…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button
-              type="button"
-              className="search-clear-btn"
-              onClick={() => setSearch("")}
-              aria-label="Clear search"
-            >
-              <FiX size={16} />
-            </button>
-          )}
-        </div>
+        <SearchBar
+          placeholder="Search tenant, property, unit, status…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
       </div>
 
       {loading ? (

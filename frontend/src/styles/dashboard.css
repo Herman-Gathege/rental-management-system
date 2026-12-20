@@ -398,9 +398,8 @@ button.sidebar-link {
     box-shadow: 4px 0 24px rgba(0, 0, 0, 0.15);
   }
 
-  /* Optional: if you want to show a mobile toggle button */
   .mobile-sidebar-toggle {
-    display: block; /* You can style a hamburger button */
+    display: inline-flex;
   }
 
   .sidebar-backdrop {

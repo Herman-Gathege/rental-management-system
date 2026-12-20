@@ -1,4 +1,5 @@
 import React from "react";
+import SearchBar from "../../components/ui/SearchBar";
 
 export default function ReportFilters({
   properties = [],
@@ -78,11 +79,9 @@ export default function ReportFilters({
             Tenant Search
           </label>
 
-          <input
+          <SearchBar
             id="search"
-            type="text"
-            className="input"
-            placeholder="Search tenant..."
+            placeholder="Search tenant…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />

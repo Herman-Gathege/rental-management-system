@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "../../api/client";
 import SuperAdminLayout from "../dashboard/layout/SuperAdminLayout";
+import SearchBar from "../../components/ui/SearchBar";
 
 export default function SuperAdminDashboard() {
   const [orgs, setOrgs] = useState([]);
@@ -112,25 +113,19 @@ export default function SuperAdminDashboard() {
       <h2>Super Admin Portal</h2>
 
       {/* Search */}
-      <div className="flex flex-mobile-col gap-sm mb-md">
-        <input
-          className="input"
-          placeholder="Search organization..."
+      <div className="mb-md">
+        <SearchBar
+          placeholder="Search organization…"
           value={searchTerm}
           onChange={(e) => {
             setSearchTerm(e.target.value);
             setCurrentPage(1);
           }}
-        />
-        <button
-          className="btn btn-secondary btn-sm"
-          onClick={() => {
+          onClear={() => {
             setSearchTerm("");
             setCurrentPage(1);
           }}
-        >
-          Clear Search
-        </button>
+        />
       </div>
 
       {successMessage && (

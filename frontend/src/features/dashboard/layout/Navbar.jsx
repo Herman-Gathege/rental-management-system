@@ -15,12 +15,50 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../../../context/AuthContext";
 import { useProperty } from "../../../context/PropertyContext";
-import { FiMaximize, FiMinimize, FiMenu, FiX } from "react-icons/fi";
+import {
+  FiMaximize,
+  FiMinimize,
+  FiMenu,
+  FiX,
+  FiChevronDown,
+  FiUser,
+  FiSettings,
+  FiLogOut,
+} from "react-icons/fi";
 import { NavLink } from "react-router-dom";
 import PropertySwitcher from "../../../components/PropertySwitcher/PropertySwitcher";
 import TenantPropertySwitcher from "../../../components/PropertySwitcher/TenantPropertySwitcher";
 
-export default function Navbar({ mobileOpen, onMobileMenuClick }) {
+const ROLE_LABELS = {
+  landlord: "Landlord",
+  property_manager: "Property Manager",
+  finance: "Finance",
+  tenant: "Tenant",
+  system: "Super Admin",
+};
+
+const ROLE_PROFILE_PATHS = {
+  landlord: "/owner/profile",
+  property_manager: "/manager/profile",
+  finance: "/finance/profile",
+  tenant: "/tenant/profile",
+  system: "/super-admin/profile",
+};
+
+function getInitials(name, email) {
+  const source = (name || "").trim();
+  if (source) {
+    const parts = source.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    }
+    return source.slice(0, 2).toUpperCase();
+  }
+  const fallback = (email || "U").trim();
+  return fallback.charAt(0).toUpperCase();
+}
+
+export default function Navbar({ mobileOpen = false, onMobileMenuClick }) {
   const { user, logout } = useAuth();
   const { properties } = useProperty();
   const [open, setOpen] = useState(false);
@@ -28,6 +66,7 @@ export default function Navbar({ mobileOpen, onMobileMenuClick }) {
   const [isFullscreen, setIsFullscreen] = useState(
     !!document.fullscreenElement,
   );
+  const avatarRef = useRef(null);
 
   // ----------------------------
   // TIME HANDLING
@@ -46,43 +85,7 @@ export default function Navbar({ mobileOpen, onMobileMenuClick }) {
     return () => document.removeEventListener("fullscreenchange", handler);
   }, []);
 
-  if (!user) return <header className="navbar" />;
-
-  // ----------------------------
-  // NORMALIZE ROLE
-  // ----------------------------
-  const role = user.role?.toLowerCase();
-
-  // Who sees the org property switcher. Landlord + property manager always;
-  // finance only when they actually have assigned properties (strict scoping
-  // means an unassigned finance user has none -> hide rather than show empty).
-  const showOrgSwitcher =
-    role === "landlord" ||
-    role === "property_manager" ||
-    (role === "finance" && (properties?.length || 0) > 0);
-
-  // ----------------------------
-  // USER DISPLAY HELPERS
-  // ----------------------------
-  const displayName = user.full_name || user.email || "User";
-  const avatarLetter = (user.full_name || user.email || "U")
-    .charAt(0)
-    .toUpperCase();
-
-  // Role-aware profile / settings destinations for the avatar menu
-  const ROLE_PROFILE_PATHS = {
-    landlord: "/owner/profile",
-    property_manager: "/manager/profile",
-    finance: "/finance/profile",
-    tenant: "/tenant/profile",
-    system: "/super-admin/profile",
-  };
-  const profilePath = ROLE_PROFILE_PATHS[role];
-  const settingsPath = role === "landlord" ? "/owner/settings" : null;
-
   /* ===== Avatar menu: Esc + outside-click close ===== */
-  const avatarRef = useRef(null);
-
   useEffect(() => {
     if (!open) return;
     const onEsc = (e) => {
@@ -102,6 +105,30 @@ export default function Navbar({ mobileOpen, onMobileMenuClick }) {
     document.addEventListener("mousedown", onDocClick);
     return () => document.removeEventListener("mousedown", onDocClick);
   }, [open]);
+
+  if (!user) return <header className="navbar" />;
+
+  // ----------------------------
+  // NORMALIZE ROLE
+  // ----------------------------
+  const role = user.role?.toLowerCase();
+  const roleLabel = ROLE_LABELS[role] || (user.role ? user.role.replace(/_/g, " ") : "User");
+
+  // Who sees the org property switcher. Landlord + property manager always;
+  // finance only when they actually have assigned properties (strict scoping
+  // means an unassigned finance user has none -> hide rather than show empty).
+  const showOrgSwitcher =
+    role === "landlord" ||
+    role === "property_manager" ||
+    (role === "finance" && (properties?.length || 0) > 0);
+
+  // ----------------------------
+  // USER DISPLAY HELPERS
+  // ----------------------------
+  const displayName = user.full_name || user.email || "User";
+  const avatarInitials = getInitials(user.full_name, user.email);
+  const profilePath = ROLE_PROFILE_PATHS[role];
+  const settingsPath = role === "landlord" ? "/owner/settings" : null;
 
   // ----------------------------
   // FORMATTED TIME
@@ -131,7 +158,7 @@ export default function Navbar({ mobileOpen, onMobileMenuClick }) {
   };
 
   return (
-    <header className="navbar flex justify-between items-center p-md">
+    <header className="navbar flex justify-between items-center">
       {/* LEFT */}
       <div className="flex items-center gap-md">
         <button
@@ -141,15 +168,16 @@ export default function Navbar({ mobileOpen, onMobileMenuClick }) {
           aria-expanded={mobileOpen}
           aria-label={mobileOpen ? "Close menu" : "Open menu"}
         >
-          {mobileOpen ? <FiX size={20} /> : <FiMenu size={20} />}
+          {mobileOpen ? <FiX size={20} aria-hidden="true" /> : <FiMenu size={20} aria-hidden="true" />}
         </button>
         <button
           type="button"
           onClick={toggleFullscreen}
-          className="btn"
+          className="btn-ghost"
           title="Toggle Fullscreen"
+          aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
         >
-          {isFullscreen ? <FiMinimize size={20} /> : <FiMaximize size={20} />}
+          {isFullscreen ? <FiMinimize size={18} aria-hidden="true" /> : <FiMaximize size={18} aria-hidden="true" />}
         </button>
 
         {/* Property Switcher — org properties (landlord / manager / finance) */}
@@ -160,82 +188,95 @@ export default function Navbar({ mobileOpen, onMobileMenuClick }) {
       </div>
 
       {/* CENTER */}
-      <div className="flex flex-col items-center text-sm hidden-mobile gap-md">
-        <span className="text-muted mr-sm">{formattedDate}</span>
+      <div className="flex flex-col items-center text-sm hidden-mobile">
+        <span className="text-muted">{formattedDate}</span>
         <span className="text-bold">{formattedTime}</span>
       </div>
 
       {/* RIGHT */}
-      <div className="relative flex items-center gap-xs" ref={avatarRef}>
-        {/* Avatar */}
-        <div
-          className="avatar cursor-pointer"
-          role="button"
-          tabIndex={0}
+      <div className="relative flex items-center" ref={avatarRef}>
+        <button
+          type="button"
+          className={`avatar-trigger ${open ? "is-open" : ""}`}
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label="Account menu"
           onClick={() => setOpen((o) => !o)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              setOpen((o) => !o);
-            }
-          }}
         >
-          {avatarLetter}
-        </div>
+          <span className="avatar" aria-hidden="true">
+            {avatarInitials}
+          </span>
+          <span className="avatar-trigger-meta hidden-mobile">
+            <span className="avatar-trigger-name">{displayName}</span>
+            <span className="avatar-trigger-role">{roleLabel}</span>
+          </span>
+          <FiChevronDown
+            size={15}
+            className={`avatar-trigger-chevron hidden-mobile ${open ? "is-open" : ""}`}
+            aria-hidden="true"
+          />
+        </button>
 
         {/* DROPDOWN */}
         {open && (
-          <div className="dropdown dropdown-lg">
-            {/* Header: avatar + name + email */}
+          <div className="dropdown avatar-dropdown" role="menu">
+            {/* Header: avatar + name + email + role */}
             <div className="dropdown-header">
-              <div className="avatar avatar-sm">{avatarLetter}</div>
-              <div>
+              <div className="avatar avatar-md" aria-hidden="true">
+                {avatarInitials}
+              </div>
+              <div className="dropdown-user-info">
                 <div className="dropdown-name">{displayName}</div>
-                <div className="dropdown-email">{user.email || ""}</div>
+                {user.email && <div className="dropdown-email">{user.email}</div>}
+                <span className="dropdown-role-badge">{roleLabel}</span>
               </div>
             </div>
 
             <div className="dropdown-divider" />
 
             {/* Menu items — role-aware */}
-            {profilePath && (
-              <NavLink
-                to={profilePath}
-                className="dropdown-item"
-                role="menuitem"
-                onClick={() => setOpen(false)}
-              >
-                Profile
-              </NavLink>
-            )}
-            {settingsPath && (
-              <NavLink
-                to={settingsPath}
-                className="dropdown-item"
-                role="menuitem"
-                onClick={() => setOpen(false)}
-              >
-                Settings
-              </NavLink>
-            )}
+            <div className="dropdown-group">
+              {profilePath && (
+                <NavLink
+                  to={profilePath}
+                  className="dropdown-item"
+                  role="menuitem"
+                  onClick={() => setOpen(false)}
+                >
+                  <FiUser size={16} aria-hidden="true" />
+                  <span>Profile</span>
+                </NavLink>
+              )}
+              {settingsPath && (
+                <NavLink
+                  to={settingsPath}
+                  className="dropdown-item"
+                  role="menuitem"
+                  onClick={() => setOpen(false)}
+                >
+                  <FiSettings size={16} aria-hidden="true" />
+                  <span>Settings</span>
+                </NavLink>
+              )}
+            </div>
 
             <div className="dropdown-divider" />
 
-            {/* Sign out — pinned at bottom */}
-            <button
-              type="button"
-              className="dropdown-item btn btn-primary"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                logout();
-              }}
-            >
-              Sign out
-            </button>
+            {/* Sign out */}
+            <div className="dropdown-group">
+              <button
+                type="button"
+                className="dropdown-item dropdown-item--danger"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  logout();
+                }}
+              >
+                <FiLogOut size={16} aria-hidden="true" />
+                <span>Sign out</span>
+              </button>
+            </div>
           </div>
         )}
       </div>

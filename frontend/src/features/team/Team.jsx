@@ -7,7 +7,7 @@ import {
   getInvitations,
 } from "../../api/organizations";
 // import "./Team.css";
-import { FiX } from "react-icons/fi";
+import SearchBar from "../../components/ui/SearchBar";
 import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
 
@@ -185,25 +185,11 @@ export default function Team() {
             ))}
           </select>
 
-          <div className="search-field-with-clear" style={{ maxWidth: 360 }}>
-            <input
-              className="input"
-              type="search"
-              placeholder="Search name, email, phone, role…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {search && (
-              <button
-                type="button"
-                className="search-clear-btn"
-                onClick={() => setSearch("")}
-                aria-label="Clear search"
-              >
-                <FiX size={16} />
-              </button>
-            )}
-          </div>
+          <SearchBar
+            placeholder="Search name, email, phone, role…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
 
         <div className="text-sm text-muted mb-sm">

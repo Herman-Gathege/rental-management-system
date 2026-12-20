@@ -13,6 +13,7 @@ import { getCharges } from "../../api/charges";
 import { useProperty } from "../../context/PropertyContext";
 import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
+import SearchBar from "../../components/ui/SearchBar";
 
 const money = (n) => Number(n || 0).toLocaleString();
 
@@ -78,12 +79,11 @@ export default function OutstandingRent() {
 
       {error && <div className="error-text">{error}</div>}
 
-      <input
-        className="input"
+      <SearchBar
         placeholder="Search tenant, property, unit, status…"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        style={{ marginBottom: 8, maxWidth: 320 }}
+        style={{ marginBottom: 12 }}
       />
 
       {loading ? (

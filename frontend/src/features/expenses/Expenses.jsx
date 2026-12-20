@@ -12,7 +12,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useProperty } from "../../context/PropertyContext";
 import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
-import { FiX } from "react-icons/fi";
+import SearchBar from "../../components/ui/SearchBar";
 
 const STATUS_FILTERS = ["", "draft", "submitted", "approved", "paid"];
 
@@ -128,25 +128,11 @@ export default function Expenses() {
           <option value="paid">Paid</option>
         </select>
 
-        <div className="search-field-with-clear">
-          <input
-            className="input"
-            type="search"
-            placeholder="Search title, category, vendor…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button
-              type="button"
-              className="search-clear-btn"
-              onClick={() => setSearch("")}
-              aria-label="Clear search"
-            >
-              <FiX size={16} />
-            </button>
-          )}
-        </div>
+        <SearchBar
+          placeholder="Search title, category, vendor…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
       </div>
 
       {loading ? (

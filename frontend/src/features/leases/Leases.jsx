@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { getLeases } from "../../api/leases";
 import { useProperty } from "../../context/PropertyContext";
-import { FiX } from "react-icons/fi";
+import SearchBar from "../../components/ui/SearchBar";
 import SEO from "../../components/SEO";
 import Pagination from "../../components/Pagination";
 
@@ -101,25 +101,11 @@ export default function Leases() {
           ))}
         </select>
 
-        <div className="search-field-with-clear" style={{ maxWidth: 360 }}>
-          <input
-            className="input"
-            type="search"
-            placeholder="Search tenant, unit, property, status…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button
-              type="button"
-              className="search-clear-btn"
-              onClick={() => setSearch("")}
-              aria-label="Clear search"
-            >
-              <FiX size={16} />
-            </button>
-          )}
-        </div>
+        <SearchBar
+          placeholder="Search tenant, unit, property, status…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
       </div>
 
       {loading ? (

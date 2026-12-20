@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getTickets } from "../../api/tickets";
-import { FiX } from "react-icons/fi";
+import SearchBar from "../../components/ui/SearchBar";
 import { useAuth } from "../../context/AuthContext";
 import { useProperty } from "../../context/PropertyContext";
 import Pagination from "../../components/Pagination";
@@ -149,25 +149,11 @@ export default function Tickets() {
           ))}
         </select>
 
-        <div className="search-field-with-clear" style={{ maxWidth: 360 }}>
-          <input
-            className="input"
-            type="search"
-            placeholder="Search title, description, category, tenant…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button
-              type="button"
-              className="search-clear-btn"
-              onClick={() => setSearch("")}
-              aria-label="Clear search"
-            >
-              <FiX size={16} />
-            </button>
-          )}
-        </div>
+        <SearchBar
+          placeholder="Search title, description, category, tenant…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
       </div>
 
       {loading ? (

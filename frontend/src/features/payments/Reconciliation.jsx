@@ -23,7 +23,8 @@ import { getTenants } from "../../api/tenants";
 import { getLeases } from "../../api/leases";
 import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
-import { FiX, FiCheck, FiTrash2 } from "react-icons/fi";
+import { FiCheck, FiTrash2 } from "react-icons/fi";
+import SearchBar from "../../components/ui/SearchBar";
 
 const money = (n) => "KES " + Number(n || 0).toLocaleString();
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-GB") : "—");
@@ -192,25 +193,11 @@ export default function Reconciliation() {
           ))}
         </select>
 
-        <div className="search-field-with-clear">
-          <input
-            className="input"
-            type="search"
-            placeholder="Search tenant, reference, payer…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button
-              type="button"
-              className="search-clear-btn"
-              onClick={() => setSearch("")}
-              aria-label="Clear search"
-            >
-              <FiX size={16} />
-            </button>
-          )}
-        </div>
+        <SearchBar
+          placeholder="Search tenant, reference, payer…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
       </div>
 
       {error && <div className="error-text mt-md">{error}</div>}

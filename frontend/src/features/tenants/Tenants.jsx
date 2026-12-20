@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getTenants } from "../../api/tenants";
 import { Link } from "react-router-dom";
-import { FiX } from "react-icons/fi";
+import SearchBar from "../../components/ui/SearchBar";
 import SEO from "../../components/SEO";
 import Pagination from "../../components/Pagination";
 
@@ -57,25 +57,11 @@ export default function Tenants() {
 
       {/* Search */}
       <div className="filter-search-row">
-        <div className="search-field-with-clear" style={{ maxWidth: 360 }}>
-          <input
-            className="input"
-            type="search"
-            placeholder="Search name, phone, email, ID…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button
-              type="button"
-              className="search-clear-btn"
-              onClick={() => setSearch("")}
-              aria-label="Clear search"
-            >
-              <FiX size={16} />
-            </button>
-          )}
-        </div>
+        <SearchBar
+          placeholder="Search name, phone, email, ID…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
       </div>
 
       {loading ? (
