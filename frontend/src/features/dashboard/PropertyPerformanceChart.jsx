@@ -1,3 +1,5 @@
+// Dec 2026 fix: hovering or tabbing to a bar now positions the tooltip at
+// the bar (it was given no position and landed in the top-left corner).
 import { useEffect, useRef, useState } from "react";
 import { FiTrendingUp } from "react-icons/fi";
 
@@ -259,8 +261,12 @@ export default function PropertyPerformanceChart({ history = [] }) {
               tabIndex={0}
               role="button"
               aria-label={`${shortMonth(h.month)} — expected ${formatKes(expected)}, collected ${formatKes(collected)}`}
-              onMouseEnter={() => showTip(i, null, null)}
-              onFocus={() => showTip(i, null, null)}
+              onMouseEnter={(e) => showTip(i, e.clientX, e.clientY)}
+              onMouseMove={(e) => showTip(i, e.clientX, e.clientY)}
+              onFocus={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                showTip(i, rect.left + rect.width / 2, rect.top);
+              }}
               onMouseLeave={hideTip}
               onBlur={hideTip}
             >

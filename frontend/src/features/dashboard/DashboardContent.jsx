@@ -13,6 +13,13 @@
 //
 // Scopes to the property chosen in the navbar switcher (All = org-wide).
 // Refetches when the selection changes.
+//
+// Dec 2026 fixes:
+//   - Outstanding Rent asks the server for outstanding rent only
+//     (status=outstanding, up to 200 rows) instead of downloading every
+//     charge in the organization and filtering in the browser.
+//   - One row per tenant: their charges are added up into a single total,
+//     biggest debt first, with how many unpaid charges and since when.
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -28,6 +35,45 @@ import SEO from "../../components/SEO";
 // reachable via the "View all" link — this keeps the card compact.
 const RECENT_PAYMENTS_LIMIT = 6;
 
+// Outstanding Rent panel: rows shown, and how many outstanding charges to
+// fetch to build them (the backend allows up to 200 per request). The full
+// list is on the Outstanding Rent page.
+const ARREARS_ROWS = 6;
+const ARREARS_FETCH = 200;
+
+// Group outstanding rent charges into one row per tenant. The charge list
+// comes newest first, so the first charge seen gives the tenant's current
+// unit (after a transfer, that's the new unit).
+function groupArrearsByTenant(charges) {
+  const groups = new Map();
+  for (const c of charges) {
+    const balance = Number(c.balance || 0);
+    if (balance <= 0) continue;
+    const key = `${c.tenant_name || ""}|${c.property_name || ""}`;
+    let g = groups.get(key);
+    if (!g) {
+      g = {
+        key,
+        tenant_name: c.tenant_name,
+        property_name: c.property_name,
+        unit_name: c.unit_name,
+        total: 0,
+        count: 0,
+        oldest_due: c.due_date,
+        overdue: false,
+      };
+      groups.set(key, g);
+    }
+    g.total += balance;
+    g.count += 1;
+    if (c.due_date && (!g.oldest_due || c.due_date < g.oldest_due)) g.oldest_due = c.due_date;
+    if (c.status === "overdue" || (c.due_date && new Date(c.due_date) < new Date(new Date().toDateString()))) {
+      g.overdue = true;
+    }
+  }
+  return [...groups.values()].sort((a, b) => b.total - a.total);
+}
+
 const money = (n) =>
   "KES " + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
 
@@ -40,15 +86,6 @@ const fmtDate = (d) =>
       })
     : "—";
 
-// Map a charge/payment status to a status-pill modifier class.
-const statusClass = (s) => {
-  switch ((s || "").toLowerCase()) {
-    case "paid": return "status-paid";
-    case "overdue": return "status-owed";
-    case "partial": return "status-owed";
-    default: return "status-ok";
-  }
-};
 
 // Where to send "View all" from the Recent Payments preview. The full-history
 // route is different per role even though this component is currently only
@@ -81,7 +118,7 @@ export default function DashboardContent({ roleLabel }) {
         const [s, p, c] = await Promise.all([
           getOwnerSummary(activePropertyId),
           getFinanceRecentPayments(activePropertyId),
-          getCharges(null, null, activePropertyId),
+          getCharges("outstanding", null, activePropertyId, ARREARS_FETCH, 0),
         ]);
         if (!active) return;
         setSummary(s);
@@ -122,10 +159,12 @@ export default function DashboardContent({ roleLabel }) {
   const paymentsPreview = payments.slice(0, RECENT_PAYMENTS_LIMIT);
   const paymentsPath = paymentsHistoryPath(user?.role);
 
-  // Rent arrears = rent charges with a positive balance.
-  const rentArrears = outstandingCharges.filter(
-    (c) => (c.charge_type || "rent") === "rent" && (c.balance || 0) > 0
-  );
+  // One row per tenant, biggest debt first.
+  const arrearsByTenant = groupArrearsByTenant(outstandingCharges);
+  const arrearsPreview = arrearsByTenant.slice(0, ARREARS_ROWS);
+  const arrearsSub = (g) =>
+    `${g.count} unpaid charge${g.count === 1 ? "" : "s"}` +
+    (g.oldest_due ? ` · since ${fmtDate(g.oldest_due)}` : "");
 
   return (
     <div className="p-6">
@@ -210,7 +249,7 @@ export default function DashboardContent({ roleLabel }) {
                   View all <FiArrowRight size={14} aria-hidden="true" />
                 </Link>
               </div>
-              {rentArrears.length === 0 ? (
+              {arrearsPreview.length === 0 ? (
                 <div className="text-muted text-sm">No outstanding rent.</div>
               ) : (
                 <>
@@ -222,19 +261,26 @@ export default function DashboardContent({ roleLabel }) {
                             <tr>
                               <th>Tenant</th>
                               <th>Property / Unit</th>
-                              <th>Balance</th>
+                              <th>Owes</th>
                               <th>Status</th>
                             </tr>
                         </thead>
                         <tbody>
-                          {rentArrears.slice(0, 6).map((c) => (
-                            <tr key={c.id}>
-                              <td>{c.tenant_name || "—"}</td>
+                          {arrearsPreview.map((g) => (
+                            <tr key={g.key}>
                               <td>
-                                {c.property_name || "—"} / {c.unit_name || "—"}
+                                <div>{g.tenant_name || "—"}</div>
+                                <div className="text-sm text-muted">{arrearsSub(g)}</div>
                               </td>
-                              <td>{money(c.balance)}</td>
-                              <td>{c.status}</td>
+                              <td>
+                                {g.property_name || "—"} / {g.unit_name || "—"}
+                              </td>
+                              <td className="text-bold">{money(g.total)}</td>
+                              <td>
+                                <span className={`status-pill ${g.overdue ? "status-owed" : "status-ok"}`}>
+                                  {g.overdue ? "overdue" : "due"}
+                                </span>
+                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -243,18 +289,19 @@ export default function DashboardContent({ roleLabel }) {
                   </div>
                   {/* Mobile cards */}
                   <div className="hidden-desktop">
-                    {rentArrears.slice(0, 6).map((c) => (
-                      <div className="outstanding-card" key={c.id}>
+                    {arrearsPreview.map((g) => (
+                      <div className="outstanding-card" key={g.key}>
                         <div>
-                          <div className="outstanding-card-name">{c.tenant_name || "—"}</div>
+                          <div className="outstanding-card-name">{g.tenant_name || "—"}</div>
                           <div className="outstanding-card-unit">
-                            {c.property_name || "—"} / {c.unit_name || "—"}
+                            {g.property_name || "—"} / {g.unit_name || "—"}
                           </div>
+                          <div className="outstanding-card-unit">{arrearsSub(g)}</div>
                         </div>
                         <div style={{ textAlign: "right" }}>
-                          <div className="outstanding-card-amount">{money(c.balance)}</div>
-                          <span className={`status-pill ${statusClass(c.status)}`}>
-                            {c.status}
+                          <div className="outstanding-card-amount">{money(g.total)}</div>
+                          <span className={`status-pill ${g.overdue ? "status-owed" : "status-ok"}`}>
+                            {g.overdue ? "overdue" : "due"}
                           </span>
                         </div>
                       </div>
