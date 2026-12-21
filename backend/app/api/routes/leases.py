@@ -13,6 +13,12 @@
 #   - update: optional deposits can be changed or cleared (see deposit_service)
 #   - enrich_lease returns the optional deposit fields and the property's
 #     deposit switches, so the edit form knows what to offer
+#
+# Dec 2026 — role scoping (services/access_scope.py):
+#   - list / get: landlord sees the whole org; finance and property managers
+#     only leases in their assigned properties; a tenant only their own.
+#   - create / update / move-in / signed documents: landlord, or a property
+#     manager on an assigned property. Move-out and terminate: landlord only.
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, UploadFile, File
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -45,6 +51,13 @@ from app.services.deposit_service import (
     property_deposit_settings,
 )
 from app.services.expense_service import get_pm_property_ids
+from app.services.access_scope import (
+    lease_visible,
+    visible_lease_ids,
+    require_role,
+    require_lease_write,
+    require_unit_in_scope,
+)
 from app.core.roles import LANDLORD, PROPERTY_MANAGER
 from app.services.messaging import notify_lease_created
 from app.services.s3_service import upload_file
@@ -171,6 +184,9 @@ def create_lease(
     membership = get_user_org(current_user, db)
     org_id = membership.organization_id
 
+    # Dec 2026 role scoping: landlord or property manager only.
+    require_role(membership, LANDLORD, PROPERTY_MANAGER)
+
     # Verify unit belongs to this org
     unit = (
         db.query(Unit)
@@ -183,6 +199,7 @@ def create_lease(
     )
     if not unit:
         raise HTTPException(status_code=404, detail="Unit not found")
+    require_unit_in_scope(db, current_user, membership, unit)
 
     # Verify tenant belongs to this org
     tenant = (
@@ -319,6 +336,13 @@ def list_leases(
         Lease.organization_id == membership.organization_id
     )
 
+    # Dec 2026 role scoping.
+    allowed = visible_lease_ids(db, current_user, membership)
+    if allowed is not None:
+        if not allowed:
+            return []
+        query = query.filter(Lease.id.in_(allowed))
+
     if status:
         query = query.filter(Lease.status == status)
 
@@ -360,6 +384,10 @@ def get_lease(
     if not lease:
         raise HTTPException(status_code=404, detail="Lease not found")
 
+    # Dec 2026 role scoping: outside your scope reads as "not found".
+    if not lease_visible(db, current_user, membership, lease.id):
+        raise HTTPException(status_code=404, detail="Lease not found")
+
     return enrich_lease(lease, db)
 
 
@@ -385,6 +413,9 @@ def update_lease(
 
     if not lease:
         raise HTTPException(status_code=404, detail="Lease not found")
+
+    # Dec 2026 role scoping: landlord, or a property manager on an assigned property.
+    require_lease_write(db, current_user, membership, lease)
 
     if lease.status != "active":
         raise HTTPException(status_code=400, detail="Can only update active leases")
@@ -561,6 +592,9 @@ def initiate_move_in(
     if not lease:
         raise HTTPException(status_code=404, detail="Lease not found")
 
+    # Dec 2026 role scoping: landlord, or a property manager on an assigned property.
+    require_lease_write(db, current_user, membership, lease)
+
     # If a move-in inspection already exists, return it (idempotent)
     existing_move_in = (
         db.query(LeaseInspection)
@@ -642,6 +676,9 @@ def initiate_move_out(
 
     if not lease:
         raise HTTPException(status_code=404, detail="Lease not found")
+
+    # Dec 2026 role scoping: move-out is landlord-only (matches the UI).
+    require_lease_write(db, current_user, membership, lease, roles=(LANDLORD,))
 
     if lease.status != "active":
         raise HTTPException(status_code=400, detail="Lease is not active")
@@ -729,6 +766,9 @@ def terminate_lease(
     if not lease:
         raise HTTPException(status_code=404, detail="Lease not found")
 
+    # Dec 2026 role scoping: termination is landlord-only (matches the UI).
+    require_lease_write(db, current_user, membership, lease, roles=(LANDLORD,))
+
     if lease.status != "active":
         raise HTTPException(status_code=400, detail="Lease is not active")
 
@@ -797,6 +837,9 @@ async def upload_signed_lease(
 
     if not lease:
         raise HTTPException(status_code=404, detail="Lease not found")
+
+    # Dec 2026 role scoping: landlord, or a property manager on an assigned property.
+    require_lease_write(db, current_user, membership, lease)
 
     if len(files) > 3:
         raise HTTPException(

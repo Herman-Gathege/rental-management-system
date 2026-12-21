@@ -1,4 +1,12 @@
 #backend\app\api\routes\tenants.py
+#
+# Dec 2026 — role scoping (services/access_scope.py):
+#   - list / get / documents: landlord sees the whole org; finance and
+#     property managers only tenants with a lease in their assigned
+#     properties; a tenant only their own record (the /me/* endpoints are
+#     unchanged).
+#   - create: landlord or property manager. Update and documents: landlord,
+#     or a property manager for tenants in their scope. Delete: landlord only.
 import re
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Form
 from sqlalchemy import or_
@@ -9,7 +17,13 @@ from app.db.deps import get_db
 from app.api.deps import get_current_user
 from app.core.encryption import blind_index
 from app.core.file_validation import read_document_upload
-from app.core.roles import LANDLORD
+from app.core.roles import LANDLORD, PROPERTY_MANAGER
+from app.services.access_scope import (
+    require_role,
+    require_tenant_write,
+    tenant_visible,
+    visible_tenant_ids,
+)
 from app.models.users import User
 from app.models.role import Role
 from app.models.organization_member import OrganizationMember
@@ -207,6 +221,8 @@ def create_tenant(
     db: Session = Depends(get_db)
 ):
     membership = get_user_org(current_user, db)
+    # Dec 2026 role scoping: landlord or property manager only.
+    require_role(membership, LANDLORD, PROPERTY_MANAGER)
 
     # Sprint 6.2 (#5): reject duplicate phone / alt phone / email / id_number
     # within this organization (non-empty values only).
@@ -345,6 +361,13 @@ def list_tenants(
     query = db.query(Tenant).filter(
         Tenant.organization_id == membership.organization_id
     )
+
+    # Dec 2026 role scoping.
+    allowed = visible_tenant_ids(db, current_user, membership)
+    if allowed is not None:
+        if not allowed:
+            return []
+        query = query.filter(Tenant.id.in_(allowed))
 
     if search:
         clauses = _search_filters(search)
@@ -512,6 +535,8 @@ def get_tenant(
 
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
+    if not tenant_visible(db, current_user, membership, tenant.id):
+        raise HTTPException(status_code=404, detail="Tenant not found")
 
     return tenant_dict(tenant, db)
 
@@ -538,6 +563,7 @@ def update_tenant(
 
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
+    require_tenant_write(db, current_user, membership, tenant.id)
 
     # Apply updates first (to a dict) so we can validate the RESULTING values.
     update_data = payload.dict(exclude_unset=True)
@@ -622,6 +648,7 @@ def delete_tenant(
 
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
+    require_tenant_write(db, current_user, membership, tenant.id, roles=(LANDLORD,))
 
     # Don't delete tenants with active leases
     active_lease = (
@@ -672,6 +699,7 @@ async def upload_tenant_document(
     )
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
+    require_tenant_write(db, current_user, membership, tenant.id)
 
     # Validate document type
     if document_type not in ALLOWED_DOCUMENT_TYPES:
@@ -763,6 +791,8 @@ def list_tenant_documents(
     )
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
+    if not tenant_visible(db, current_user, membership, tenant.id):
+        raise HTTPException(status_code=404, detail="Tenant not found")
 
     documents = (
         db.query(TenantDocument)
@@ -806,6 +836,7 @@ def delete_tenant_document(
     )
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
+    require_tenant_write(db, current_user, membership, tenant.id)
 
     document = (
         db.query(TenantDocument)

@@ -1,4 +1,12 @@
 #backend\app\api\routes\payments.py
+#
+# Dec 2026 — role scoping (services/access_scope.py):
+#   - record: landlord or finance only; finance only on leases in their
+#     assigned properties.
+#   - edit: landlord or finance (Bundle 1); finance only within their scope.
+#   - list / get: landlord sees the whole org; finance and property managers
+#     only payments on leases in their assigned properties; a tenant only
+#     their own.
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -18,7 +26,7 @@ from app.schemas.finance import PaymentCreate, PaymentUpdate
 from app.services.audit_service import log_action
 from app.services.messaging import notify_payment_received
 from app.services.billing_service import recompute_lease_settlement
-from app.services.finance_scope import assigned_finance_property_ids, lease_ids_for_properties
+from app.services.access_scope import lease_visible, visible_lease_ids
 
 router = APIRouter(prefix="/payments", tags=["Payments"])
 
@@ -47,6 +55,11 @@ def record_payment(
     membership = get_user_org(current_user, db)
     org_id = membership.organization_id
 
+    # Dec 2026 role scoping: only landlord and finance record payments.
+    role = membership.role.name if membership.role else None
+    if role not in MONEY_ROLES:
+        raise HTTPException(status_code=403, detail="Access denied: finance or landlord role required")
+
     tenant = (
         db.query(Tenant)
         .filter(Tenant.id == payload.tenant_id, Tenant.organization_id == org_id)
@@ -62,6 +75,12 @@ def record_payment(
     )
     if not lease:
         raise HTTPException(status_code=404, detail="Lease not found")
+    # Finance: only leases in their assigned properties. The tenant must be
+    # the tenant on that lease, so a payment can't be pinned on someone else.
+    if not lease_visible(db, current_user, membership, lease.id):
+        raise HTTPException(status_code=404, detail="Lease not found")
+    if lease.tenant_id != tenant.id:
+        raise HTTPException(status_code=400, detail="That lease does not belong to this tenant")
 
     # Sprint 6.2 (#7): payment_type tags whether this settles rent or the
     # deposit. Read defensively so it works whether or not the schema field
@@ -198,11 +217,11 @@ def list_payments(
             )
         )
 
-    # Finance scoping: a FINANCE user only sees payments for the properties
-    # they're assigned to. Empty assignment => nothing (strict).
-    if role == FINANCE:
-        prop_ids = assigned_finance_property_ids(db, current_user.id, org_id)
-        scoped_lease_ids = lease_ids_for_properties(db, prop_ids)
+    # Role scoping (Dec 2026, extends the Sprint finance rule): finance and
+    # property managers see only their assigned properties, a tenant only
+    # their own payments. Empty scope => nothing (strict).
+    scoped_lease_ids = visible_lease_ids(db, current_user, membership)
+    if scoped_lease_ids is not None:
         if not scoped_lease_ids:
             return {"items": [], "total": 0, "limit": limit, "offset": offset} if limit is not None else []
         query = query.filter(Payment.lease_id.in_(scoped_lease_ids))
@@ -251,6 +270,8 @@ def get_payment(
     )
     if not payment:
         raise HTTPException(status_code=404, detail="Payment not found")
+    if not lease_visible(db, current_user, membership, payment.lease_id):
+        raise HTTPException(status_code=404, detail="Payment not found")
 
     tenant = db.query(Tenant).filter(Tenant.id == payment.tenant_id).first()
     return _serialize(payment, tenant.full_name if tenant else None)
@@ -282,6 +303,9 @@ def update_payment(
         ).first()
     )
     if not payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    # Dec 2026: finance may only edit payments in their assigned properties.
+    if not lease_visible(db, current_user, membership, payment.lease_id):
         raise HTTPException(status_code=404, detail="Payment not found")
 
     # Capture old values for audit log (only editable fields)
