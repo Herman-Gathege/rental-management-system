@@ -1,4 +1,4 @@
-#backend\app\services\payment_reconciliation_service.py
+# backend/app/services/payment_reconciliation_service.py
 """
 Payment reconciliation service — Sprint 7 cleanup (Batch 3).
 
@@ -22,6 +22,7 @@ from datetime import date, datetime
 from typing import List, Optional
 
 from fastapi import HTTPException
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.models.payment_review_item import PaymentReviewItem
@@ -458,12 +459,19 @@ def resolve_pending_items_for_reference(
     if not reference:
         return 0
 
+    # Dec 2026: compare case-insensitively and also on the code the WhatsApp
+    # parser extracted, so a forwarded message whose code was only picked up
+    # as extracted_reference is closed too.
+    code = reference.strip().upper()
     items = (
         db.query(PaymentReviewItem)
         .filter(
             PaymentReviewItem.organization_id == organization_id,
-            PaymentReviewItem.reference == reference,
             PaymentReviewItem.status == "pending_review",
+            or_(
+                func.upper(PaymentReviewItem.reference) == code,
+                func.upper(PaymentReviewItem.extracted_reference) == code,
+            ),
         )
         .all()
     )

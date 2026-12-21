@@ -11,6 +11,10 @@ CSV batch payment endpoints (Sprint 4.5 spinoff).
 /template — download an example CSV with the exact column order and
             Transaction format the parser expects (Sprint 7 cleanup).
 
+Dec 2026: preview accepts .csv or .xlsx; the parser recognises five bank
+narration layouts and always tries to capture the transaction code (see
+payment_batch_service).
+
 Restricted to LANDLORD and FINANCE (money handling). Role is checked inline
 from the caller's membership.
 
@@ -133,11 +137,17 @@ async def preview_batch(
     membership = _membership(db, current_user)
     _require_money_role(membership)
 
-    if not file.filename or not file.filename.lower().endswith(".csv"):
-        raise HTTPException(status_code=400, detail="Please upload a .csv file")
+    # Dec 2026: banks export .xlsx as often as .csv; the parser reads both.
+    if not file.filename or not file.filename.lower().endswith((".csv", ".xlsx")):
+        raise HTTPException(status_code=400, detail="Please upload a .csv or .xlsx file")
 
     content = await file.read()
-    parsed = payment_batch_service.parse_statement(content)
+    try:
+        parsed = payment_batch_service.parse_statement(content)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception:
+        raise HTTPException(status_code=400, detail="Could not read the statement file")
     if not parsed:
         raise HTTPException(status_code=400, detail="No data rows found in the file")
 
