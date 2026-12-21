@@ -33,6 +33,14 @@ class FinanceSummaryResponse(BaseModel):
     # field still validates cleanly against this schema.
     deposits_expected: float = 0
     deposits_collected: float = 0
+    # Legacy alias for deposits_expected. Listed so it is not stripped from the
+    # response (the finance dashboard used to read it and always got 0).
+    deposits_held: float = 0
+    # Dec 2026: same monthly view as the landlord dashboard.
+    # monthly_rent_history: [{"month": "YYYY-MM", "expected": float,
+    # "collected": float}, ...] oldest first, current month last.
+    collected_this_month: float = 0
+    monthly_rent_history: list = []
 
 
 class TenantDashboardResponse(BaseModel):

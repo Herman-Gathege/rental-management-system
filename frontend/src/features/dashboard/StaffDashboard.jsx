@@ -35,16 +35,20 @@ const ytd = () => {
   return { start_date: `${year}-01-01`, end_date: new Date().toISOString().slice(0, 10) };
 };
 
+// Label and amount on one line, the bar full width underneath, so it stays
+// readable on a narrow phone (fixed side columns used to squeeze the bar).
 function Bar({ label, amount, max }) {
   const pct = max > 0 ? Math.max(2, Math.round((amount / max) * 100)) : 0;
   return (
-    <div className="flex items-center gap-sm mb-sm">
-      <div className="text-sm" style={{ width: 130 }}>{label}</div>
-      <div style={{ background: "#eef2f7", borderRadius: 4, height: 10, flex: 1, overflow: "hidden" }}>
-        <div style={{ width: `${pct}%`, background: "var(--primary)", height: "100%" }} />
+    <div className="mb-sm">
+      <div className="flex justify-between items-center gap-sm text-sm" style={{ marginBottom: 4 }}>
+        <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {label}
+        </span>
+        <span className="text-bold" style={{ whiteSpace: "nowrap" }}>{money(amount)}</span>
       </div>
-      <div className="text-sm text-bold" style={{ width: 110, textAlign: "right" }}>
-        {money(amount)}
+      <div style={{ background: "#eef2f7", borderRadius: 4, height: 8, overflow: "hidden" }}>
+        <div style={{ width: `${pct}%`, background: "var(--primary)", height: "100%" }} />
       </div>
     </div>
   );
@@ -206,7 +210,7 @@ export default function StaffDashboard() {
                 <div className="text-muted text-sm">Expense figures are not available right now.</div>
               ) : (
                 <>
-                  <div className="dash-row">
+                  <div className="dash-row" style={{ gap: 12 }}>
                     <span className="text-muted">Submitted · awaiting approval</span>
                     <span className="text-bold">{money(expenseSummary.total_submitted)}</span>
                   </div>

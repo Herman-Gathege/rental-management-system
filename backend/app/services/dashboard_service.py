@@ -38,6 +38,14 @@ expected" (sum of active-lease deposit amounts). Split into two figures:
 The gap between them is uncollected deposit. `deposits_held` is retained as
 an alias for `deposits_expected` so consumers not yet updated keep working.
 
+Dec 2026 dashboard alignment: the six-month rent history (expected = rent
+billed per month, collected = rent payments received per month) moved into
+_monthly_rent_history() so the finance dashboard gets the same "this month"
+figures and chart as the landlord dashboard. get_finance_summary now also
+returns collected_this_month + monthly_rent_history. The history now treats an
+empty lease scope as zero (previously a selected property with no leases fell
+back to org-wide history).
+
 Tenant rows (charges / payments) carry property_id + property_name + unit_name
 + lease_id so the tenant portal can group / filter by property (multi-lease
 tenants rent across more than one property).
@@ -250,6 +258,58 @@ def get_manager_leases(db: Session, user_id: str, org_id: str) -> list:
 
 
 # ---------------------------------------------------------------------
+# Shared: six-month rent history
+# ---------------------------------------------------------------------
+
+def _monthly_rent_history(db: Session, org_id: str, lease_ids=None, months: int = 6) -> list:
+    """Rent expected vs collected for the last `months` calendar months,
+    oldest first, current month last.
+
+    expected  = RENT charges billed for that month (Charge.billing_month)
+    collected = RENT payments received in that month (Payment.payment_date)
+
+    lease_ids=None => org-wide. lease_ids=[] => nothing in scope, all zeros
+    (a property with no leases must not fall back to org-wide figures).
+    """
+    today = date.today()
+    history = []
+    for i in range(months - 1, -1, -1):
+        y = today.year
+        m = today.month - i
+        while m <= 0:
+            m += 12
+            y -= 1
+        month_key = f"{y:04d}-{m:02d}"
+
+        if lease_ids is not None and not lease_ids:
+            history.append({"month": month_key, "expected": 0.0, "collected": 0.0})
+            continue
+
+        expected_q = db.query(func.coalesce(func.sum(Charge.amount), 0)).filter(
+            Charge.organization_id == org_id,
+            Charge.charge_type == "rent",
+            extract("year", Charge.billing_month) == y,
+            extract("month", Charge.billing_month) == m,
+        )
+        collected_q = db.query(func.coalesce(func.sum(Payment.amount), 0)).filter(
+            Payment.organization_id == org_id,
+            Payment.payment_type == "rent",
+            extract("year", Payment.payment_date) == y,
+            extract("month", Payment.payment_date) == m,
+        )
+        if lease_ids is not None:
+            expected_q = expected_q.filter(Charge.lease_id.in_(lease_ids))
+            collected_q = collected_q.filter(Payment.lease_id.in_(lease_ids))
+
+        history.append({
+            "month": month_key,
+            "expected": float(expected_q.scalar() or 0),
+            "collected": float(collected_q.scalar() or 0),
+        })
+    return history
+
+
+# ---------------------------------------------------------------------
 # Finance
 # ---------------------------------------------------------------------
 
@@ -275,6 +335,7 @@ def get_finance_summary(db: Session, org_id: str, property_ids=None) -> dict:
     if property_ids is not None:
         lease_ids = lease_ids_for_properties(db, property_ids)
         if not lease_ids:
+            empty_history = _monthly_rent_history(db, org_id, [])
             return {
                 "total_collected": 0.0,
                 "expected_rent": 0.0,
@@ -283,6 +344,8 @@ def get_finance_summary(db: Session, org_id: str, property_ids=None) -> dict:
                 "deposits_expected": 0.0,
                 "deposits_collected": 0.0,
                 "deposits_held": 0.0,  # legacy alias — see docstring
+                "collected_this_month": 0.0,
+                "monthly_rent_history": empty_history,
             }
 
     # Expected rent = sum of active leases' monthly rent (already rent-only).
@@ -350,6 +413,9 @@ def get_finance_summary(db: Session, org_id: str, property_ids=None) -> dict:
 
     outstanding_balance = max(float(total_charged) - float(total_collected), 0.0)
 
+    # Dec 2026: same monthly view as the landlord dashboard.
+    monthly_rent_history = _monthly_rent_history(db, org_id, lease_ids)
+
     return {
         "total_collected": float(total_collected),
         "expected_rent": float(expected_rent),
@@ -361,6 +427,8 @@ def get_finance_summary(db: Session, org_id: str, property_ids=None) -> dict:
         # frontend bundles) still read `deposits_held`. It maps to the
         # expected figure, matching the pre-split behaviour of this endpoint.
         "deposits_held": deposits_expected,
+        "collected_this_month": monthly_rent_history[-1]["collected"],
+        "monthly_rent_history": monthly_rent_history,
     }
 
 
@@ -418,47 +486,11 @@ def get_owner_summary(db: Session, org_id: str, property_id: str = None) -> dict
             .all()
         ]
 
-    # ---- NEW: current-month + 6-month rent history ----
-    lease_ids = lease_ids_for_properties(db, property_ids) if property_ids else None
-
-    today = date.today()
-    monthly_rent_history = []
-    for i in range(5, -1, -1):
-        y = today.year
-        m = today.month - i
-        while m <= 0:
-            m += 12
-            y -= 1
-        month_key = f"{y:04d}-{m:02d}"
-
-        expected_q = db.query(
-            func.coalesce(func.sum(Charge.amount), 0)
-        ).filter(
-            Charge.organization_id == org_id,
-            Charge.charge_type == "rent",
-            extract("year", Charge.billing_month) == y,
-            extract("month", Charge.billing_month) == m,
-        )
-        collected_q = db.query(
-            func.coalesce(func.sum(Payment.amount), 0)
-        ).filter(
-            Payment.organization_id == org_id,
-            Payment.payment_type == "rent",
-            extract("year", Payment.payment_date) == y,
-            extract("month", Payment.payment_date) == m,
-        )
-        if lease_ids:
-            expected_q = expected_q.filter(Charge.lease_id.in_(lease_ids))
-            collected_q = collected_q.filter(Payment.lease_id.in_(lease_ids))
-
-        expected_val = float(expected_q.scalar() or 0)
-        collected_val = float(collected_q.scalar() or 0)
-
-        monthly_rent_history.append({
-            "month": month_key,
-            "expected": expected_val,
-            "collected": collected_val,
-        })
+    # ---- Current-month + 6-month rent history ----
+    # One property selected: only its leases (an empty list means zeros).
+    # All properties: org-wide.
+    lease_ids = lease_ids_for_properties(db, property_ids) if property_id else None
+    monthly_rent_history = _monthly_rent_history(db, org_id, lease_ids)
 
     collected_this_month = monthly_rent_history[-1]["collected"]
 

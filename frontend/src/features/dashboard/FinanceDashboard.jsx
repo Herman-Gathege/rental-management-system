@@ -5,9 +5,14 @@
 // Dec 2026 UX pass: same flow as the landlord dashboard (DashboardContent.jsx)
 // so every role reads the page the same way:
 //   1. Header — title, greeting, which property is being viewed
-//   2. KPI row — Outstanding (primary), Collected, Expected Rent, Deposits Held
+//   2. KPI row — Outstanding (primary), Rent Collected · This Month,
+//      Rent Billed · This Month, Deposits Collected
 //   3. Two panels — Outstanding Rent (primary) + Recent Payments (secondary)
-//   4. Notifications
+//   4. Property Performance chart (same component as the landlord dashboard)
+//   5. Notifications
+// The "this month" figures and the chart come from monthly_rent_history in
+// /dashboard/finance/summary, the same calculation the landlord dashboard
+// uses, so both dashboards show identical numbers for the same property.
 // Reuses the landlord dashboard classes in styles/dashboard.css.
 //
 // Unchanged from before: money is scoped to the finance user's assigned
@@ -23,6 +28,7 @@ import { useProperty } from "../../context/PropertyContext";
 import { getFinanceSummary, getFinanceRecentPayments } from "../../api/dashboard";
 import { getCharges } from "../../api/charges";
 import NotificationsCard from "../../components/ui/NotificationsCard";
+import PropertyPerformanceChart from "./PropertyPerformanceChart";
 import SEO from "../../components/SEO";
 
 const PREVIEW_LIMIT = 6;
@@ -98,9 +104,16 @@ export default function FinanceDashboard() {
 
   const greeting = user.full_name || user.email || "there";
 
-  const expected = Number(summary?.expected_rent || 0);
-  const collected = Number(summary?.total_collected || 0);
-  const collectedPct = expected > 0 ? Math.round((collected / expected) * 100) : null;
+  // This month, exactly as on the landlord dashboard: billed = rent charges
+  // for this month, collected = rent payments received this month.
+  const history = summary?.monthly_rent_history || [];
+  const thisMonth = history[history.length - 1];
+  const billedThisMonth = Number(thisMonth?.expected || 0);
+  const collectedThisMonth = Number(summary?.collected_this_month || 0);
+  const collectedPct =
+    billedThisMonth > 0 ? Math.round((collectedThisMonth / billedThisMonth) * 100) : null;
+  const depositsExpected = Number(summary?.deposits_expected || 0);
+  const depositsCollected = Number(summary?.deposits_collected || 0);
   const paymentsPreview = payments.slice(0, PREVIEW_LIMIT);
 
   return (
@@ -143,25 +156,27 @@ export default function FinanceDashboard() {
 
             <div className="kpi-card kpi-card-green">
               <div className="kpi-icon"><FiTrendingUp size={18} aria-hidden="true" /></div>
-              <div className="kpi-label">Rent Collected</div>
-              <div className="kpi-value">{money(collected)}</div>
+              <div className="kpi-label">Rent Collected · This Month</div>
+              <div className="kpi-value">{money(collectedThisMonth)}</div>
               <div className="kpi-sub">
-                {collectedPct !== null ? `${collectedPct}% of ${money(expected)} expected` : "No rent billed yet"}
+                {collectedPct !== null
+                  ? `${collectedPct}% of ${money(billedThisMonth)} due`
+                  : "No rent billed this month"}
               </div>
             </div>
 
             <div className="kpi-card kpi-card-quiet">
               <div className="kpi-icon"><FiTarget size={18} aria-hidden="true" /></div>
-              <div className="kpi-label">Expected Rent</div>
-              <div className="kpi-value">{money(expected)}</div>
-              <div className="kpi-sub">billed to active leases</div>
+              <div className="kpi-label">Rent Billed · This Month</div>
+              <div className="kpi-value">{money(billedThisMonth)}</div>
+              <div className="kpi-sub">monthly rent on active leases: {money(summary.expected_rent)}</div>
             </div>
 
             <div className="kpi-card kpi-card-quiet">
               <div className="kpi-icon"><FiShield size={18} aria-hidden="true" /></div>
-              <div className="kpi-label">Deposits Held</div>
-              <div className="kpi-value">{money(summary.deposits_held)}</div>
-              <div className="kpi-sub">kept separate from rent</div>
+              <div className="kpi-label">Deposits Collected</div>
+              <div className="kpi-value">{money(depositsCollected)}</div>
+              <div className="kpi-sub">of {money(depositsExpected)} expected · kept separate from rent</div>
             </div>
           </div>
 
@@ -252,6 +267,15 @@ export default function FinanceDashboard() {
                 ))
               )}
             </div>
+          </div>
+
+          {/* ─── Property Performance CHART (same as landlord dashboard) ─── */}
+          <div className="dash-panel dash-panel--report mb-md">
+            <div className="dash-panel-header">
+              <h2 className="dash-panel-title">Property Performance</h2>
+              <p className="dash-panel-sub">Rent billed vs collected, month by month.</p>
+            </div>
+            <PropertyPerformanceChart history={history} />
           </div>
 
           <NotificationsCard />
