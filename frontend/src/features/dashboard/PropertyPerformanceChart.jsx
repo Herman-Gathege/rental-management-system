@@ -1,5 +1,9 @@
-// Dec 2026 fix: hovering or tabbing to a bar now positions the tooltip at
-// the bar (it was given no position and landed in the top-left corner).
+// Dec 2026 fixes:
+//   - Hovering or tabbing to a bar positions the tooltip at the bar (it was
+//     given no position and landed in the top-left corner).
+//   - Period buttons only offer windows the data can fill (the backend sends
+//     six months, so "12 months" showed the same six with a developer note).
+//   - The period buttons use role="radio", matching their radiogroup.
 import { useEffect, useRef, useState } from "react";
 import { FiTrendingUp } from "react-icons/fi";
 
@@ -86,6 +90,10 @@ export default function PropertyPerformanceChart({ history = [] }) {
   // The backend returns six rolling months, newest last. Honor the requested
   // window by taking the most recent `months` entries. A 12-month request can
   // only show what exists — never invent history.
+  // Only offer periods the history can fill; always keep the shortest.
+  const availableDurations = DURATIONS.filter(
+    (d, i) => i === 0 || d.value <= history.length
+  );
   const windowSize = Math.min(months, history.length);
   const displayHistory = history.slice(-windowSize);
   const limited = months > history.length;
@@ -177,13 +185,12 @@ export default function PropertyPerformanceChart({ history = [] }) {
       <div className="perf-duration">
         <span className="perf-duration-label">Period</span>
         <div className="duration-group" role="radiogroup" aria-label="History window">
-          {DURATIONS.map((d) => (
+          {availableDurations.map((d) => (
             <button
               key={d.value}
               type="button"
-              role="menuitemradio"
+              role="radio"
               aria-checked={months === d.value}
-              aria-keyshortcuts="Enter"
               className={`duration-btn${months === d.value ? " duration-btn-active" : ""}`}
               onClick={() => setMonths(d.value)}
             >
@@ -193,8 +200,7 @@ export default function PropertyPerformanceChart({ history = [] }) {
         </div>
         {limited && (
           <p className="perf-note">
-            Only {history.length} months of rent history are available from the
-            backend; this view shows all available months.
+            Showing all {history.length} months available.
           </p>
         )}
       </div>

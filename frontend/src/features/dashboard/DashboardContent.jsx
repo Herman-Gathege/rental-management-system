@@ -4,8 +4,8 @@
 //
 // Sprint D3 redesign: replaces the 11 stat cards + Ticket Overview +
 // TicketsSummaryCard / NotificationsCard with:
-//   - 4-KPI row (Occupancy, Rent Collected This Month, Outstanding,
-//     Vacant Units) — Occupancy accent-tinted primary card
+//   - 4-KPI row (Outstanding, Occupancy, Rent Collected This Month,
+//     Vacant Units) — Outstanding is the amber primary card
 //   - Side-by-side Outstanding Rent + Recent Payments panels
 //   - Property Performance combo chart (CSS bars = Expected,
 //     inline SVG polyline = Collected) fed by
@@ -140,7 +140,8 @@ export default function DashboardContent({ roleLabel }) {
 
   if (!user) return null;
 
-  const greeting = user.email || user.full_name || "there";
+  // Greet by name; fall back to the email only when no name is set.
+  const greeting = user.full_name || user.email || "there";
 
   const occRate = summary
     ? (summary.units > 0

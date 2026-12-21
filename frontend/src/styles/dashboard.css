@@ -606,16 +606,15 @@ button.sidebar-link {
   color: #111827;
   font-weight: 600;
 }
+/* "Viewing: <property>" — a plain label, not a control (Dec 2026: the
+   border and white box made it look like a dropdown; the switcher itself is
+   in the navbar). */
 .dash-selector {
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 13px;
   color: #4b5563;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 2px 10px;
-  background: #ffffff;
 }
 .dash-selector-label {
   color: #9ca3af;
@@ -632,8 +631,6 @@ button.sidebar-link {
   }
   .dash-selector {
     width: 100%;
-    justify-content: space-between;
-    padding: 2px 10px;
   }
 }
 
