@@ -18,6 +18,8 @@ from sqlalchemy.orm import Session
 from app.api.routes.leases import list_leases, get_lease
 from app.api.routes.tenants import list_tenants
 from app.api.routes.payments import record_payment
+from app.api.routes.units import list_units, create_unit
+from app.api.routes.charges import list_charges, generate_monthly_charges
 from app.core.roles import LANDLORD, FINANCE, PROPERTY_MANAGER, TENANT
 from app.models.lease import Lease
 from app.models.organization import Organization
@@ -30,6 +32,8 @@ from app.models.tenant import Tenant
 from app.models.unit import Unit
 from app.models.users import User
 from app.schemas.finance import PaymentCreate
+from app.schemas.rental import UnitCreate
+from app.models.charge import Charge
 
 
 def _id():
@@ -78,8 +82,14 @@ def world(db: Session):
     db.add(PropertyManager(id=_id(), property_id=p2.id, user_id=manager.id))
     db.flush()
 
+    for lease in (l1, l2):
+        db.add(Charge(id=_id(), organization_id=org.id, lease_id=lease.id, amount=lease.rent_amount,
+                      amount_paid=0, charge_type="rent", due_date=date(2026, 1, 1),
+                      billing_month=date(2026, 1, 1), status="pending"))
+    db.flush()
+
     return dict(landlord=landlord, finance=finance, manager=manager, tenant_user=tenant_user,
-                l1=l1, l2=l2, t1=t1, t2=t2)
+                l1=l1, l2=l2, t1=t1, t2=t2, p1=p1, u1=u1, u2=u2)
 
 
 def _lease_ids(db, user):
@@ -146,3 +156,50 @@ def test_payment_tenant_must_match_lease(db: Session, world):
         record_payment(payload=_payment(world["l1"], world["t2"]), background_tasks=BackgroundTasks(),
                        current_user=world["landlord"], db=db)
     assert exc.value.status_code in (400, 404)
+
+
+# ─── Units, charges, billing run ───
+
+def _unit_ids(db, user):
+    return {u["id"] for u in list_units(property_id=None, current_user=user, db=db)}
+
+
+def test_units_are_scoped(db: Session, world):
+    assert _unit_ids(db, world["landlord"]) == {world["u1"].id, world["u2"].id}
+    assert _unit_ids(db, world["finance"]) == {world["u1"].id}
+    assert _unit_ids(db, world["manager"]) == {world["u2"].id}
+    assert _unit_ids(db, world["tenant_user"]) == set()
+
+
+def test_only_landlord_creates_units(db: Session, world):
+    payload = UnitCreate(property_id=world["p1"].id, name="A2", rent_amount=9000)
+    with pytest.raises(HTTPException) as exc:
+        create_unit(payload=payload, current_user=world["manager"], db=db)
+    assert exc.value.status_code == 403
+
+
+def _charge_lease_ids(db, user):
+    rows = list_charges(status=None, lease_id=None, property_id=None, search=None,
+                        limit=None, offset=0, current_user=user, db=db)
+    return {c["lease_id"] for c in rows}
+
+
+def test_charges_are_scoped(db: Session, world):
+    assert _charge_lease_ids(db, world["landlord"]) == {world["l1"].id, world["l2"].id}
+    assert _charge_lease_ids(db, world["finance"]) == {world["l1"].id}
+    assert _charge_lease_ids(db, world["manager"]) == {world["l2"].id}
+    assert _charge_lease_ids(db, world["tenant_user"]) == {world["l1"].id}
+
+
+def test_manager_cannot_run_billing(db: Session, world):
+    with pytest.raises(HTTPException) as exc:
+        generate_monthly_charges(background_tasks=BackgroundTasks(), billing_date=date(2026, 3, 1),
+                                 current_user=world["manager"], db=db)
+    assert exc.value.status_code == 403
+
+
+def test_finance_billing_run_only_bills_assigned_leases(db: Session, world):
+    generate_monthly_charges(background_tasks=BackgroundTasks(), billing_date=date(2026, 3, 1),
+                             current_user=world["finance"], db=db)
+    march = db.query(Charge).filter(Charge.billing_month == date(2026, 3, 1)).all()
+    assert {c.lease_id for c in march} == {world["l1"].id}

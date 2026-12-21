@@ -87,6 +87,7 @@ def _build(db, org, landlord_user, property, unit, tenant_record):
 
 
 def test_charges_search_matches_full_dataset(db, org, landlord_user, landlord_membership, property, unit, tenant_record):
+    landlord_membership.role.name = "LANDLORD"  # app compares uppercase role constants
     _build(db, org, landlord_user, property, unit, tenant_record)
 
     by_tenant = list_charges(
@@ -111,6 +112,7 @@ def test_charges_search_matches_full_dataset(db, org, landlord_user, landlord_me
 
 
 def test_charges_outstanding_is_rent_only(db, org, landlord_user, landlord_membership, property, unit, tenant_record):
+    landlord_membership.role.name = "LANDLORD"  # app compares uppercase role constants
     _build(db, org, landlord_user, property, unit, tenant_record)
 
     res = list_charges(

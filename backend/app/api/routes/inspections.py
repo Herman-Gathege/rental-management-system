@@ -1,4 +1,9 @@
 #backend\app\api\routes\inspections.py
+#
+# Dec 2026 — role scoping (services/access_scope.py): an inspection is only
+# reachable if its lease is. Landlord: whole org. Finance and property
+# managers: leases in their assigned properties. Tenant: their own leases
+# only (previously any org member could open any inspection by id).
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -24,6 +29,7 @@ from app.services.audit_service import log_action
 from app.services.inspection_service import ensure_items_seeded
 from app.services.billing_service import tenancy_lease_ids
 from app.services.s3_service import upload_file
+from app.services.access_scope import lease_visible
 
 router = APIRouter(prefix="/inspections", tags=["Inspections"])
 
@@ -40,7 +46,8 @@ router = APIRouter(prefix="/inspections", tags=["Inspections"])
 #           (conflict of interest). The tenant can still VIEW it and their
 #           signature is captured on the conductor's device.
 #
-# Viewing (GET endpoints) stays open to any member of the organization.
+# Viewing (GET endpoints) is open to anyone who can see the lease (Dec 2026
+# role scoping — see get_inspection_for_org).
 
 MOVE_IN_FILL_ROLES = {LANDLORD, PROPERTY_MANAGER, TENANT}
 MOVE_OUT_FILL_ROLES = {LANDLORD, PROPERTY_MANAGER}
@@ -76,17 +83,19 @@ def get_user_org(user: User, db: Session):
     return membership
 
 
-def get_inspection_for_org(inspection_id: str, org_id: str, db: Session) -> LeaseInspection:
+def get_inspection_for_org(inspection_id: str, membership: OrganizationMember, db: Session, user: User) -> LeaseInspection:
+    """The inspection, if it is in the caller's organization AND its lease is
+    within the caller's role scope. Otherwise 404."""
     inspection = (
         db.query(LeaseInspection)
         .join(Lease, LeaseInspection.lease_id == Lease.id)
         .filter(
             LeaseInspection.id == inspection_id,
-            Lease.organization_id == org_id
+            Lease.organization_id == membership.organization_id
         )
         .first()
     )
-    if not inspection:
+    if not inspection or not lease_visible(db, user, membership, inspection.lease_id):
         raise HTTPException(status_code=404, detail="Inspection not found")
     return inspection
 
@@ -193,7 +202,7 @@ def get_inspection(
     db: Session = Depends(get_db)
 ):
     membership = get_user_org(current_user, db)
-    inspection = get_inspection_for_org(inspection_id, membership.organization_id, db)
+    inspection = get_inspection_for_org(inspection_id, membership, db, current_user)
 
     # Sprint 7 cleanup: lazy-seed the checklist if this draft inspection has
     # no items yet. Fixes the case where the inspection was auto-created at
@@ -221,7 +230,7 @@ def get_move_in_comparison(
     db: Session = Depends(get_db)
 ):
     membership = get_user_org(current_user, db)
-    inspection = get_inspection_for_org(inspection_id, membership.organization_id, db)
+    inspection = get_inspection_for_org(inspection_id, membership, db, current_user)
 
     # Only meaningful for move-out inspections
     if inspection.inspection_type != "move_out":
@@ -272,7 +281,7 @@ def update_inspection_item(
     db: Session = Depends(get_db)
 ):
     membership = get_user_org(current_user, db)
-    inspection = get_inspection_for_org(inspection_id, membership.organization_id, db)
+    inspection = get_inspection_for_org(inspection_id, membership, db, current_user)
 
     # Permission: who is allowed to fill this inspection type?
     assert_can_modify(membership, inspection)
@@ -324,7 +333,7 @@ async def upload_item_photo(
     db: Session = Depends(get_db)
 ):
     membership = get_user_org(current_user, db)
-    inspection = get_inspection_for_org(inspection_id, membership.organization_id, db)
+    inspection = get_inspection_for_org(inspection_id, membership, db, current_user)
 
     # Permission: who is allowed to fill this inspection type?
     assert_can_modify(membership, inspection)
@@ -389,7 +398,7 @@ def remove_item_photo(
     db: Session = Depends(get_db)
 ):
     membership = get_user_org(current_user, db)
-    inspection = get_inspection_for_org(inspection_id, membership.organization_id, db)
+    inspection = get_inspection_for_org(inspection_id, membership, db, current_user)
 
     # Permission: who is allowed to fill this inspection type?
     assert_can_modify(membership, inspection)
@@ -439,7 +448,7 @@ def sign_inspection(
     db: Session = Depends(get_db)
 ):
     membership = get_user_org(current_user, db)
-    inspection = get_inspection_for_org(inspection_id, membership.organization_id, db)
+    inspection = get_inspection_for_org(inspection_id, membership, db, current_user)
 
     # Permission: who is allowed to sign this inspection type?
     assert_can_modify(membership, inspection)
@@ -596,7 +605,7 @@ def add_inspection_note(
     db: Session = Depends(get_db)
 ):
     membership = get_user_org(current_user, db)
-    inspection = get_inspection_for_org(inspection_id, membership.organization_id, db)
+    inspection = get_inspection_for_org(inspection_id, membership, db, current_user)
 
     if not payload.note.strip():
         raise HTTPException(status_code=400, detail="Note cannot be empty")

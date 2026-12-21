@@ -1,3 +1,10 @@
+#backend\app\api\routes\units.py
+#
+# Dec 2026 — role scoping (services/access_scope.py):
+#   - list / get: landlord sees every unit in the org; finance and property
+#     managers only units in their assigned properties; tenants none (their
+#     own unit comes through the tenant dashboard endpoints).
+#   - create / update / delete: landlord only.
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 import uuid
@@ -12,6 +19,8 @@ from app.models.lease import Lease
 from app.models.tenant import Tenant
 from app.schemas.rental import UnitCreate, UnitUpdate
 from app.services.audit_service import log_action
+from app.services.access_scope import scoped_property_ids, require_role
+from app.core.roles import LANDLORD
 
 router = APIRouter(prefix="/units", tags=["Units"])
 
@@ -21,6 +30,11 @@ def get_user_org(user, db):
     if not membership:
         raise HTTPException(status_code=403, detail="No organization found")
     return membership
+
+
+def _unit_in_scope(db, user, membership, unit) -> bool:
+    allowed = scoped_property_ids(db, user, membership)
+    return allowed is None or unit.property_id in allowed
 
 
 def unit_response(u, db):
@@ -46,6 +60,7 @@ def unit_response(u, db):
 @router.post("/")
 def create_unit(payload: UnitCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     membership = get_user_org(current_user, db)
+    require_role(membership, LANDLORD)
     prop = db.query(Property).filter(Property.id == payload.property_id, Property.organization_id == membership.organization_id).first()
     if not prop:
         raise HTTPException(status_code=404, detail="Property not found")
@@ -62,6 +77,11 @@ def create_unit(payload: UnitCreate, current_user: User = Depends(get_current_us
 def list_units(property_id: str = Query(None), current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     membership = get_user_org(current_user, db)
     query = db.query(Unit).join(Property, Unit.property_id == Property.id).filter(Property.organization_id == membership.organization_id)
+    allowed = scoped_property_ids(db, current_user, membership)
+    if allowed is not None:
+        if not allowed:
+            return []
+        query = query.filter(Unit.property_id.in_(allowed))
     if property_id:
         query = query.filter(Unit.property_id == property_id)
     return [unit_response(u, db) for u in query.all()]
@@ -71,7 +91,7 @@ def list_units(property_id: str = Query(None), current_user: User = Depends(get_
 def get_unit(unit_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     membership = get_user_org(current_user, db)
     unit = db.query(Unit).join(Property, Unit.property_id == Property.id).filter(Unit.id == unit_id, Property.organization_id == membership.organization_id).first()
-    if not unit:
+    if not unit or not _unit_in_scope(db, current_user, membership, unit):
         raise HTTPException(status_code=404, detail="Unit not found")
     return unit_response(unit, db)
 
@@ -79,6 +99,7 @@ def get_unit(unit_id: str, current_user: User = Depends(get_current_user), db: S
 @router.put("/{unit_id}")
 def update_unit(unit_id: str, payload: UnitUpdate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     membership = get_user_org(current_user, db)
+    require_role(membership, LANDLORD)
     unit = db.query(Unit).join(Property, Unit.property_id == Property.id).filter(Unit.id == unit_id, Property.organization_id == membership.organization_id).first()
     if not unit:
         raise HTTPException(status_code=404, detail="Unit not found")
@@ -95,6 +116,7 @@ def update_unit(unit_id: str, payload: UnitUpdate, current_user: User = Depends(
 @router.delete("/{unit_id}")
 def delete_unit(unit_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     membership = get_user_org(current_user, db)
+    require_role(membership, LANDLORD)
     unit = db.query(Unit).join(Property, Unit.property_id == Property.id).filter(Unit.id == unit_id, Property.organization_id == membership.organization_id).first()
     if not unit:
         raise HTTPException(status_code=404, detail="Unit not found")

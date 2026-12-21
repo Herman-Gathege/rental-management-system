@@ -1,4 +1,12 @@
 #backend\app\api\routes\charges.py
+#
+# Dec 2026 — role scoping (services/access_scope.py):
+#   - list / get: landlord sees the whole org; finance and property managers
+#     only charges on leases in their assigned properties; a tenant only
+#     their own.
+#   - edit (Bundle 1): landlord or finance; finance only within their scope.
+#   - generate-monthly: landlord bills every active lease; finance only the
+#     leases in their assigned properties; other roles 403.
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
@@ -21,7 +29,7 @@ from app.services.audit_service import log_action
 from app.services.messaging import notify_rent_due_for_charges
 from app.services.billing_service import recompute_lease_settlement, tenancy_lease_ids
 from app.services.deposit_service import deposit_label
-from app.services.finance_scope import assigned_finance_property_ids, lease_ids_for_properties
+from app.services.access_scope import lease_visible, visible_lease_ids, role_of
 
 router = APIRouter(prefix="/charges", tags=["Charges"])
 
@@ -127,10 +135,20 @@ def generate_monthly_charges(
 ):
     membership = get_user_org(current_user, db)
     org_id = membership.organization_id
+    # Dec 2026 role scoping: only landlord and finance run billing; finance
+    # bills only the leases in their assigned properties.
+    if role_of(membership) not in MONEY_ROLES:
+        raise HTTPException(status_code=403, detail="Access denied: finance or landlord role required")
     if not billing_date:
         billing_date = date.today()
     billing_month = billing_date.replace(day=1)
-    active_leases = db.query(Lease).filter(Lease.organization_id == org_id, Lease.status == "active").all()
+    lease_query = db.query(Lease).filter(Lease.organization_id == org_id, Lease.status == "active")
+    scoped = visible_lease_ids(db, current_user, membership)
+    if scoped is not None:
+        if not scoped:
+            return {"message": "Billing complete: 0 charges created, 0 already existed", "created": 0, "skipped": 0}
+        lease_query = lease_query.filter(Lease.id.in_(scoped))
+    active_leases = lease_query.all()
 
     # Collect the IDs of newly-created charges so we can fire one
     # rent_due_reminder per tenant in a single background task batch.
@@ -296,7 +314,6 @@ def list_charges(
     """
     membership = get_user_org(current_user, db)
     org_id = membership.organization_id
-    role = membership.role.name if membership.role else None
     today = date.today()
     query = db.query(Charge).filter(Charge.organization_id == org_id)
 
@@ -349,11 +366,11 @@ def list_charges(
             )
         )
 
-    # Finance scoping: a FINANCE user only sees charges for the properties
-    # they're assigned to. Empty assignment => nothing (strict).
-    if role == FINANCE:
-        prop_ids = assigned_finance_property_ids(db, current_user.id, org_id)
-        scoped_lease_ids = lease_ids_for_properties(db, prop_ids)
+    # Role scoping (Dec 2026, extends the earlier finance rule): finance and
+    # property managers see only their assigned properties, a tenant only
+    # their own charges. Empty scope => nothing (strict).
+    scoped_lease_ids = visible_lease_ids(db, current_user, membership)
+    if scoped_lease_ids is not None:
         if not scoped_lease_ids:
             return {"items": [], "total": 0, "limit": limit, "offset": offset} if limit is not None else []
         query = query.filter(Charge.lease_id.in_(scoped_lease_ids))
@@ -395,7 +412,7 @@ def list_charges(
 def get_charge(charge_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     membership = get_user_org(current_user, db)
     charge = db.query(Charge).filter(Charge.id == charge_id, Charge.organization_id == membership.organization_id).first()
-    if not charge:
+    if not charge or not lease_visible(db, current_user, membership, charge.lease_id):
         raise HTTPException(status_code=404, detail="Charge not found")
     return enrich_charge(charge, db)
 
@@ -425,6 +442,9 @@ def update_charge(
         Charge.organization_id == org_id
     ).first()
     if not charge:
+        raise HTTPException(status_code=404, detail="Charge not found")
+    # Dec 2026: finance may only edit charges in their assigned properties.
+    if not lease_visible(db, current_user, membership, charge.lease_id):
         raise HTTPException(status_code=404, detail="Charge not found")
 
     # Guard: cannot lower charge amount below amount already paid
