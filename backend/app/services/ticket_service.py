@@ -23,6 +23,14 @@ a bug in update_ticket that was double-JSON-encoding old/new values.
 Sprint 7 cleanup: _enrich() now takes db and returns property_name,
 unit_name, tenant_name so the ticket detail header can show context
 without the frontend having to make additional lookups.
+
+Dec 2026 role scoping fixes:
+  - A tenant's ticket always goes on a property they actually lease; a
+    property_id or unit_id they send that isn't theirs is refused (before,
+    any property in the org was accepted if sent).
+  - Every ticket's property (and unit, if given) must belong to the caller's
+    organization and the unit must be in that property.
+  - A ticket can only be assigned to a member of the same organization.
 """
 
 from __future__ import annotations
@@ -66,7 +74,7 @@ _TRANSITION_ACTION = {
 
 
 def _role(membership: OrganizationMember) -> str:
-    return membership.role.name
+    return membership.role.name if membership.role else None
 
 
 def _pm_property_ids(db: Session, user_id: str, org_id: str) -> list[str]:
@@ -112,6 +120,37 @@ def _resolve_tenant_property(db: Session, tenant_id: str, org_id: str) -> Option
         unit = db.query(Unit).filter(Unit.id == lease.unit_id).first()
         return unit.property_id if unit else None
     return None
+
+
+def _tenant_property_ids(db: Session, tenant_id: str) -> set:
+    """Properties where this tenant holds any lease."""
+    from app.models.lease import Lease
+    from app.models.unit import Unit
+    rows = (
+        db.query(Unit.property_id)
+        .join(Lease, Lease.unit_id == Unit.id)
+        .filter(Lease.tenant_id == tenant_id)
+        .all()
+    )
+    return {r[0] for r in rows}
+
+
+def _validate_location(db: Session, org_id: str, property_id: str, unit_id):
+    """Property must be in the org; a unit, if given, must be in that property."""
+    from fastapi import HTTPException
+    from app.models.property import Property
+    from app.models.unit import Unit
+    prop = (
+        db.query(Property)
+        .filter(Property.id == property_id, Property.organization_id == org_id)
+        .first()
+    )
+    if not prop:
+        raise HTTPException(status_code=404, detail="Property not found")
+    if unit_id:
+        unit = db.query(Unit).filter(Unit.id == unit_id, Unit.property_id == property_id).first()
+        if not unit:
+            raise HTTPException(status_code=400, detail="Unit does not belong to the selected property")
 
 
 def _get_ticket(db: Session, ticket_id: str, org_id: str) -> Ticket:
@@ -312,7 +351,12 @@ def create_ticket(db, org_id, user_id, membership, payload, tenant_id=None):
     # Resolve property_id for tenants — they may not send one (or send "")
     property_id = payload.property_id if payload.property_id else None
     if role == TENANT:
-        if not property_id and tenant_id:
+        if not tenant_id:
+            raise HTTPException(status_code=403, detail="Tenant profile not found")
+        # Dec 2026: a tenant may only raise tickets on a property they lease.
+        if property_id and property_id not in _tenant_property_ids(db, tenant_id):
+            raise HTTPException(status_code=403, detail="You can only raise tickets for your own home")
+        if not property_id:
             property_id = _resolve_tenant_property(db, tenant_id, org_id)
         if not property_id:
             raise HTTPException(
@@ -322,6 +366,9 @@ def create_ticket(db, org_id, user_id, membership, payload, tenant_id=None):
 
     if not property_id:
         raise HTTPException(status_code=400, detail="property_id is required")
+
+    # Dec 2026: property must be in this organization; unit must be in it.
+    _validate_location(db, org_id, property_id, payload.unit_id or None)
 
     source_map = {
         LANDLORD:         "landlord",
@@ -416,6 +463,18 @@ def assign_ticket(db, ticket_id, org_id, user_id, membership, payload):
     _assert_can_assign(role)
     if ticket.status == "closed":
         raise HTTPException(status_code=400, detail="Cannot reassign a closed ticket")
+    # Dec 2026: only a member of this organization can be assigned.
+    if payload.assigned_to:
+        assignee_member = (
+            db.query(OrganizationMember)
+            .filter(
+                OrganizationMember.user_id == payload.assigned_to,
+                OrganizationMember.organization_id == org_id,
+            )
+            .first()
+        )
+        if not assignee_member:
+            raise HTTPException(status_code=400, detail="That person is not a member of this organization")
     old_assignee = ticket.assigned_to
     ticket.assigned_to = payload.assigned_to
     if payload.assigned_to and ticket.status == "open":
