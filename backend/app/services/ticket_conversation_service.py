@@ -43,7 +43,7 @@ _STAFF_ROLES = {LANDLORD, PROPERTY_MANAGER, FINANCE}
 # ─── Helpers ─────────────────────────────────────────────────────────────
 
 def _role(membership: OrganizationMember) -> str:
-    return membership.role.name
+    return membership.role.name if membership.role else None
 
 
 def _get_ticket(db: Session, ticket_id: str, org_id: str) -> Ticket:
