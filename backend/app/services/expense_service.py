@@ -12,7 +12,10 @@ Status workflow:
     reject sends an expense back to draft.
 
 Permissions:
-    Landlord / Finance : full access across the organization.
+    Landlord           : full access across the organization.
+    Finance            : full access (incl. approve / reject / pay) for the
+                         properties ASSIGNED to them (Dec 2026 role scoping —
+                         previously org-wide, unlike every other finance view).
     Property Manager   : create / edit / submit expenses for their ASSIGNED
                          properties only; cannot approve, reject, or pay, and
                          cannot delete an approved/paid expense.
@@ -43,6 +46,7 @@ from app.models.vendor import Vendor
 from app.core.roles import LANDLORD, PROPERTY_MANAGER, FINANCE
 from app.services.audit_service import log_action
 from app.services.s3_service import upload_file
+from app.services.finance_scope import assigned_finance_property_ids
 
 
 # ─── Status constants ───
@@ -87,11 +91,31 @@ def get_pm_property_ids(db: Session, user_id: str, org_id: str) -> list:
     return [r[0] for r in rows]
 
 
-def _ensure_property_access(db: Session, membership: OrganizationMember, property_id: str):
-    """Landlord/Finance may touch any property in the org; a PM only their
-    assigned properties; tenants never."""
+def _scoped_property_ids(db: Session, membership: OrganizationMember):
+    """None = every property in the org (landlord). Otherwise the property ids
+    this finance user / property manager is assigned to."""
     role = _role(membership)
-    if role in FULL_ACCESS_ROLES:
+    if role == LANDLORD:
+        return None
+    if role == FINANCE:
+        return assigned_finance_property_ids(db, membership.user_id, membership.organization_id) or []
+    if role == PROPERTY_MANAGER:
+        return get_pm_property_ids(db, membership.user_id, membership.organization_id)
+    return []
+
+
+def _ensure_property_access(db: Session, membership: OrganizationMember, property_id: str):
+    """Landlord may touch any property in the org; finance and property
+    managers only their assigned properties; tenants never."""
+    role = _role(membership)
+    if role == LANDLORD:
+        return
+    if role == FINANCE:
+        if property_id not in (_scoped_property_ids(db, membership) or []):
+            raise HTTPException(
+                status_code=403,
+                detail="You can only manage expenses for properties assigned to you",
+            )
         return
     if role == PROPERTY_MANAGER:
         if property_id not in get_pm_property_ids(db, membership.user_id, membership.organization_id):
@@ -243,12 +267,13 @@ def list_expenses(
 
     query = db.query(Expense).filter(Expense.organization_id == org_id)
 
-    # A property manager only ever sees expenses for their assigned properties.
-    if _role(membership) == PROPERTY_MANAGER:
-        pm_ids = get_pm_property_ids(db, membership.user_id, org_id)
-        if not pm_ids:
+    # Finance and property managers only ever see expenses for their assigned
+    # properties (Dec 2026: finance added).
+    scoped = _scoped_property_ids(db, membership)
+    if scoped is not None:
+        if not scoped:
             return []
-        query = query.filter(Expense.property_id.in_(pm_ids))
+        query = query.filter(Expense.property_id.in_(scoped))
 
     if property_id:
         query = query.filter(Expense.property_id == property_id)
@@ -404,6 +429,7 @@ def approve_expense(db: Session, current_user: User, membership: OrganizationMem
     org_id = membership.organization_id
     _assert_approver(membership)
     expense = _get_org_expense(db, org_id, expense_id)
+    _ensure_property_access(db, membership, expense.property_id)
 
     if expense.status != STATUS_SUBMITTED:
         raise HTTPException(
@@ -431,6 +457,7 @@ def reject_expense(db: Session, current_user: User, membership: OrganizationMemb
     org_id = membership.organization_id
     _assert_approver(membership)
     expense = _get_org_expense(db, org_id, expense_id)
+    _ensure_property_access(db, membership, expense.property_id)
 
     if expense.status != STATUS_SUBMITTED:
         raise HTTPException(
@@ -460,6 +487,7 @@ def pay_expense(db: Session, current_user: User, membership: OrganizationMember,
     org_id = membership.organization_id
     _assert_approver(membership)
     expense = _get_org_expense(db, org_id, expense_id)
+    _ensure_property_access(db, membership, expense.property_id)
 
     # Business rule: an expense cannot be paid unless it is approved.
     if expense.status != STATUS_APPROVED:

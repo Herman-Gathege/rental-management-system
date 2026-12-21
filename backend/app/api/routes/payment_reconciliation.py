@@ -4,6 +4,11 @@ Payment reconciliation endpoints — Sprint 7 cleanup (Batch 3).
 
 Landlord + Finance only (money handling).
 
+Dec 2026 role scoping: finance only sees and acts on review items for leases
+in their assigned properties, plus items not yet matched to any lease (those
+are unassigned money that someone has to match). Applying an item to a lease
+outside their properties is refused.
+
   POST   /payments/reconciliation                    → bulk save items
   GET    /payments/reconciliation                    → list (default: pending_review only)
   GET    /payments/reconciliation/{item_id}          → single item
@@ -26,6 +31,24 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_money_role
 from app.services import payment_reconciliation_service as rec
 from app.services.messaging import notify_payment_received
+from app.services.access_scope import visible_lease_ids
+
+
+def _scope_filter(db, user, membership):
+    """Returns a function: item -> True if the caller may see/act on it."""
+    allowed = visible_lease_ids(db, user, membership)
+    allowed_set = None if allowed is None else set(allowed)
+
+    def in_scope(lease_id):
+        return allowed_set is None or lease_id is None or lease_id in allowed_set
+    return in_scope
+
+
+def _get_scoped_item(db, user, membership, item_id):
+    item = rec.get_review_item(db, membership.organization_id, item_id)
+    if not _scope_filter(db, user, membership)(getattr(item, "lease_id", None)):
+        raise HTTPException(status_code=404, detail="Review item not found")
+    return item
 
 router = APIRouter(
     prefix="/payments/reconciliation",
@@ -76,6 +99,9 @@ def save_items(
     deps=Depends(require_money_role),
 ):
     user, membership, db = deps
+    in_scope = _scope_filter(db, user, membership)
+    if any(not in_scope(i.lease_id) for i in payload.items):
+        raise HTTPException(status_code=404, detail="Lease not found")
     items_data = [i.dict() for i in payload.items]
     saved, skipped = rec.save_review_items(
         db, membership.organization_id, user.id, items_data
@@ -107,7 +133,8 @@ def list_items(
     items = rec.list_review_items(
         db, membership.organization_id, status=status, source=source,
     )
-    return [rec.to_dict(i) for i in items]
+    in_scope = _scope_filter(db, user, membership)
+    return [rec.to_dict(i) for i in items if in_scope(getattr(i, "lease_id", None))]
 
 
 @router.get("/{item_id}")
@@ -116,7 +143,7 @@ def get_item(
     deps=Depends(require_money_role),
 ):
     user, membership, db = deps
-    item = rec.get_review_item(db, membership.organization_id, item_id)
+    item = _get_scoped_item(db, user, membership, item_id)
     return rec.to_dict(item)
 
 
@@ -128,6 +155,9 @@ def apply_item(
     deps=Depends(require_money_role),
 ):
     user, membership, db = deps
+    _get_scoped_item(db, user, membership, item_id)
+    if not _scope_filter(db, user, membership)(payload.lease_id):
+        raise HTTPException(status_code=404, detail="Lease not found")
     item, payment = rec.apply_review_item(
         db=db,
         organization_id=membership.organization_id,
@@ -173,7 +203,8 @@ def find_whatsapp_match(
         amount=payload.amount,
         payment_date=payload.payment_date,
     )
-    return [rec.to_dict(m) for m in matches]
+    in_scope = _scope_filter(db, user, membership)
+    return [rec.to_dict(m) for m in matches if in_scope(getattr(m, "lease_id", None))]
 
 
 @router.post("/{item_id}/reject")
@@ -183,6 +214,7 @@ def reject_item(
     deps=Depends(require_money_role),
 ):
     user, membership, db = deps
+    _get_scoped_item(db, user, membership, item_id)
     item = rec.reject_review_item(
         db=db,
         organization_id=membership.organization_id,
@@ -199,6 +231,7 @@ def delete_item(
     deps=Depends(require_money_role),
 ):
     user, membership, db = deps
+    _get_scoped_item(db, user, membership, item_id)
     rec.delete_review_item(
         db=db,
         organization_id=membership.organization_id,

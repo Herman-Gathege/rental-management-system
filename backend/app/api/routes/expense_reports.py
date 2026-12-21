@@ -1,4 +1,11 @@
 #backend\app\api\routes\expense_reports.py
+#
+# Dec 2026 role scoping: every report is already limited to the caller's
+# properties (resolve_scope: landlord all, finance / PM assigned, tenants 403).
+# Reports that show rent income, balances or profit — rent roll, collection,
+# profit by property, NOI and their CSVs — are now landlord + finance only.
+# Property managers keep the expense reports (their dashboard uses them),
+# matching the rule that managers never see income.
 import csv
 import io
 from datetime import date
@@ -12,6 +19,7 @@ from app.api.deps import get_current_user
 from app.models.users import User
 from app.models.organization_member import OrganizationMember
 from app.services import expense_report_service
+from app.core.roles import LANDLORD, FINANCE
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
 
@@ -31,6 +39,12 @@ def _scope(db: Session, current_user: User, membership: OrganizationMember, prop
     """Resolve the role scope and apply an optional single-property filter."""
     scope = expense_report_service.resolve_scope(db, current_user, membership)
     return expense_report_service.narrow_scope(scope, property_id)
+
+
+def _require_money_view(membership: OrganizationMember):
+    role = membership.role.name if membership.role else None
+    if role not in (LANDLORD, FINANCE):
+        raise HTTPException(status_code=403, detail="Only a landlord or finance user can view income reports")
 
 
 def _csv_response(rows: list, columns: list, filename: str) -> StreamingResponse:
@@ -126,6 +140,7 @@ def profit_by_property(
     db: Session = Depends(get_db),
 ):
     membership = get_user_org(current_user, db)
+    _require_money_view(membership)
     property_ids = _scope(db, current_user, membership, property_id)
     return expense_report_service.profit_by_property(
         db, org_id=membership.organization_id, property_ids=property_ids,
@@ -142,6 +157,7 @@ def noi(
     db: Session = Depends(get_db),
 ):
     membership = get_user_org(current_user, db)
+    _require_money_view(membership)
     property_ids = _scope(db, current_user, membership, property_id)
     return expense_report_service.noi_summary(
         db, org_id=membership.organization_id, property_ids=property_ids,
@@ -164,6 +180,7 @@ def rent_roll(
     db: Session = Depends(get_db),
 ):
     membership = get_user_org(current_user, db)
+    _require_money_view(membership)
     property_ids = _scope(db, current_user, membership, property_id)
 
     rows = expense_report_service.rent_roll(
@@ -214,6 +231,7 @@ def rent_roll_csv(
     db: Session = Depends(get_db),
 ):
     membership = get_user_org(current_user, db)
+    _require_money_view(membership)
     property_ids = _scope(db, current_user, membership, property_id)
 
     rows = expense_report_service.rent_roll(
@@ -245,6 +263,7 @@ def collection(
     db: Session = Depends(get_db),
 ):
     membership = get_user_org(current_user, db)
+    _require_money_view(membership)
     property_ids = _scope(db, current_user, membership, property_id)
     return expense_report_service.collection_report(
         db, org_id=membership.organization_id, property_ids=property_ids,
@@ -261,6 +280,7 @@ def collection_csv(
     db: Session = Depends(get_db),
 ):
     membership = get_user_org(current_user, db)
+    _require_money_view(membership)
     property_ids = _scope(db, current_user, membership, property_id)
     rows = expense_report_service.collection_report(
         db, org_id=membership.organization_id, property_ids=property_ids,
@@ -321,6 +341,7 @@ def profit_by_property_csv(
     db: Session = Depends(get_db),
 ):
     membership = get_user_org(current_user, db)
+    _require_money_view(membership)
     property_ids = _scope(db, current_user, membership, property_id)
     rows = expense_report_service.profit_by_property(
         db, org_id=membership.organization_id, property_ids=property_ids,
