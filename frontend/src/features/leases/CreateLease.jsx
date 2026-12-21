@@ -5,6 +5,16 @@
 //   - "Optional deposits" section: water (rate x basis), garbage, electricity
 //     and service charge. Only the ones switched on for the selected unit's
 //     property are shown; the section is hidden when none are.
+//
+// Dec 2026 UX pass:
+//   - The form is grouped into numbered sections (Unit & tenant, Term & rent,
+//     Deposits, Monthly charges, More details) with one short hint each.
+//   - Required fields carry a small red asterisk (the base deposit marker
+//     used the error-banner style, which showed as a pink box).
+//   - Monthly charges use the same two-column layout as the rest of the form
+//     (instead of grid-2 / grid-3), and water shows a worked example once a
+//     rate is entered.
+//   - A starting meter reading of 0 is accepted (a new meter starts at 0).
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { createLease, uploadSignedLease } from "../../api/leases";
@@ -21,6 +31,38 @@ const OPTIONAL_DEPOSITS = [
 ];
 
 const toNum = (v) => (v === "" || v === null || v === undefined ? null : Number(v));
+
+// Small red asterisk for required fields.
+const Req = () => (
+  <span aria-hidden="true" style={{ color: "#dc2626", marginLeft: 2 }}>*</span>
+);
+
+// A titled group of fields, separated from the one above by a thin line.
+function FormSection({ step, title, hint, children, first = false }) {
+  return (
+    <div
+      style={
+        first
+          ? undefined
+          : { marginTop: 24, paddingTop: 16, borderTop: "1px solid #e5e7eb" }
+      }
+    >
+      <h3 style={{ fontSize: 16, margin: "0 0 4px" }}>
+        {step ? <span className="text-muted" style={{ marginRight: 6 }}>{step}.</span> : null}
+        {title}
+      </h3>
+      {hint && <p className="text-sm text-muted" style={{ margin: "0 0 12px" }}>{hint}</p>}
+      {children}
+    </div>
+  );
+}
+
+// Three equal columns that wrap to fewer on narrow screens.
+const THREE_COL = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+  gap: 12,
+};
 
 export default function CreateLease() {
   const navigate = useNavigate();
@@ -154,8 +196,8 @@ export default function CreateLease() {
     if ((rate !== null && rate < 0) || (prev !== null && prev < 0)) {
       return "Water rate and reading can't be negative.";
     }
-    if ((rate > 0) !== (prev > 0) && (rate || prev)) {
-      return "Water needs both a per-unit rate and a starting reading, or leave both blank.";
+    if (rate > 0 && prev === null) {
+      return "Enter the starting meter reading for water (0 for a new meter).";
     }
     for (const [label, v] of [
       ["Garbage", toNum(garbageMonthly)],
@@ -249,8 +291,11 @@ export default function CreateLease() {
       });
 
       // D14.3: send monthly recurring utility charges (blank = not charged).
-      if (waterPerUnitRate) payload.water_per_unit_rate = parseFloat(waterPerUnitRate);
-      if (waterPrevReading) payload.water_previous_reading = parseFloat(waterPrevReading);
+      // Water is only billed with a rate; a reading of 0 is valid.
+      if (toNum(waterPerUnitRate) > 0) {
+        payload.water_per_unit_rate = parseFloat(waterPerUnitRate);
+        payload.water_previous_reading = parseFloat(waterPrevReading);
+      }
       if (garbageMonthly) payload.garbage_monthly = parseFloat(garbageMonthly);
       if (electricityMonthly) payload.electricity_monthly = parseFloat(electricityMonthly);
       if (serviceChargeMonthly) payload.service_charge_monthly = parseFloat(serviceChargeMonthly);
@@ -283,274 +328,285 @@ export default function CreateLease() {
       {error && <div className="error-text">{error}</div>}
 
       <div className="property-form card">
-        {/* ─── Core lease details ─── */}
-        <div className="form-group">
-          <label htmlFor="unit_id">Unit (vacant only)</label>
-          <select
-            id="unit_id"
-            name="unit_id"
-            className="input"
-            value={form.unit_id}
-            onChange={handleChange}
-            required
-          >
-            <option value="">Select unit...</option>
-            {units.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name} — {u.property_name} (KES{" "}
-                {Number(u.rent_amount).toLocaleString()})
-              </option>
-            ))}
-          </select>
-        </div>
+        {/* ─── 1. Unit & tenant ─── */}
+        <FormSection step={1} title="Unit & tenant" first>
+          <div className="two-col">
+            <div className="form-group">
+              <label htmlFor="unit_id">Unit (vacant only)<Req /></label>
+              <select
+                id="unit_id"
+                name="unit_id"
+                className="input"
+                value={form.unit_id}
+                onChange={handleChange}
+                required
+              >
+                <option value="">Select unit...</option>
+                {units.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name} — {u.property_name} (KES{" "}
+                    {Number(u.rent_amount).toLocaleString()})
+                  </option>
+                ))}
+              </select>
+            </div>
 
-        <div className="form-group">
-          <label htmlFor="tenant_id">Tenant</label>
-          <select
-            id="tenant_id"
-            name="tenant_id"
-            className="input"
-            value={form.tenant_id}
-            onChange={handleChange}
-            required
-          >
-            <option value="">Select tenant...</option>
-            {tenants.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.full_name} — {t.phone}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="two-col">
-          <div className="form-group">
-            <label htmlFor="start_date">Start Date</label>
-            <input
-              id="start_date"
-              name="start_date"
-              className="input"
-              type="date"
-              value={form.start_date}
-              onChange={handleChange}
-              required
-            />
+            <div className="form-group">
+              <label htmlFor="tenant_id">Tenant<Req /></label>
+              <select
+                id="tenant_id"
+                name="tenant_id"
+                className="input"
+                value={form.tenant_id}
+                onChange={handleChange}
+                required
+              >
+                <option value="">Select tenant...</option>
+                {tenants.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.full_name} — {t.phone}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-          <div className="form-group">
-            <label htmlFor="end_date">
-              End Date{" "}
-              {termYears && (
-                <span className="text-sm text-muted">
-                  ({termYears} year term)
-                </span>
-              )}
-            </label>
-            <input
-              id="end_date"
-              name="end_date"
-              className="input"
-              type="date"
-              value={form.end_date}
-              onChange={handleChange}
-            />
+        </FormSection>
+
+        {/* ─── 2. Term & rent ─── */}
+        <FormSection step={2} title="Term & rent" hint="Rent fills in from the unit; change it if this lease is different.">
+          <div className="two-col">
+            <div className="form-group">
+              <label htmlFor="start_date">Start Date<Req /></label>
+              <input
+                id="start_date"
+                name="start_date"
+                className="input"
+                type="date"
+                value={form.start_date}
+                onChange={handleChange}
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="end_date">
+                End Date{" "}
+                {termYears && (
+                  <span className="text-sm text-muted">
+                    ({termYears} year term)
+                  </span>
+                )}
+              </label>
+              <input
+                id="end_date"
+                name="end_date"
+                className="input"
+                type="date"
+                value={form.end_date}
+                onChange={handleChange}
+              />
+            </div>
           </div>
-        </div>
 
-        <div className="two-col">
-          <div className="form-group">
-            <label htmlFor="rent_amount">Monthly Rent (KES)</label>
-            <input
-              id="rent_amount"
-              name="rent_amount"
-              className="input"
-              type="number"
-              value={form.rent_amount}
-              onChange={handleChange}
-              required
-            />
+          <div className="two-col">
+            <div className="form-group">
+              <label htmlFor="rent_amount">Monthly Rent (KES)<Req /></label>
+              <input
+                id="rent_amount"
+                name="rent_amount"
+                className="input"
+                type="number"
+                value={form.rent_amount}
+                onChange={handleChange}
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="billing_day">Billing Day (day of month)</label>
+              <input
+                id="billing_day"
+                name="billing_day"
+                className="input"
+                type="number"
+                min="1"
+                max="28"
+                value={form.billing_day}
+                onChange={handleChange}
+              />
+            </div>
           </div>
-          <div className="form-group">
-            <label htmlFor="deposit_amount">
-              Base Deposit (KES) <span className="error-text">*</span>
-            </label>
-            <input
-              id="deposit_amount"
-              name="deposit_amount"
-              className="input"
-              type="number"
-              min="0"
-              placeholder="Required — enter 0 if none"
-              value={form.deposit_amount}
-              onChange={handleChange}
-              required
-            />
+        </FormSection>
+
+        {/* ─── 3. Deposits ─── */}
+        <FormSection step={3} title="Deposits" hint="Charged once, when the lease is created.">
+          <div className="two-col">
+            <div className="form-group">
+              <label htmlFor="deposit_amount">Base Deposit (KES)<Req /></label>
+              <input
+                id="deposit_amount"
+                name="deposit_amount"
+                className="input"
+                type="number"
+                min="0"
+                placeholder="Enter 0 if none"
+                value={form.deposit_amount}
+                onChange={handleChange}
+                required
+              />
+            </div>
           </div>
-        </div>
 
-        {/* ─── Optional deposits (Bundle 3) ─── */}
-        {showOptional && (
-          <div className="card mt-md">
-            <h3>Optional deposits</h3>
-            <p className="text-sm text-muted">
-              Offered on {selectedProperty?.name}. Fill only the ones this
-              tenant pays; blank fields create no charge.
-            </p>
+          {/* Optional deposits (Bundle 3) — only what this property offers */}
+          {showOptional && (
+            <>
+              <p className="text-sm text-muted" style={{ margin: "4px 0 8px" }}>
+                Optional deposits offered on {selectedProperty?.name}. Leave blank if not charged.
+              </p>
 
-            {offersWater && (
-              <div className="form-group">
-                <label>Water deposit</label>
-                <div className="two-col">
-                  <input
-                    name="water_deposit_rate"
-                    className="input"
-                    type="number"
-                    min="0"
-                    placeholder="Rate per unit (KES)"
-                    value={form.water_deposit_rate}
-                    onChange={handleChange}
-                  />
-                  <input
-                    name="water_deposit_basis"
-                    className="input"
-                    type="number"
-                    min="0"
-                    placeholder="Basis (units)"
-                    value={form.water_deposit_basis}
-                    onChange={handleChange}
-                  />
-                </div>
-                <p className="text-sm text-muted">
-                  {waterAmount
-                    ? `Water deposit: KES ${waterAmount.toLocaleString()} (${waterRate.toLocaleString()} × ${waterBasis.toLocaleString()})`
-                    : "Rate × basis. Leave both blank for no water deposit."}
-                </p>
-              </div>
-            )}
-
-            {offeredOthers.length > 0 && (
-              <div className="two-col">
-                {offeredOthers.map((d) => (
-                  <div className="form-group" key={d.field}>
-                    <label htmlFor={d.field}>{d.label} (KES)</label>
+              {offersWater && (
+                <div className="form-group">
+                  <label>Water deposit</label>
+                  <div className="two-col">
                     <input
-                      id={d.field}
-                      name={d.field}
+                      name="water_deposit_rate"
                       className="input"
                       type="number"
                       min="0"
-                      placeholder="Blank = not charged"
-                      value={form[d.field]}
+                      placeholder="Rate per unit (KES)"
+                      value={form.water_deposit_rate}
                       onChange={handleChange}
+                      aria-label="Water deposit rate per unit"
+                    />
+                    <input
+                      name="water_deposit_basis"
+                      className="input"
+                      type="number"
+                      min="0"
+                      placeholder="Number of units"
+                      value={form.water_deposit_basis}
+                      onChange={handleChange}
+                      aria-label="Water deposit number of units"
                     />
                   </div>
-                ))}
-              </div>
-            )}
+                  {waterAmount ? (
+                    <p className="text-sm text-muted">
+                      Water deposit: KES {waterAmount.toLocaleString()} ({waterRate.toLocaleString()} × {waterBasis.toLocaleString()})
+                    </p>
+                  ) : null}
+                </div>
+              )}
+
+              {offeredOthers.length > 0 && (
+                <div style={THREE_COL}>
+                  {offeredOthers.map((d) => (
+                    <div className="form-group" key={d.field}>
+                      <label htmlFor={d.field}>{d.label} (KES)</label>
+                      <input
+                        id={d.field}
+                        name={d.field}
+                        className="input"
+                        type="number"
+                        min="0"
+                        placeholder="Optional"
+                        value={form[d.field]}
+                        onChange={handleChange}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </FormSection>
+
+        {/* ─── 4. Monthly charges (D14.3) ─── */}
+        <FormSection
+          step={4}
+          title="Monthly charges"
+          hint="Added to the tenant's bill every month on top of rent. Leave blank if not charged."
+        >
+          <div className="two-col">
+            <div className="form-group">
+              <label htmlFor="water_per_unit_rate">Water rate per unit (KES)</label>
+              <input
+                id="water_per_unit_rate"
+                type="number"
+                step="0.01"
+                min="0"
+                className="input"
+                placeholder="e.g. 100"
+                value={waterPerUnitRate}
+                onChange={(e) => setWaterPerUnitRate(e.target.value)}
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="water_previous_reading">
+                Starting meter reading{toNum(waterPerUnitRate) > 0 ? <Req /> : null}
+              </label>
+              <input
+                id="water_previous_reading"
+                type="number"
+                step="0.01"
+                min="0"
+                className="input"
+                placeholder="e.g. 1250 (0 for a new meter)"
+                value={waterPrevReading}
+                onChange={(e) => setWaterPrevReading(e.target.value)}
+              />
+            </div>
           </div>
-        )}
-
-        {/* ─── Monthly recurring charges (D14.3) ─── */}
-        <div className="card mb-md">
-          <h3 className="text-bold mb-sm">Monthly Recurring Charges</h3>
-          <p className="text-muted text-sm mb-md">
-            Optional monthly charges added to every generated bill. Water is
-            billed by meter reading difference × rate; the others are flat.
-          </p>
-
-          {/* Water */}
-          <div className="form-group mb-md">
-            <label className="text-sm text-bold">Water billing</label>
-            <p className="text-muted text-sm mb-sm">
-              Enter the per-unit rate and the starting meter reading. Leave
-              rate blank if this lease does not bill water.
+          {toNum(waterPerUnitRate) > 0 && (
+            <p className="text-sm text-muted" style={{ marginTop: -4 }}>
+              Each month: units used × KES {Number(waterPerUnitRate).toLocaleString()}.
+              For example, 20 units = KES {(20 * Number(waterPerUnitRate)).toLocaleString()}.
+              Record each new reading on the lease page before billing.
             </p>
-            <div className="grid-2 gap-sm">
-              <div>
-                <label className="text-sm">Per-unit rate (KES)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  className="input"
-                  placeholder="e.g. 100"
-                  value={waterPerUnitRate}
-                  onChange={(e) => setWaterPerUnitRate(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="text-sm">Starting meter reading</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  className="input"
-                  placeholder="e.g. 10"
-                  value={waterPrevReading}
-                  onChange={(e) => setWaterPrevReading(e.target.value)}
-                />
-              </div>
+          )}
+
+          <div style={THREE_COL}>
+            <div className="form-group">
+              <label htmlFor="garbage_monthly">Garbage (KES)</label>
+              <input
+                id="garbage_monthly"
+                type="number"
+                step="0.01"
+                min="0"
+                className="input"
+                placeholder="Optional"
+                value={garbageMonthly}
+                onChange={(e) => setGarbageMonthly(e.target.value)}
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="electricity_monthly">Electricity (KES)</label>
+              <input
+                id="electricity_monthly"
+                type="number"
+                step="0.01"
+                min="0"
+                className="input"
+                placeholder="Optional"
+                value={electricityMonthly}
+                onChange={(e) => setElectricityMonthly(e.target.value)}
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="service_charge_monthly">Service charge (KES)</label>
+              <input
+                id="service_charge_monthly"
+                type="number"
+                step="0.01"
+                min="0"
+                className="input"
+                placeholder="Optional"
+                value={serviceChargeMonthly}
+                onChange={(e) => setServiceChargeMonthly(e.target.value)}
+              />
             </div>
           </div>
+        </FormSection>
 
-          {/* Flat charges — 3 inputs in one row */}
-          <div className="form-group">
-            <label className="text-sm text-bold mb-sm">Other monthly charges</label>
-            <div className="grid-3 gap-sm">
-              <div>
-                <label className="text-sm">Garbage (KES)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  className="input"
-                  placeholder="Optional"
-                  value={garbageMonthly}
-                  onChange={(e) => setGarbageMonthly(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="text-sm">Electricity (KES)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  className="input"
-                  placeholder="Optional"
-                  value={electricityMonthly}
-                  onChange={(e) => setElectricityMonthly(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="text-sm">Service charge (KES)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  className="input"
-                  placeholder="Optional"
-                  value={serviceChargeMonthly}
-                  onChange={(e) => setServiceChargeMonthly(e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="billing_day">Billing Day (day of month)</label>
-          <input
-            id="billing_day"
-            name="billing_day"
-            className="input"
-            type="number"
-            min="1"
-            max="28"
-            value={form.billing_day}
-            onChange={handleChange}
-          />
-        </div>
-
-        {/* ─── Additional Details (collapsible) ─── */}
+        {/* ─── 5. More details (collapsible) ─── */}
+        <FormSection step={5} title="More details">
         <CollapsibleSection
           title="Additional Lease Details"
           summary={
@@ -575,8 +631,7 @@ export default function CreateLease() {
               onChange={handleChange}
             />
             <p className="text-sm text-muted">
-              Date when keys are issued to the tenant. May be after the lease
-              start date if subject to payment of rent and deposit.
+              When keys are handed over, if later than the start date.
             </p>
           </div>
 
@@ -593,10 +648,6 @@ export default function CreateLease() {
               value={form.signed_on_behalf_of}
               onChange={handleChange}
             />
-            <p className="text-sm text-muted">
-              Use this if someone is signing the lease on behalf of the actual
-              landlord.
-            </p>
           </div>
 
           <div className="form-group">
@@ -629,11 +680,9 @@ export default function CreateLease() {
                 )}
               </div>
             </div>
-            <p className="text-sm text-muted">
-              Upload a scan of the signed paper lease agreement.
-            </p>
           </div>
         </CollapsibleSection>
+        </FormSection>
 
         {/* ─── Custom Fields ─── */}
         <div className="card mt-md">
