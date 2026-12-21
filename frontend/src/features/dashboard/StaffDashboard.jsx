@@ -1,48 +1,47 @@
 //frontend/src/features/dashboard/StaffDashboard.jsx
 //
-// Property Manager dashboard (Sprint 4.5).
-// Stats scope to the property chosen in the navbar switcher (All = every
-// assigned property); refetches on change. The "Your Properties" list always
-// shows all assigned properties.
+// Property Manager dashboard.
 //
-// Sprint 5: adds a best-effort "Expenses (YTD)" widget. Per the MVP guide the
-// PM dashboard shows OPERATIONAL expense data only — what they've submitted,
-// what's pending/approved, and what's been spent — and NO financial reports.
-// Income, profit and NOI are deliberately NOT shown here (those require
-// revenue, which is above the PM's pay grade). The widget is fed by a single
-// per-status expense summary; it never fetches income or NOI.
+// Dec 2026 UX pass: same flow as the landlord dashboard (DashboardContent.jsx)
+// so every role reads the page the same way:
+//   1. Header — title, greeting, which property is being viewed
+//   2. KPI row — Vacant Units (primary, the PM's action item), Occupancy,
+//      Active Leases, Tenants
+//   3. Two panels — Expenses YTD (primary) + Your Properties (secondary)
+//   4. Tickets + Notifications side by side
+// Reuses the landlord dashboard classes in styles/dashboard.css.
+//
+// Unchanged from before: stats scope to the property chosen in the navbar
+// switcher (All = every assigned property) and refetch on change; "Your
+// Properties" always lists every assigned property. Per the MVP guide the PM
+// sees OPERATIONAL expense data only — never income, profit or NOI.
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { FiArrowRight, FiHome, FiKey, FiFileText, FiUsers, FiTool, FiMapPin } from "react-icons/fi";
 import { useAuth } from "../../context/AuthContext";
 import { useProperty } from "../../context/PropertyContext";
 import { getManagerSummary, getManagerProperties } from "../../api/dashboard";
 import { getExpenseSummary, getExpensesByCategory } from "../../api/expenses";
 import NotificationsCard from "../../components/ui/NotificationsCard";
 import TicketsSummaryCard from "../../components/ui/TicketsSummaryCard";
+import SEO from "../../components/SEO";
 
-const money = (n) => `KES ${Number(n || 0).toLocaleString()}`;
+const money = (n) =>
+  "KES " + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
 
 const ytd = () => {
   const year = new Date().getFullYear();
   return { start_date: `${year}-01-01`, end_date: new Date().toISOString().slice(0, 10) };
 };
 
-const BAR_TRACK = {
-  background: "#eef2f7",
-  borderRadius: 4,
-  height: 10,
-  flex: 1,
-  overflow: "hidden",
-};
-
-function Bar({ label, amount, max, color }) {
+function Bar({ label, amount, max }) {
   const pct = max > 0 ? Math.max(2, Math.round((amount / max) * 100)) : 0;
   return (
     <div className="flex items-center gap-sm mb-sm">
       <div className="text-sm" style={{ width: 130 }}>{label}</div>
-      <div style={BAR_TRACK}>
-        <div style={{ width: `${pct}%`, background: color, height: "100%" }} />
+      <div style={{ background: "#eef2f7", borderRadius: 4, height: 10, flex: 1, overflow: "hidden" }}>
+        <div style={{ width: `${pct}%`, background: "var(--primary)", height: "100%" }} />
       </div>
       <div className="text-sm text-bold" style={{ width: 110, textAlign: "right" }}>
         {money(amount)}
@@ -62,7 +61,6 @@ export default function StaffDashboard() {
   const [error, setError] = useState("");
 
   // Expense widget (best-effort, doesn't block the core dashboard).
-  // Operational only — per-status totals + category breakdown. No income/NOI.
   const [expenseSummary, setExpenseSummary] = useState(null);
   const [byCategory, setByCategory] = useState([]);
 
@@ -82,15 +80,12 @@ export default function StaffDashboard() {
         setError("");
       } catch (err) {
         if (!active) return;
-        setError(
-          err?.response?.data?.detail || "Could not load your dashboard."
-        );
+        setError(err?.response?.data?.detail || "Could not load your dashboard.");
       } finally {
         if (active) setLoading(false);
       }
 
-      // Expense reports — separate so a failure here leaves the rest intact.
-      // Only the expense-status summary + category split; never income or NOI.
+      // Expenses — separate so a failure here leaves the rest intact.
       try {
         const params = ytd();
         if (activePropertyId) params.property_id = activePropertyId;
@@ -114,30 +109,30 @@ export default function StaffDashboard() {
     };
   }, [activePropertyId]);
 
-  const displayName = user?.full_name || user?.email || "there";
+  if (!user) return null;
 
-  const cards = summary
-    ? [
-        { label: "Properties", value: summary.properties },
-        { label: "Units", value: summary.units },
-        { label: "Occupied Units", value: summary.occupied_units },
-        { label: "Vacant Units", value: summary.vacant_units },
-        { label: "Active Leases", value: summary.active_leases },
-        { label: "Tenants", value: summary.tenants },
-      ]
-    : [];
+  const greeting = user.full_name || user.email || "there";
 
+  const occRate = summary && summary.units > 0
+    ? Math.round((summary.occupied_units / summary.units) * 100)
+    : 0;
   const maxCategory = Math.max(0, ...byCategory.map((c) => c.total));
 
   return (
     <div className="p-6">
-      <div className="text-lg font-bold mb-md">
-        Welcome, <span className="company-blue text-bold">{displayName}</span> 👋
-      </div>
-
-      <div className="text-muted mb-md">
-        Viewing: {activeProperty ? activeProperty.name : "All Properties"}
-      </div>
+      <SEO title="Dashboard · AlphaOne" />
+      <header className="dash-header">
+        <div className="dash-branding">
+          <h1 className="dash-title">Dashboard</h1>
+          <p className="dash-greeting">Welcome, <span className="dash-greeting-name">{greeting}</span></p>
+        </div>
+        <div className="dash-selector">
+          <span className="dash-selector-label">Viewing:</span>{" "}
+          <span className="dash-selector-value">
+            {activeProperty ? activeProperty.name : "All Properties"}
+          </span>
+        </div>
+      </header>
 
       {loading && <div className="dash-panel">Loading your dashboard…</div>}
 
@@ -150,78 +145,119 @@ export default function StaffDashboard() {
       {!loading && !error && summary && (
         <>
           {summary.properties === 0 && (
-            <div className="hint mb-md">
-              No properties are assigned to you yet. Once a landlord assigns you
-              to properties, your stats will appear here.
+            <div className="info-banner-warning mb-md">
+              <p>
+                No properties are assigned to you yet. Once a landlord assigns you
+                to properties, your stats will appear here.
+              </p>
             </div>
           )}
 
-          <div className="dash-grid mb-md">
-            {cards.map((c) => (
-              <div className="dash-stat" key={c.label}>
-                <div className="dash-stat-value">{c.value}</div>
-                <div className="dash-stat-label">{c.label}</div>
+          {/* ─── KPI ROW ─── */}
+          <div className="kpi-grid mb-md">
+            {/* Vacant Units — primary KPI: filling units is the PM's main job */}
+            <div className="kpi-card kpi-card-outstanding">
+              <div className="kpi-icon"><FiKey size={18} aria-hidden="true" /></div>
+              <div className="kpi-label">Vacant Units</div>
+              <div className="kpi-value">{summary.vacant_units}</div>
+              <div className="kpi-sub">of {summary.units} units</div>
+            </div>
+
+            <div className="kpi-card kpi-card-quiet">
+              <div className="kpi-icon"><FiHome size={18} aria-hidden="true" /></div>
+              <div className="kpi-label">Occupancy Rate</div>
+              <div className="kpi-value">{occRate}%</div>
+              <div className="kpi-sub">
+                {summary.occupied_units} of {summary.units} units
               </div>
-            ))}
+            </div>
+
+            <div className="kpi-card kpi-card-quiet">
+              <div className="kpi-icon"><FiFileText size={18} aria-hidden="true" /></div>
+              <div className="kpi-label">Active Leases</div>
+              <div className="kpi-value">{summary.active_leases}</div>
+              <div className="kpi-sub">
+                across {summary.properties} propert{summary.properties === 1 ? "y" : "ies"}
+              </div>
+            </div>
+
+            <div className="kpi-card kpi-card-quiet">
+              <div className="kpi-icon"><FiUsers size={18} aria-hidden="true" /></div>
+              <div className="kpi-label">Tenants</div>
+              <div className="kpi-value">{summary.tenants}</div>
+              <div className="kpi-sub">on your properties</div>
+            </div>
           </div>
 
-          {/* ─── Expenses (YTD) — Sprint 5, operational only ─── */}
-          {expenseSummary && (
-            <div className="dash-panel mb-md">
-              <div className="flex items-center justify-between mb-sm">
-                <div className="dash-panel-title">Expenses (YTD)</div>
-                <Link to="/manager/expenses" className="btn btn-secondary btn-sm">
-                  View all
+          {/* ─── PANELS: Expenses (primary) + Your Properties (secondary) ─── */}
+          <div className="dashboard-bottom-grid mb-md">
+            <div className="dash-panel dash-panel--primary">
+              <div className="dash-panel-header">
+                <h2 className="dash-panel-title">
+                  <FiTool size={16} className="panel-title-icon panel-title-amber" aria-hidden="true" />
+                  Expenses · This Year
+                </h2>
+                <Link to="/manager/expenses" className="btn-link">
+                  View all <FiArrowRight size={14} aria-hidden="true" />
                 </Link>
               </div>
 
-              <div className="dash-grid mb-md">
-                <div className="dash-stat">
-                  <div className="dash-stat-value">{money(expenseSummary.total_submitted)}</div>
-                  <div className="dash-stat-label">Submitted · pending approval</div>
-                </div>
-                <div className="dash-stat">
-                  <div className="dash-stat-value">{money(expenseSummary.total_approved)}</div>
-                  <div className="dash-stat-label">Approved · awaiting payment</div>
-                </div>
-                <div className="dash-stat">
-                  <div className="dash-stat-value">{money(expenseSummary.total_paid)}</div>
-                  <div className="dash-stat-label">Spent (paid)</div>
-                </div>
-              </div>
-
-              {byCategory.length === 0 ? (
-                <p className="text-sm text-muted">No paid expenses yet this year.</p>
+              {!expenseSummary ? (
+                <div className="text-muted text-sm">Expense figures are not available right now.</div>
               ) : (
-                byCategory.map((c) => (
-                  <Bar
-                    key={c.category_id}
-                    label={c.category_name}
-                    amount={c.total}
-                    max={maxCategory}
-                    color="#2563eb"
-                  />
+                <>
+                  <div className="dash-row">
+                    <span className="text-muted">Submitted · awaiting approval</span>
+                    <span className="text-bold">{money(expenseSummary.total_submitted)}</span>
+                  </div>
+                  <div className="dash-row">
+                    <span className="text-muted">Approved · awaiting payment</span>
+                    <span className="text-bold">{money(expenseSummary.total_approved)}</span>
+                  </div>
+                  <div className="dash-row mb-md">
+                    <span className="text-muted">Paid</span>
+                    <span className="text-bold">{money(expenseSummary.total_paid)}</span>
+                  </div>
+
+                  <p className="dash-panel-sub">Paid by category</p>
+                  {byCategory.length === 0 ? (
+                    <div className="text-muted text-sm">No paid expenses yet this year.</div>
+                  ) : (
+                    byCategory.map((c) => (
+                      <Bar key={c.category_id} label={c.category_name} amount={c.total} max={maxCategory} />
+                    ))
+                  )}
+                </>
+              )}
+            </div>
+
+            <div className="dash-panel dash-panel--secondary">
+              <div className="dash-panel-header">
+                <h2 className="dash-panel-title">
+                  <FiMapPin size={16} className="panel-title-icon panel-title-muted" aria-hidden="true" />
+                  Your Properties
+                </h2>
+                <Link to="/manager/properties" className="btn-link btn-link--quiet">
+                  View all <FiArrowRight size={14} aria-hidden="true" />
+                </Link>
+              </div>
+              {properties.length === 0 ? (
+                <div className="text-muted">No properties assigned.</div>
+              ) : (
+                properties.map((p) => (
+                  <div className="dash-row" key={p.id}>
+                    <span className="text-bold">{p.name}</span>
+                    <span className="text-muted">{p.city}</span>
+                  </div>
                 ))
               )}
             </div>
-          )}
+          </div>
 
-          <TicketsSummaryCard />
-
-          <NotificationsCard />
-
-          <div className="dash-panel">
-            <div className="dash-panel-title">Your Properties</div>
-            {properties.length === 0 ? (
-              <div className="text-muted">No properties assigned.</div>
-            ) : (
-              properties.map((p) => (
-                <div className="dash-row" key={p.id}>
-                  <span className="text-bold">{p.name}</span>
-                  <span className="text-muted">{p.city}</span>
-                </div>
-              ))
-            )}
+          {/* ─── Tickets + Notifications ─── */}
+          <div className="dashboard-bottom-grid mb-md">
+            <TicketsSummaryCard />
+            <NotificationsCard />
           </div>
         </>
       )}
