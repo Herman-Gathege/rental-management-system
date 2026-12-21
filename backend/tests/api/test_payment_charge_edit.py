@@ -2,6 +2,11 @@
 
 Tests call route functions directly with test session to bypass JWT auth,
 following the pattern in test_search_and_outstanding.py.
+
+Dec 2026 (role scoping): finance may only edit payments on leases in the
+properties assigned to them. The lease now sits on a real property/unit and
+the finance user is assigned to that property; one extra test checks that an
+unassigned finance user gets 404.
 """
 import pytest
 import uuid
@@ -20,6 +25,9 @@ from app.models.users import User
 from app.models.organization_member import OrganizationMember
 from app.models.tenant import Tenant
 from app.models.lease import Lease
+from app.models.property import Property
+from app.models.unit import Unit
+from app.models.property_finance_manager import PropertyFinanceManager
 from app.core.roles import LANDLORD, FINANCE, PROPERTY_MANAGER, TENANT
 
 
@@ -52,9 +60,57 @@ def roles(db: Session):
 
 
 @pytest.fixture
-def finance_user(db: Session, test_org, roles):
+def test_property(db: Session, test_org):
+    prop = Property(
+        id=str(uuid.uuid4()),
+        organization_id=test_org.id,
+        name="Edit Test Property",
+        address="1 Test Road",
+        city="Nairobi",
+        country="Kenya",
+    )
+    db.add(prop)
+    db.flush()
+    return prop
+
+
+@pytest.fixture
+def test_unit(db: Session, test_property):
+    unit = Unit(
+        id=str(uuid.uuid4()),
+        property_id=test_property.id,
+        name="E1",
+        rent_amount=25000,
+        is_active=True,
+    )
+    db.add(unit)
+    db.flush()
+    return unit
+
+
+@pytest.fixture
+def finance_user(db: Session, test_org, roles, test_property):
+    """Finance user assigned to the property the test lease is in."""
     user_id = str(uuid.uuid4())
     user = User(id=user_id, email="finance@test.com", full_name="Finance User", password_hash="test-hash")
+    db.add(user)
+    member = OrganizationMember(
+        id=str(uuid.uuid4()),
+        user_id=user_id,
+        organization_id=test_org.id,
+        role_id=roles[FINANCE].id,
+    )
+    db.add(member)
+    db.add(PropertyFinanceManager(id=str(uuid.uuid4()), property_id=test_property.id, user_id=user_id))
+    db.flush()
+    return user, member
+
+
+@pytest.fixture
+def unassigned_finance_user(db: Session, test_org, roles):
+    """Finance user with no property assignment."""
+    user_id = str(uuid.uuid4())
+    user = User(id=user_id, email="finance2@test.com", full_name="Unassigned Finance", password_hash="test-hash")
     db.add(user)
     member = OrganizationMember(
         id=str(uuid.uuid4()),
@@ -135,11 +191,11 @@ def test_tenant(db: Session, test_org):
 
 
 @pytest.fixture
-def test_lease(db: Session, test_org, test_tenant):
+def test_lease(db: Session, test_org, test_tenant, test_unit):
     lease = Lease(
         id=str(uuid.uuid4()),
         organization_id=test_org.id,
-        unit_id=str(uuid.uuid4()),
+        unit_id=test_unit.id,
         tenant_id=test_tenant.id,
         start_date=date(2026, 1, 1),
         end_date=None,
@@ -236,6 +292,18 @@ class TestPaymentEdit:
         )
         assert result["amount"] == 30000
         assert "updated_at" in result
+
+    def test_unassigned_finance_cannot_edit_payment(self, db: Session, unassigned_finance_user, test_payment):
+        user, membership = unassigned_finance_user
+        payload = payment_update_payload(amount=30000)
+
+        with pytest.raises(Exception) as exc_info:
+            update_payment(
+                payment_id=test_payment.id,
+                payload=payload,
+                deps=(user, membership, db),
+            )
+        assert exc_info.value.status_code == 404
 
     def test_landlord_can_edit_payment(self, db: Session, landlord_user, test_payment):
         user, membership = landlord_user

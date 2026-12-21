@@ -124,6 +124,9 @@ def test_charges_outstanding_is_rent_only(db, org, landlord_user, landlord_membe
 
 
 def test_payments_search_matches_full_dataset(db, org, landlord_user, landlord_membership, property, unit, tenant_record):
+    # Dec 2026: list_payments now scopes by role, so the role name must match
+    # the app's uppercase constant (conftest creates it lowercase).
+    landlord_membership.role.name = "LANDLORD"  # app compares uppercase role constants
     _build(db, org, landlord_user, property, unit, tenant_record)
 
     by_ref = list_payments(
