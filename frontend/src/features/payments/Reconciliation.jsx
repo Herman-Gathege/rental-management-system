@@ -23,7 +23,9 @@ import { getTenants } from "../../api/tenants";
 import { getLeases } from "../../api/leases";
 import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
-import { FiCheck, FiTrash2 } from "react-icons/fi";
+// FiX was used for the Reject button but never imported, which crashed the
+// page as soon as a pending item rendered (Dec 2026 fix).
+import { FiCheck, FiTrash2, FiX } from "react-icons/fi";
 import SearchBar from "../../components/ui/SearchBar";
 
 const money = (n) => "KES " + Number(n || 0).toLocaleString();

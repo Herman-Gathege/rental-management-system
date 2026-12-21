@@ -1,4 +1,7 @@
 //frontend\src\features\payments\Payments.jsx
+//
+// Dec 2026: Finance can record payments too (same as landlords). The
+// "Record Payment" button now points at the right page for each role.
 import { useEffect, useState } from "react";
 import { getPayments } from "../../api/payments";
 import { useProperty } from "../../context/PropertyContext";
@@ -26,11 +29,11 @@ export default function Payments() {
   const pg = useServerPagination(PER_PAGE);
   const { page, setPage, total, setTotal, totalPages, limit, offset, reset } = pg;
 
-  // Only the landlord records payments. Finance has a read-only view of this
-  // page (and no /finance/payments/record route exists), so the button is
-  // hidden for them. The record link is owner-scoped, so gating on LANDLORD
-  // also keeps it from showing anywhere it wouldn't work.
-  const canRecord = user?.role === "LANDLORD";
+  // Landlord and Finance record payments (the backend accepts both). Each
+  // role goes to the record page under its own section.
+  const canRecord = user?.role === "LANDLORD" || user?.role === "FINANCE";
+  const recordPath =
+    user?.role === "FINANCE" ? "/finance/payments/record" : "/owner/payments/record";
 
   // Edit permission: Finance and Landlord only (matches backend role gate)
   const canEdit = user?.role === "FINANCE" || user?.role === "LANDLORD";
@@ -100,7 +103,7 @@ export default function Payments() {
       <div className="properties-header">
         <h2>Payment History</h2>
         {canRecord && (
-          <Link to="/owner/payments/record" className="btn btn-primary btn-sm">
+          <Link to={recordPath} className="btn btn-primary btn-sm">
             + Record Payment
           </Link>
         )}
@@ -122,7 +125,7 @@ export default function Payments() {
         <div className="empty-state">
           <p>No payments recorded yet.</p>
           {canRecord && (
-            <Link to="/owner/payments/record" className="btn btn-primary">
+            <Link to={recordPath} className="btn btn-primary">
               Record First Payment
             </Link>
           )}
@@ -173,7 +176,7 @@ export default function Payments() {
           </div>
 
           <div className="hidden-desktop properties-cards">
-            {payments.map((p) => (
+            {filteredPayments.map((p) => (
               <div key={p.id} className="property-card card">
                 <strong>{p.tenant_name}</strong>
                 <div className="text-sm">KES {Number(p.amount).toLocaleString()}</div>

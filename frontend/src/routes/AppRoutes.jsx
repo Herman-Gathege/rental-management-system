@@ -295,6 +295,8 @@ export default function AppRoutes() {
         {/* Sprint 4.5 Chunk 5 */}
         <Route path="billing" element={<Billing />} />
         <Route path="payments" element={<PaymentsList />} />
+        {/* Dec 2026 — Finance records payments, same as the landlord */}
+        <Route path="payments/record" element={<RecordPayment />} />
         <Route path="payments/batch" element={<BatchPayments />} />
         {/* Sprint 7 cleanup Batch 3 — payment reconciliation queue */}
         <Route path="payments/reconciliation" element={<Reconciliation />} />

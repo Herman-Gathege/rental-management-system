@@ -12,15 +12,24 @@
 //           deposit pool; offers a link to edit the lease
 //   - Second and subsequent payments on a lease with the deposit fully
 //     settled behave exactly as before — no warning, smart-default Rent.
+//
+// Dec 2026: used by Finance as well as the landlord. After saving or
+// cancelling, each role returns to its own Payment History page. Finance
+// can't edit leases, so the "set the deposit first" hint links to Leases for
+// the landlord only and tells Finance to ask the landlord.
 
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 import { recordPayment } from "../../api/payments";
 import { getLeases } from "../../api/leases";
 import { getTenants } from "../../api/tenants";
 
 export default function RecordPayment() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isFinance = user?.role === "FINANCE";
+  const base = isFinance ? "/finance" : "/owner";
   const [leases, setLeases] = useState([]);
   const [tenants, setTenants] = useState([]);
 
@@ -163,7 +172,7 @@ export default function RecordPayment() {
         ...form,
         amount: parseFloat(form.amount),
       });
-      navigate("/owner/payments");
+      navigate(`${base}/payments`);
     } catch (err) {
       setError(err.response?.data?.detail || "Failed to record payment");
     } finally {
@@ -267,10 +276,17 @@ export default function RecordPayment() {
                 <p className="text-sm">
                   This lease has no deposit amount set, so recording this as
                   rent won't update any deposit balance. If this tenant did pay
-                  a deposit, set the deposit amount first in{" "}
-                  <Link to={`/owner/leases`} className="link">
-                    Leases
-                  </Link>
+                  a deposit,{" "}
+                  {isFinance ? (
+                    "ask the landlord to set the deposit amount on the lease first"
+                  ) : (
+                    <>
+                      set the deposit amount first in{" "}
+                      <Link to="/owner/leases" className="link">
+                        Leases
+                      </Link>
+                    </>
+                  )}
                   . Otherwise confirm below.
                 </p>
               </>
@@ -328,7 +344,7 @@ export default function RecordPayment() {
           >
             {submitting ? "Recording..." : "Record Payment"}
           </button>
-          <button className="btn btn-secondary" onClick={() => navigate("/owner/payments")} type="button">Cancel</button>
+          <button className="btn btn-secondary" onClick={() => navigate(`${base}/payments`)} type="button">Cancel</button>
         </div>
       </div>
     </section>
