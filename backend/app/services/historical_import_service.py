@@ -28,6 +28,21 @@ Safety rules (from the delivery brief):
   - No WhatsApp / email notifications are sent from this module.
   - Money is Decimal throughout.
 
+Dec 2026 fixes (21 Dec):
+  - An existing lease is matched when the SAME tenant has a lease on the SAME
+    unit whose dates overlap the file's (before: only an exact start date
+    matched, so a lease typed into AlphaOne as starting 1 Jan while the file
+    said 1 Dec was rejected as "overlaps an existing lease").
+      * File starts earlier → the AlphaOne lease's start (and move-in) date
+        moves back to the file's date and the missing months are billed.
+      * File starts later → AlphaOne's start is kept; history is added.
+    Overlap with a DIFFERENT tenant's lease is still an error.
+  - One M-Pesa reference may appear on two rows of the same lease when they
+    are different payment types (one payment split into deposit + rent).
+    Same reference + same type, or the same reference on another lease, is
+    still an error. Re-uploads skip payments already imported (by reference
+    and type).
+
 The module never commits — the route handler does, after audit logging.
 """
 from __future__ import annotations
@@ -292,6 +307,9 @@ class LeasePlan:
     existing_tenant_id: Optional[str] = None
     existing_tenant_name: Optional[str] = None
     existing_lease_id: Optional[str] = None
+    # Set when the matched AlphaOne lease starts later than the file's
+    # start_date: commit moves that lease's start back to `start`.
+    backdate_existing: bool = False
     charge_months: list = field(default_factory=list)   # [(billing_month, due_date)]
     create_deposit_charge: bool = False
     errors: list = field(default_factory=list)
@@ -395,9 +413,12 @@ def _analyze(db: Session, org_id: str, content: bytes, cutoff: date) -> ImportPl
         lid for (lid,) in db.query(Charge.lease_id)
         .filter(Charge.organization_id == org_id, Charge.charge_type == "deposit").all()
     }
+    # (reference, payment_type) pairs already in AlphaOne. Keyed by type too,
+    # so a split payment (deposit + rent under one M-Pesa code) is recognised
+    # part by part on re-upload.
     existing_refs = {
-        (r or "").strip().upper()
-        for (r,) in db.query(Payment.reference)
+        ((r or "").strip().upper(), (pt or "rent"))
+        for (r, pt) in db.query(Payment.reference, Payment.payment_type)
         .filter(Payment.organization_id == org_id, Payment.reference.isnot(None)).all()
         if r
     }
@@ -546,10 +567,33 @@ def _analyze(db: Session, org_id: str, content: bytes, cutoff: date) -> ImportPl
         # ── Match an existing lease (idempotency / current tenant back-history) ──
         unit_existing = leases_by_unit.get(lp.unit_id, [])
         if lp.existing_tenant_id:
+            # 1. Exact start date (re-upload of the same file).
             for ex in unit_existing:
                 if ex["tenant_id"] == lp.existing_tenant_id and ex["start"] == lp.start:
                     lp.existing_lease_id = ex["id"]
                     break
+            # 2. Same tenant, same unit, overlapping dates = the same tenancy
+            #    with a different start date in AlphaOne.
+            if not lp.existing_lease_id:
+                for ex in unit_existing:
+                    if (
+                        ex["tenant_id"] == lp.existing_tenant_id
+                        and lp.start <= ex["end"]
+                        and ex["start"] <= lp.effective_end
+                    ):
+                        lp.existing_lease_id = ex["id"]
+                        if lp.start < ex["start"]:
+                            lp.backdate_existing = True
+                            lp.warnings.append(
+                                f"this tenant's lease in AlphaOne starts {ex['start']}; its start "
+                                f"date will move back to {lp.start} and the earlier months will be billed"
+                            )
+                        else:
+                            lp.warnings.append(
+                                f"this tenant's lease in AlphaOne already starts {ex['start']}; "
+                                f"that start date is kept and history from {lp.start} is added"
+                            )
+                        break
 
         # ── Overlap checks ──
         for ex in unit_existing:
@@ -607,7 +651,7 @@ def _analyze(db: Session, org_id: str, content: bytes, cutoff: date) -> ImportPl
 
     # ── Payments sheet ──
     payments: list[PaymentPlan] = []
-    seen_refs: dict[str, int] = {}
+    seen_refs: dict[str, tuple] = {}   # reference -> (row, lease ref_key, {types})
     seen_sigs: dict[tuple, int] = {}
 
     for r in pay_rows:
@@ -669,13 +713,27 @@ def _analyze(db: Session, org_id: str, content: bytes, cutoff: date) -> ImportPl
             pp.warnings.append("payment date is well outside this lease's period — check the lease_ref")
 
         if ref:
-            if ref in existing_refs:
+            if (ref, pp.payment_type) in existing_refs:
                 pp.duplicate = True
             elif ref in seen_refs:
-                pp.errors.append(f"reference {ref} appears twice in the file (also row {seen_refs[ref]})")
-                continue
+                first_row, first_lease, types = seen_refs[ref]
+                if first_lease != lp.ref_key:
+                    pp.errors.append(
+                        f"reference {ref} is also used on row {first_row} for a different lease"
+                    )
+                    continue
+                if pp.payment_type in types:
+                    pp.errors.append(
+                        f"reference {ref} appears twice in the file as {pp.payment_type} (also row {first_row})"
+                    )
+                    continue
+                # Same M-Pesa payment split into deposit + rent: allowed.
+                types.add(pp.payment_type)
+                pp.warnings.append(
+                    f"reference {ref} is shared with row {first_row} — treated as one payment split into deposit and rent"
+                )
             else:
-                seen_refs[ref] = pp.row
+                seen_refs[ref] = (pp.row, lp.ref_key, {pp.payment_type})
         else:
             if lp.existing_lease_id and (
                 lp.existing_lease_id, pp.payment_date, pp.amount, pp.payment_type
@@ -709,6 +767,8 @@ def _analyze(db: Session, org_id: str, content: bytes, cutoff: date) -> ImportPl
 # ─── Preview ─────────────────────────────────────────────────────────────
 
 def _lease_action(lp: LeasePlan) -> str:
+    if lp.existing_lease_id and lp.backdate_existing:
+        return "Existing lease — move start back, add history"
     if lp.existing_lease_id:
         return "Existing lease — add history"
     return "New ended lease" if lp.status == "ended" else "New active lease"
@@ -837,6 +897,12 @@ def commit_import(
         tenant_id = lp.existing_tenant_id or tenant_id_by_phone[lp.phone]
         if lp.existing_lease_id:
             lease_id = lp.existing_lease_id
+            if lp.backdate_existing:
+                existing = db.query(Lease).filter(Lease.id == lease_id).first()
+                if existing and lp.start < existing.start_date:
+                    existing.start_date = lp.start
+                    if not existing.move_in_date or existing.move_in_date > lp.start:
+                        existing.move_in_date = lp.start
         else:
             lease = Lease(
                 id=str(uuid.uuid4()),
