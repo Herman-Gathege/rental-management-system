@@ -1,15 +1,25 @@
 //frontend/src/features/dashboard/ManagerProperties.jsx
 //
-// Property Manager — Properties (read-only, Sprint 4.5).
-// Lists the properties assigned to this manager via /dashboard/manager/properties.
-// Responsive: table on desktop, MobileCardList stacked cards below 768px.
+// Property Manager — Properties (read-only).
+// Lists the properties assigned to this manager via /dashboard/manager/properties
+// (server-scoped: only assigned properties in their own organization).
+//
+// Dec 2026 UX pass: same look as the landlord Properties/Units pages — page
+// header, search, paginated table on desktop, cards on mobile. Still read-only
+// and still on the manager endpoint; nothing here calls a landlord endpoint.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getManagerProperties } from "../../api/dashboard";
-import MobileCardList from "../../components/ui/MobileCardList";
+import SearchBar from "../../components/ui/SearchBar";
+import SEO from "../../components/SEO";
+import Pagination from "../../components/Pagination";
+
+const PER_PAGE = 25;
 
 export default function ManagerProperties() {
   const [properties, setProperties] = useState([]);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -19,7 +29,7 @@ export default function ManagerProperties() {
       try {
         const data = await getManagerProperties();
         if (!active) return;
-        setProperties(data);
+        setProperties(data || []);
       } catch (err) {
         if (!active) return;
         setError(err?.response?.data?.detail || "Could not load your properties.");
@@ -33,76 +43,90 @@ export default function ManagerProperties() {
     };
   }, []);
 
-  if (loading) {
-    return (
-      <div className="p-6">
-        <div className="dash-panel">Loading your properties…</div>
-      </div>
-    );
-  }
+  useEffect(() => {
+    setPage(1);
+  }, [search]);
 
-  if (error) {
-    return (
-      <div className="p-6">
-        <div className="info-banner-warning">
-          <p>{error}</p>
-        </div>
-      </div>
+  const filtered = useMemo(() => {
+    if (!search) return properties;
+    const q = search.toLowerCase();
+    return properties.filter((p) =>
+      [p.name, p.city, p.address].some((v) => v != null && String(v).toLowerCase().includes(q))
     );
-  }
+  }, [properties, search]);
+
+  const totalPages = Math.ceil(filtered.length / PER_PAGE);
+  const paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
+  if (loading) return <p>Loading your properties...</p>;
+  if (error) return <p className="error-text">{error}</p>;
 
   return (
-    <div className="p-6">
-      <div className="text-lg font-bold mb-md">Properties</div>
-
-      <div className="dash-panel">
-        <div className="dash-panel-title">Assigned Properties</div>
-        {properties.length === 0 ? (
-          <div className="text-muted">No properties assigned to you yet.</div>
-        ) : (
-          <>
-            {/* Desktop table */}
-            <div className="staff-table-wrap hidden-mobile">
-              <table className="staff-table">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>City</th>
-                    <th>Address</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {properties.map((p) => (
-                    <tr key={p.id}>
-                      <td className="text-bold">{p.name}</td>
-                      <td>{p.city || "—"}</td>
-                      <td>{p.address || "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile cards */}
-            <MobileCardList
-              data={properties}
-              renderCard={(p, i) => (
-                <div className="staff-card" key={p.id || i}>
-                  <div className="staff-card-title">{p.name}</div>
-                  <div className="staff-card-row">
-                    <span>City</span>
-                    <span>{p.city || "—"}</span>
-                  </div>
-                  <div className="staff-card-row">
-                    <span>Address</span>
-                    <span>{p.address || "—"}</span>
-                  </div>
-                </div>
-              )}
-            />
-          </>
-        )}
+    <section className="properties-page">
+      <SEO title="Properties · AlphaOne" />
+      <div className="properties-header">
+        <h2>Properties</h2>
       </div>
-    </div>
+
+      {properties.length === 0 ? (
+        <div className="empty-state">
+          <p>No properties assigned to you yet.</p>
+          <p className="text-muted">Once a landlord assigns you to a property, it will appear here.</p>
+        </div>
+      ) : (
+        <>
+          <div className="filter-search-row">
+            <SearchBar
+              placeholder="Search property, city, address…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+
+          {filtered.length === 0 ? (
+            <p className="text-muted">No properties match your search.</p>
+          ) : (
+            <>
+              <div className="properties-table-wrapper hidden-mobile">
+                <table className="properties-table">
+                  <thead>
+                    <tr>
+                      <th>Property</th>
+                      <th>City</th>
+                      <th>Address</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paginated.map((p) => (
+                      <tr key={p.id}>
+                        <td className="prop-name">{p.name}</td>
+                        <td>{p.city || "—"}</td>
+                        <td>{p.address || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="hidden-desktop properties-cards">
+                {paginated.map((p) => (
+                  <div key={p.id} className="property-card card">
+                    <div className="property-card-header">
+                      <strong>{p.name}</strong>
+                    </div>
+                    <div className="text-sm">{p.city || "—"}</div>
+                    {p.address && <div className="text-sm text-muted">{p.address}</div>}
+                  </div>
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} />
+              )}
+            </>
+          )}
+        </>
+      )}
+    </section>
   );
 }

@@ -1,20 +1,30 @@
 //frontend/src/features/dashboard/ManagerTenants.jsx
 //
-// Property Manager — Tenants (read-only, Sprint 4.5).
+// Property Manager — Tenants (read-only).
 // Active tenancies in the manager's assigned properties via
-// /dashboard/manager/tenants. Filters to the navbar switcher's property
-// (All = every assigned property). Responsive table + MobileCardList.
+// /dashboard/manager/tenants (server-scoped to assigned properties). Filters to
+// the navbar switcher's property (All = every assigned property).
+//
+// Dec 2026 UX pass: same look and controls as the landlord list pages —
+// search, pagination, table on desktop, cards on mobile. Still read-only (no
+// add/edit: managers have no tenant create/edit routes).
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getManagerTenants } from "../../api/dashboard";
 import { useProperty } from "../../context/PropertyContext";
-import MobileCardList from "../../components/ui/MobileCardList";
+import SearchBar from "../../components/ui/SearchBar";
+import SEO from "../../components/SEO";
+import Pagination from "../../components/Pagination";
+
+const PER_PAGE = 25;
 
 export default function ManagerTenants() {
   const { activeProperty } = useProperty();
   const activePropertyId = activeProperty?.id || null;
 
   const [tenants, setTenants] = useState([]);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -24,7 +34,7 @@ export default function ManagerTenants() {
       try {
         const data = await getManagerTenants();
         if (!active) return;
-        setTenants(data);
+        setTenants(data || []);
       } catch (err) {
         if (!active) return;
         setError(err?.response?.data?.detail || "Could not load your tenants.");
@@ -38,94 +48,103 @@ export default function ManagerTenants() {
     };
   }, []);
 
-  if (loading) {
-    return (
-      <div className="p-6">
-        <div className="dash-panel">Loading your tenants…</div>
-      </div>
-    );
-  }
+  useEffect(() => {
+    setPage(1);
+  }, [search, activePropertyId]);
 
-  if (error) {
-    return (
-      <div className="p-6">
-        <div className="info-banner-warning">
-          <p>{error}</p>
-        </div>
-      </div>
-    );
-  }
-
-  const visible = tenants.filter(
-    (t) => !activePropertyId || t.property_id === activePropertyId
+  const inProperty = useMemo(
+    () => tenants.filter((t) => !activePropertyId || t.property_id === activePropertyId),
+    [tenants, activePropertyId]
   );
 
+  const filtered = useMemo(() => {
+    if (!search) return inProperty;
+    const q = search.toLowerCase();
+    return inProperty.filter((t) =>
+      [t.full_name, t.phone, t.email, t.property_name, t.unit_name].some(
+        (v) => v != null && String(v).toLowerCase().includes(q)
+      )
+    );
+  }, [inProperty, search]);
+
+  const totalPages = Math.ceil(filtered.length / PER_PAGE);
+  const paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  // A tenant renting two units appears once per tenancy.
+  const rowKey = (t) => `${t.id}-${t.property_id}-${t.unit_name}`;
+
+  if (loading) return <p>Loading your tenants...</p>;
+  if (error) return <p className="error-text">{error}</p>;
+
   return (
-    <div className="p-6">
-      <div className="text-lg font-bold mb-md">
-        Tenants{activeProperty ? ` — ${activeProperty.name}` : ""}
+    <section className="properties-page">
+      <SEO title="Tenants · AlphaOne" />
+      <div className="properties-header">
+        <h2>Tenants {activeProperty ? `— ${activeProperty.name}` : ""}</h2>
       </div>
 
-      <div className="dash-panel">
-        <div className="dash-panel-title">Tenants in Your Properties</div>
-        {visible.length === 0 ? (
-          <div className="text-muted">No active tenants in this view yet.</div>
-        ) : (
-          <>
-            {/* Desktop table */}
-            <div className="staff-table-wrap hidden-mobile">
-              <table className="staff-table">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Phone</th>
-                    <th>Email</th>
-                    <th>Property</th>
-                    <th>Unit</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((t, i) => (
-                    <tr key={(t.id || "") + i}>
-                      <td className="text-bold">{t.full_name}</td>
-                      <td>{t.phone || "—"}</td>
-                      <td>{t.email || "—"}</td>
-                      <td>{t.property_name}</td>
-                      <td>{t.unit_name}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile cards */}
-            <MobileCardList
-              data={visible}
-              renderCard={(t, i) => (
-                <div className="staff-card" key={(t.id || "") + i}>
-                  <div className="staff-card-title">{t.full_name}</div>
-                  <div className="staff-card-row">
-                    <span>Phone</span>
-                    <span>{t.phone || "—"}</span>
-                  </div>
-                  <div className="staff-card-row">
-                    <span>Email</span>
-                    <span>{t.email || "—"}</span>
-                  </div>
-                  <div className="staff-card-row">
-                    <span>Property</span>
-                    <span>{t.property_name}</span>
-                  </div>
-                  <div className="staff-card-row">
-                    <span>Unit</span>
-                    <span>{t.unit_name}</span>
-                  </div>
-                </div>
-              )}
+      {inProperty.length === 0 ? (
+        <div className="empty-state">
+          <p>No active tenants in this view yet.</p>
+        </div>
+      ) : (
+        <>
+          <div className="filter-search-row">
+            <SearchBar
+              placeholder="Search name, phone, email, unit…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
             />
-          </>
-        )}
-      </div>
-    </div>
+          </div>
+
+          {filtered.length === 0 ? (
+            <p className="text-muted">No tenants match your search.</p>
+          ) : (
+            <>
+              <div className="properties-table-wrapper hidden-mobile">
+                <table className="properties-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Phone</th>
+                      <th>Email</th>
+                      <th>Property</th>
+                      <th>Unit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paginated.map((t) => (
+                      <tr key={rowKey(t)}>
+                        <td className="prop-name">{t.full_name}</td>
+                        <td>{t.phone || "—"}</td>
+                        <td>{t.email || "—"}</td>
+                        <td>{t.property_name}</td>
+                        <td>{t.unit_name}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="hidden-desktop properties-cards">
+                {paginated.map((t) => (
+                  <div key={rowKey(t)} className="property-card card">
+                    <div className="property-card-header">
+                      <strong>{t.full_name}</strong>
+                    </div>
+                    <div className="text-sm">{t.property_name} · {t.unit_name}</div>
+                    {t.phone && <div className="text-sm">{t.phone}</div>}
+                    {t.email && <div className="text-sm text-muted">{t.email}</div>}
+                  </div>
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} />
+              )}
+            </>
+          )}
+        </>
+      )}
+    </section>
   );
 }
