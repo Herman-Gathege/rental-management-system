@@ -34,17 +34,17 @@ export const changePassword = async (payload) => {
   return data;
 };
 
-/* ─── Phone verification OTP (Sprint 6.2 #6) ─── */
+/* ─── Email verification OTP (D15B) ─── */
 
-/* Verify the 6-digit WhatsApp code for the signed-in user. */
+/* Verify the 6-digit email code for the signed-in user. */
 export const verifyOtp = async (code) => {
   const { data } = await API.post("/auth/verify-otp", { code });
   return data;
 };
 
-/* Resend the OTP (60s throttle server-side). Optionally correct the phone. */
-export const resendOtp = async (phone = null) => {
-  const { data } = await API.post("/auth/resend-otp", phone ? { phone } : {});
+/* Resend the email OTP (60s throttle server-side). */
+export const resendOtp = async () => {
+  const { data } = await API.post("/auth/resend-otp", {});
   return data;
 };
 

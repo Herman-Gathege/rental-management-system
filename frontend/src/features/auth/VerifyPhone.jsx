@@ -24,9 +24,9 @@ export default function VerifyPhone() {
   const [submitting, setSubmitting] = useState(false);
   const [cooldown, setCooldown] = useState(RESEND_SECONDS);
 
-  // If somehow already verified, don't sit on this screen.
+  // If somehow already verified (email or legacy phone), don't sit on this screen.
   useEffect(() => {
-    if (user && user.phone_verified) {
+    if (user && (user.email_verified || user.phone_verified)) {
       navigate("/dashboard");
     }
   }, [user, navigate]);
@@ -69,9 +69,10 @@ export default function VerifyPhone() {
     }
   };
 
-  const masked = user?.phone
-    ? user.phone.replace(/.(?=.{3})/g, "•")
-    : "your phone";
+  // D15B: mask the email (first char + *** before the @), like phones are masked today.
+  const maskedEmail = user?.email
+    ? user.email.replace(/^(.)[^@]*(@.*)$/, "$1***$2")
+    : "your email";
 
   return (
     <>
@@ -83,9 +84,9 @@ export default function VerifyPhone() {
       />
       <div className="auth-page">
       <form className="auth-card card form-stack" onSubmit={handleVerify}>
-        <h2 className="text-center">Verify your phone</h2>
+        <h2 className="text-center">Verify your email</h2>
         <p className="text-center text-muted text-sm">
-          We sent a 6-digit code on WhatsApp to {masked}. Enter it below to
+          We sent a 6-digit code to {maskedEmail}. Enter it below to
           finish setting up your account.
         </p>
 

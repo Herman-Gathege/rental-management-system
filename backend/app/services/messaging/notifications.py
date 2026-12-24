@@ -143,9 +143,19 @@ def notify_lease_created(lease_id: str) -> None:
             return
 
         tenant = db.query(Tenant).filter(Tenant.id == lease.tenant_id).first()
-        if not tenant or not tenant.phone:
+        if not tenant:
             logger.warning(
-                "notify_lease_created: tenant %s missing or has no phone",
+                "notify_lease_created: tenant %s not found",
+                lease.tenant_id,
+            )
+            return
+
+        # D15B: prefer email; fall back to WhatsApp when no email on file.
+        recipient = tenant.email or tenant.phone
+        channel = "email" if tenant.email else "whatsapp"
+        if not recipient:
+            logger.warning(
+                "notify_lease_created: tenant %s has no email or phone",
                 lease.tenant_id,
             )
             return
@@ -161,7 +171,7 @@ def notify_lease_created(lease_id: str) -> None:
             "lease_created",
             db=db,
             organization_id=lease.organization_id,
-            phone_number=tenant.phone,
+            phone_number=recipient,
             template_name="lease_welcome",
             variables={
                 "tenant_name": tenant.full_name,
@@ -170,6 +180,7 @@ def notify_lease_created(lease_id: str) -> None:
             },
             tenant_id=tenant.id,
             message_type="notification",
+            channel=channel,
         )
         db.commit()
     finally:
@@ -195,9 +206,19 @@ def notify_payment_received(payment_id: str) -> None:
             return
 
         tenant = db.query(Tenant).filter(Tenant.id == payment.tenant_id).first()
-        if not tenant or not tenant.phone:
+        if not tenant:
             logger.warning(
-                "notify_payment_received: tenant %s missing or has no phone",
+                "notify_payment_received: tenant %s not found",
+                payment.tenant_id,
+            )
+            return
+
+        # D15B: prefer email; fall back to WhatsApp when no email on file.
+        recipient = tenant.email or tenant.phone
+        channel = "email" if tenant.email else "whatsapp"
+        if not recipient:
+            logger.warning(
+                "notify_payment_received: tenant %s has no email or phone",
                 payment.tenant_id,
             )
             return
@@ -207,7 +228,7 @@ def notify_payment_received(payment_id: str) -> None:
             "payment_received",
             db=db,
             organization_id=payment.organization_id,
-            phone_number=tenant.phone,
+            phone_number=recipient,
             template_name="payment_receipt",
             variables={
                 "tenant_name": tenant.full_name,
@@ -216,6 +237,7 @@ def notify_payment_received(payment_id: str) -> None:
             },
             tenant_id=tenant.id,
             message_type="notification",
+            channel=channel,
         )
         db.commit()
     finally:
@@ -257,10 +279,13 @@ def notify_rent_due_for_charges(charge_ids: list[str]) -> None:
             tenant = (
                 db.query(Tenant).filter(Tenant.id == lease.tenant_id).first()
             )
-            if not tenant or not tenant.phone:
+            # D15B: prefer email; fall back to WhatsApp when no email on file.
+            recipient = tenant.email or tenant.phone if tenant else None
+            channel = "email" if (tenant and tenant.email) else "whatsapp"
+            if not tenant or not recipient:
                 logger.info(
                     "notify_rent_due_for_charges: skipping charge %s — tenant "
-                    "missing phone",
+                    "missing email and phone",
                     charge_id,
                 )
                 continue
@@ -270,7 +295,7 @@ def notify_rent_due_for_charges(charge_ids: list[str]) -> None:
                 f"rent_due_charge_{charge_id}",
                 db=db,
                 organization_id=charge.organization_id,
-                phone_number=tenant.phone,
+                phone_number=recipient,
                 template_name="rent_due_reminder",
                 variables={
                     "tenant_name": tenant.full_name,
@@ -279,6 +304,7 @@ def notify_rent_due_for_charges(charge_ids: list[str]) -> None:
                 },
                 tenant_id=tenant.id,
                 message_type="notification",
+                channel=channel,
             )
             db.commit()
     finally:

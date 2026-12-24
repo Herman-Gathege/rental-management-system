@@ -7,8 +7,8 @@ class UserRegister(BaseModel):
     email: EmailStr
     password: str
     organization_name: str
-    # Sprint 6.2 (#6): phone captured at signup so we can send a WhatsApp OTP.
-    phone: str
+    # D15B: phone is optional now — email is the verification channel.
+    phone: Optional[str] = None
 
 
 class UserLogin(BaseModel):

@@ -1,22 +1,24 @@
-#backend\app\services\otp_service.py
+#backend/app/services/otp_service.py
 """
-OTP service (Sprint 6.2 #6) — phone verification via WhatsApp.
+OTP service (D15B) — email verification via SendGrid.
 
 Flow:
-  generate_and_send()  create/refresh an OTP row, send the code over WhatsApp
+  generate_and_send()  create/refresh an OTP row, send the code over email
   verify()             check a submitted code (expiry + attempt limit)
 
 Security:
   - Codes are 6 random digits, stored ONLY as a bcrypt hash.
   - 10-minute expiry.
   - Max 5 attempts per code, then the user must request a new one.
-  - 60-second resend throttle to prevent WhatsApp spam / cost abuse.
+  - 60-second resend throttle to prevent email spam / cost abuse.
 
-The code is sent as a free-form WhatsApp message (dev mode). In production this
-would move to a Meta-approved template; send_freeform_message is the same helper
-the invite/notification flows use.
+Backward compatibility:
+  - purpose="email_verification" (default) sets user.email_verified on success.
+  - purpose="phone_verification" still sets user.phone_verified on success,
+    so any legacy phone-verification rows continue to work.
 """
 import secrets
+import logging
 from datetime import datetime, timedelta
 
 from fastapi import HTTPException
@@ -25,12 +27,15 @@ from sqlalchemy.orm import Session
 from app.core.security import hash_password, verify_password
 from app.models.otp_verification import OtpVerification
 from app.models.users import User
-from app.services.messaging import send_freeform_message
+from app.services.email_service import send_email
+
+logger = logging.getLogger(__name__)
 
 CODE_TTL_MINUTES = 10
 MAX_ATTEMPTS = 5
 RESEND_COOLDOWN_SECONDS = 60
-DEFAULT_PURPOSE = "phone_verification"
+DEFAULT_PURPOSE = "email_verification"
+PHONE_PURPOSE = "phone_verification"
 
 
 def _generate_code() -> str:
@@ -57,19 +62,22 @@ def generate_and_send(
     user: User,
     *,
     organization_id: str,
-    phone: str,
+    email: str,
     purpose: str = DEFAULT_PURPOSE,
     enforce_cooldown: bool = True,
 ):
     """
-    Create (or replace) an OTP for this user and send it via WhatsApp.
+    Create (or replace) an OTP for this user and send it over email.
 
     Reuses a single active row per user+purpose: each send overwrites the code
     hash, resets attempts, and pushes out the expiry — so a resend invalidates
     the previous code. Caller is responsible for db.commit().
+
+    `email` is the destination; it is stored in the OtpVerification `phone`
+    column (the generic "destination" slot) alongside the purpose tag.
     """
-    if not phone:
-        raise HTTPException(status_code=400, detail="A phone number is required to send a verification code.")
+    if not email:
+        raise HTTPException(status_code=400, detail="An email address is required to send a verification code.")
 
     now = datetime.utcnow()
     otp = _active_otp(db, user.id, purpose)
@@ -90,28 +98,21 @@ def generate_and_send(
         otp = OtpVerification(user_id=user.id, purpose=purpose)
         db.add(otp)
 
-    otp.phone = phone
+    otp.phone = email  # destination (email for email_verification purpose)
     otp.code_hash = hash_password(code)
     otp.expires_at = now + timedelta(minutes=CODE_TTL_MINUTES)
     otp.attempts = 0
     otp.last_sent_at = now
     otp.consumed_at = None
 
-    # Send over WhatsApp (free-form, dev mode). Best-effort: the message row
-    # records failures; we surface a soft note rather than blocking signup.
     body = (
         f"Your verification code is {code}. "
         f"It expires in {CODE_TTL_MINUTES} minutes. "
         f"If you didn't request this, ignore this message."
     )
-    send_freeform_message(
-        db=db,
-        organization_id=organization_id,
-        phone_number=phone,
-        body=body,
-        triggered_by_user_id=user.id,
-        message_type="otp",
-    )
+    if not send_email(email, "Your AlphaOne verification code", body):
+        # Best-effort: do not block signup; the user can hit "Resend".
+        logger.warning("OTP email failed to send for user %s purpose=%s", user.id, purpose)
 
     db.flush()
     return otp
@@ -125,8 +126,9 @@ def verify(
     purpose: str = DEFAULT_PURPOSE,
 ) -> bool:
     """
-    Verify a submitted code. On success, marks the OTP consumed and sets
-    user.phone_verified = True. Raises HTTP 400 with a clear reason otherwise.
+    Verify a submitted code. On success, marks the OTP consumed and sets the
+    matching verified flag (email_verified for email purpose, phone_verified
+    for phone purpose). Raises HTTP 400 with a clear reason otherwise.
     Caller is responsible for db.commit().
     """
     code = (code or "").strip()
@@ -163,7 +165,9 @@ def verify(
 
     # Success.
     otp.consumed_at = now
-    if purpose == DEFAULT_PURPOSE:
+    if purpose == PHONE_PURPOSE:
         user.phone_verified = True
+    else:
+        user.email_verified = True
     db.flush()
     return True

@@ -395,6 +395,7 @@ def _send_ticket_confirmation(
             variables={"ticket_id": str(ticket_id)[:8]},  # short ID for UX
             tenant_id=tenant_id,
             message_type="notification",
+            channel="whatsapp",
         )
         db.commit()
     except Exception as exc:  # noqa: BLE001 — we genuinely want to swallow
@@ -436,6 +437,7 @@ def _send_payment_evidence_ack(
             },
             tenant_id=tenant.id if tenant else None,
             message_type="notification",
+            channel="whatsapp",
         )
         db.commit()
         return True

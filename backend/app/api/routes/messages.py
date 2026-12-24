@@ -181,6 +181,7 @@ def send_test_message(
         variables=payload.variables,
         triggered_by_user_id=current_user.id,
         message_type="manual",
+        channel="whatsapp",
     )
 
     db.commit()
@@ -211,6 +212,7 @@ def send_freeform(
         phone_number=payload.phone_number,
         body=payload.body,
         triggered_by_user_id=current_user.id,
+        channel="whatsapp",
     )
 
     db.commit()

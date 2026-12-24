@@ -1,10 +1,11 @@
-#backend\app\services\messaging\messaging_service.py
+#backend/app/services/messaging/messaging_service.py
 """
 Messaging service.
 
 The ONE place the rest of the codebase calls when it wants to send a message.
 Handles:
-  - Choosing the right provider (currently always WhatsApp)
+  - Choosing the provider by channel (default: email via SendGrid; WhatsApp
+    still available for historical/optional sending)
   - Rendering templates (free-form OR Meta-template depending on env flag)
   - Persisting the message to the database
   - Catching and logging provider errors
@@ -16,13 +17,9 @@ Example usage from any route:
     send_notification(
         db=db,
         organization_id=org.id,
-        phone_number=tenant.phone,
+        phone_number=tenant.email,          # email address when channel="email"
         template_name="payment_receipt",
-        variables={
-            "tenant_name": tenant.full_name,
-            "amount": "15,000",
-            "date": "2026-05-19",
-        },
+        variables={...},
         triggered_by_user_id=current_user.id,
         tenant_id=tenant.id,
     )
@@ -35,20 +32,27 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.message import Message
 from app.services.messaging.whatsapp_provider import WhatsAppProvider
+from app.services.messaging.email_provider import EmailProvider
 from app.services.messaging.base_provider import MessagingProviderError
 from app.services.messaging import templates
 
 
 # ─── Helpers ───
 
-def _get_provider():
-    """Return the active messaging provider (currently always WhatsApp)."""
-    return WhatsAppProvider()
+def _get_provider(channel: str = "email"):
+    """Return the provider for the given channel (default: email)."""
+    if channel == "whatsapp":
+        return WhatsAppProvider()
+    return EmailProvider()
 
 
 def _use_meta_templates() -> bool:
     """Whether to send via Meta-approved templates or as free-form text."""
     return settings.whatsapp.use_templates
+
+
+def _email_subject(template_name: str) -> str:
+    return f"AlphaOne: {template_name.replace('_', ' ').title()}"
 
 
 # ─── Public API ───
@@ -62,22 +66,21 @@ def send_notification(
     triggered_by_user_id: Optional[str] = None,
     tenant_id: Optional[str] = None,
     message_type: str = "notification",
+    channel: str = "email",
 ) -> Message:
     """
     Send a notification using a registered template.
 
-    This is the canonical entry point for system-generated messages
-    (rent reminders, payment receipts, invites, etc).
-
     Args:
         db: SQLAlchemy session — caller is responsible for commit
         organization_id: Which org this message belongs to
-        phone_number: Recipient phone number (any format — will be normalized)
+        phone_number: Recipient (phone for whatsapp channel, email for email channel)
         template_name: Key from templates.TEMPLATES
         variables: Dict of values to fill into the template
         triggered_by_user_id: Optional FK to user who triggered the send
         tenant_id: Optional FK to tenant the message is about
         message_type: Category — defaults to "notification"
+        channel: "email" (default) or "whatsapp"
 
     Returns:
         The persisted Message row (status will be "sent" or "failed")
@@ -96,7 +99,7 @@ def send_notification(
         content=body,
         template_name=template_name,
         status="queued",
-        channel="whatsapp",
+        channel=channel,
         triggered_by_user_id=triggered_by_user_id,
         tenant_id=tenant_id,
     )
@@ -105,25 +108,24 @@ def send_notification(
 
     # Make the actual provider call
     try:
-        provider = _get_provider()
+        provider = _get_provider(channel)
 
-        if _use_meta_templates():
-            # Production mode — use Meta-approved template
+        if channel == "email":
+            # Email sends the rendered body as HTML via SendGrid.
+            result = provider.send_freeform_text(phone_number, body, subject=_email_subject(template_name))
+        elif settings.whatsapp.use_templates:
+            # Production WhatsApp mode — use Meta-approved template
             params = templates.get_template_params(template_name, variables)
             lang = templates.get_template_language(template_name)
             result = provider.send_template(
-                to_phone=phone_number,
-                template_name=template_name,
-                template_params=params,
-                language_code=lang,
+                phone_number,
+                template_name,
+                params,
+                lang,
             )
         else:
-            # Dev mode — send free-form text (works only for test numbers
-            # or within the 24h customer service window)
-            result = provider.send_freeform_text(
-                to_phone=phone_number,
-                body=body,
-            )
+            # Dev WhatsApp mode — send free-form text
+            result = provider.send_freeform_text(phone_number, body)
 
         message.status = "sent"
         message.provider_message_id = result.get("provider_message_id")
@@ -146,6 +148,7 @@ def send_template_message(
     phone_number: str,
     template_name: str,
     variables: dict,
+    channel: str = "email",
     **kwargs,
 ) -> Message:
     """Alias for send_notification with explicit "template" semantic."""
@@ -155,6 +158,7 @@ def send_template_message(
         phone_number=phone_number,
         template_name=template_name,
         variables=variables,
+        channel=channel,
         **kwargs,
     )
 
@@ -167,13 +171,13 @@ def send_freeform_message(
     triggered_by_user_id: Optional[str] = None,
     tenant_id: Optional[str] = None,
     message_type: str = "reply",
+    channel: str = "email",
 ) -> Message:
     """
     Send a raw text message — no template.
 
-    Use this only for replies WITHIN the 24-hour customer service window,
-    or against test numbers in dev. Don't use it for cold outbound — Meta
-    will block it.
+    Defaults to the email channel. Use WhatsApp explicitly by passing
+    channel="whatsapp".
     """
     message = Message(
         id=str(uuid.uuid4()),
@@ -183,7 +187,7 @@ def send_freeform_message(
         message_type=message_type,
         content=body,
         status="queued",
-        channel="whatsapp",
+        channel=channel,
         triggered_by_user_id=triggered_by_user_id,
         tenant_id=tenant_id,
     )
@@ -191,8 +195,8 @@ def send_freeform_message(
     db.flush()
 
     try:
-        provider = _get_provider()
-        result = provider.send_freeform_text(to_phone=phone_number, body=body)
+        provider = _get_provider(channel)
+        result = provider.send_freeform_text(phone_number, body)
         message.status = "sent"
         message.provider_message_id = result.get("provider_message_id")
     except MessagingProviderError as e:

@@ -22,6 +22,11 @@ class User(Base):
     phone = Column(String, nullable=True)
     phone_verified = Column(Boolean, nullable=False, default=False)
 
+    # ─── Email verification (D15B) ───
+    # Gates access until the email OTP is confirmed. New signups start False;
+    # existing users backfilled to True by the migration so nobody is locked out.
+    email_verified = Column(Boolean, nullable=True, default=False)
+
     refresh_token = Column(String, nullable=True)
     reset_token = Column(String, nullable=True)
     reset_token_expiry = Column(DateTime, nullable=True)

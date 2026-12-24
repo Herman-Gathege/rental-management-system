@@ -37,7 +37,7 @@ export default function Register() {
 
     setSubmitting(true);
     try {
-      // Create the account (backend sends a WhatsApp OTP to the phone).
+      // Create the account (backend sends an email OTP to the address).
       await register(form);
       // Log in immediately so we hold a token, then route to verification.
       // The account is unverified (phone_verified=false) until the OTP is
@@ -91,13 +91,12 @@ export default function Register() {
           id="register-phone"
           className="input"
           type="tel"
-          placeholder="Phone (e.g. 2547XXXXXXXX)"
-          required
+          placeholder="Phone (e.g. 2547XXXXXXXX) — optional"
           value={form.phone}
           onChange={(e) => setForm({ ...form, phone: e.target.value })}
         />
         <p className="text-sm text-muted" style={{ marginTop: "-0.25rem" }}>
-          We'll send a verification code to this number on WhatsApp.
+          We'll send a verification code to this email.
         </p>
 
         <label htmlFor="register-password">Password</label>

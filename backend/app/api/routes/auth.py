@@ -77,6 +77,7 @@ def _me_payload(user: User, db: Session) -> dict:
         "full_name": user.full_name,
         "phone": user.phone,
         "phone_verified": bool(user.phone_verified),
+        "email_verified": bool(user.email_verified),
         "organization_id": membership.organization_id if membership else None,
         "role": membership.role.name.upper() if membership and membership.role else None,
     }
@@ -158,7 +159,8 @@ def register(request: Request, user: UserRegister, db: Session = Depends(get_db)
                 db,
                 new_user,
                 organization_id=org.id,
-                phone=user.phone,
+                email=user.email,
+                purpose="email_verification",
                 enforce_cooldown=False,
             )
         except HTTPException:
@@ -346,6 +348,7 @@ def login(
         # Sprint 6.2 #6: let the frontend gate on verification without a
         # second round-trip. The full flag is also on GET /me.
         "phone_verified": bool(db_user.phone_verified),
+        "email_verified": bool(db_user.email_verified),
     }
 
 
@@ -359,13 +362,21 @@ def verify_otp(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Confirm the WhatsApp OTP for the signed-in user's phone."""
-    if current_user.phone_verified:
-        return {"message": "Phone already verified", "phone_verified": True}
+    """Confirm the email OTP (or legacy phone OTP) for the signed-in user."""
+    if current_user.email_verified or current_user.phone_verified:
+        return {"message": "Already verified", "email_verified": bool(current_user.email_verified), "phone_verified": bool(current_user.phone_verified)}
 
-    otp_service.verify(db, current_user, code=payload.code)
+    # Prefer the email OTP (D15B default). Fall back to a legacy phone OTP
+    # only when there is no active email code for this user.
+    try:
+        otp_service.verify(db, current_user, code=payload.code, purpose="email_verification")
+    except HTTPException as e:
+        if e.status_code == 400 and "No verification code" in str(e.detail):
+            otp_service.verify(db, current_user, code=payload.code, purpose="phone_verification")
+        else:
+            raise
     db.commit()
-    return {"message": "Phone verified successfully", "phone_verified": True}
+    return {"message": "Verified successfully", "email_verified": bool(current_user.email_verified), "phone_verified": bool(current_user.phone_verified)}
 
 
 @router.post("/resend-otp")
@@ -376,9 +387,9 @@ def resend_otp(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Resend the OTP (60s throttle). Optionally correct the destination phone."""
-    if current_user.phone_verified:
-        return {"message": "Phone already verified", "phone_verified": True}
+    """Resend the email OTP (60s throttle)."""
+    if current_user.email_verified or current_user.phone_verified:
+        return {"message": "Already verified", "email_verified": bool(current_user.email_verified), "phone_verified": bool(current_user.phone_verified)}
 
     membership = (
         db.query(OrganizationMember)
@@ -388,22 +399,19 @@ def resend_otp(
     if not membership:
         raise HTTPException(status_code=403, detail="No organization found")
 
-    phone = (payload.phone or "").strip() or current_user.phone
-    if not phone:
-        raise HTTPException(status_code=400, detail="No phone number on file. Provide one to receive the code.")
-
-    # If the user corrected their number, persist it.
-    if phone != current_user.phone:
-        current_user.phone = phone
+    email = (current_user.email or "").strip()
+    if not email:
+        raise HTTPException(status_code=400, detail="No email on file. Provide one to receive the code.")
 
     otp_service.generate_and_send(
         db,
         current_user,
         organization_id=membership.organization_id,
-        phone=phone,
+        email=email,
+        purpose="email_verification",
     )
     db.commit()
-    return {"message": "Verification code sent", "phone": phone}
+    return {"message": "Verification code sent", "email": email}
 
 
 @router.get("/me")
