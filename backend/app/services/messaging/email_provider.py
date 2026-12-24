@@ -1,6 +1,6 @@
 #backend/app/services/messaging/email_provider.py
 """
-Email (SendGrid) messaging provider.
+Email (Resend) messaging provider.
 
 Mirrors whatsapp_provider.py: implements BaseMessagingProvider so
 messaging_service can swap providers by channel. No inbound webhook yet —
@@ -18,7 +18,7 @@ from app.services.messaging.base_provider import (
 
 
 class EmailProvider(BaseMessagingProvider):
-    """Sends messages via SendGrid (REST API)."""
+    """Sends messages via Resend (REST API)."""
 
     def __init__(self):
         # Validate configuration early so failures surface at send time.
@@ -47,7 +47,7 @@ class EmailProvider(BaseMessagingProvider):
 
         ok = send_email(to_email, _template_subject(template_name), body)
         if not ok:
-            raise MessagingProviderError(f"SendGrid failed for template '{template_name}'")
+            raise MessagingProviderError(f"Resend failed for template '{template_name}'")
         return {"provider_message_id": None, "status": "sent", "raw_response": {}}
 
     # ─── Free-form text ───
@@ -61,7 +61,7 @@ class EmailProvider(BaseMessagingProvider):
         """Send a raw text body as an email."""
         ok = send_email(to_email, subject, body)
         if not ok:
-            raise MessagingProviderError("SendGrid failed for free-form email")
+            raise MessagingProviderError("Resend failed for free-form email")
         return {"provider_message_id": None, "status": "sent", "raw_response": {}}
 
     # ─── Webhook signature verification (Phase 2) ───

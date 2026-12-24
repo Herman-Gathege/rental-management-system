@@ -1,6 +1,6 @@
 #backend/app/services/email_service.py
 """
-Transactional email via SendGrid.
+Transactional email via Resend.
 
 Public entry point is `send_email(to_email, subject, content)` which keeps
 the original 3-arg signature so existing callers (forgot-password, the
@@ -8,20 +8,23 @@ account-locked email fallback) keep working. Content that starts with "<"
 is treated as a caller-supplied HTML fragment and wrapped in the AlphaOne
 shell; plain text is escaped and wrapped. Pass `html=` to send full HTML.
 
-Adds bounded retry (2 retries, 1s→2s backoff) and structured logging.
+Adds bounded retry (2 retries, 1s->2s backoff) and structured logging.
 """
 import html as _html
 import logging
 import os
 import time
 
-from sendgrid import SendGridAPIClient
-from sendgrid.helpers.mail import Mail
+import resend
 
 logger = logging.getLogger(__name__)
 
 BRAND_NAME = "AlphaOne"
 BRAND_URL = "https://alphaone.africa"
+
+# Configure the Resend client at import time (env may be set later; we
+# re-apply inside send_email to be safe).
+resend.api_key = os.getenv("RESEND_API_KEY")
 
 
 def _shell(body_html: str) -> str:
@@ -54,33 +57,36 @@ def _to_html(content: str, html: str = None) -> str:
 
 
 def send_email(to_email: str, subject: str, content: str, html: str = None) -> bool:
-    """Send a transactional email via SendGrid. Sync, with retries."""
+    """Send a transactional email via Resend. Sync, with retries."""
     if not to_email:
         logger.warning("send_email: missing recipient; skipping subject=%s", subject)
         return False
 
-    api_key = os.getenv("SENDGRID_API_KEY")
+    api_key = os.getenv("RESEND_API_KEY")
     if not api_key:
-        logger.error("send_email: SENDGRID_API_KEY not set; subject=%s", subject)
+        logger.error("send_email: RESEND_API_KEY not set; subject=%s", subject)
         return False
+    resend.api_key = api_key
 
-    message = Mail(
-        from_email=os.getenv("EMAIL_FROM"),
-        to_emails=to_email,
-        subject=subject,
-        html_content=_to_html(content, html),
-    )
+    from_email = os.getenv("EMAIL_FROM")
+    html_content = _to_html(content, html)
 
-    # 1 attempt + 2 retries with backoff.
     for attempt in range(3):
         try:
-            sg = SendGridAPIClient(api_key)
-            response = sg.send(message)
-            if 200 <= response.status_code < 300:
-                return True
-            logger.error(
-                "send_email: SendGrid status %s subject=%s", response.status_code, subject
-            )
+            result = resend.Emails.send({
+                "from": from_email,
+                "to": [to_email],
+                "subject": subject,
+                "html": html_content,
+            })
+            result_id = None
+            if isinstance(result, dict):
+                result_id = result.get("id")
+            else:
+                result_id = getattr(result, "id", None)
+            if result_id:
+                logger.info("send_email: sent id=%s subject=%s", result_id, subject)
+            return True
         except Exception as exc:  # noqa: BLE001 — best-effort transactional email
             logger.error(
                 "send_email: attempt %d failed subject=%s err=%s",

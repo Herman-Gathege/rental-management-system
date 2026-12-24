@@ -4,7 +4,7 @@ Messaging service.
 
 The ONE place the rest of the codebase calls when it wants to send a message.
 Handles:
-  - Choosing the provider by channel (default: email via SendGrid; WhatsApp
+  - Choosing the provider by channel (default: email via Resend; WhatsApp
     still available for historical/optional sending)
   - Rendering templates (free-form OR Meta-template depending on env flag)
   - Persisting the message to the database
@@ -111,7 +111,7 @@ def send_notification(
         provider = _get_provider(channel)
 
         if channel == "email":
-            # Email sends the rendered body as HTML via SendGrid.
+            # Email sends the rendered body as HTML via Resend.
             result = provider.send_freeform_text(phone_number, body, subject=_email_subject(template_name))
         elif settings.whatsapp.use_templates:
             # Production WhatsApp mode — use Meta-approved template

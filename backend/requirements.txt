@@ -34,7 +34,7 @@ redis==5.2.1
 requests
 rsa==4.9.1
 s3transfer==0.16.0
-sendgrid==6.12.5
+resend==2.61.2
 six==1.17.0
 slowapi==0.1.9
 SQLAlchemy==2.0.49

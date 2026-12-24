@@ -1,6 +1,6 @@
 #backend/app/services/otp_service.py
 """
-OTP service (D15B) — email verification via SendGrid.
+OTP service (D15B) — email verification via Resend.
 
 Flow:
   generate_and_send()  create/refresh an OTP row, send the code over email
