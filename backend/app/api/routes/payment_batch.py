@@ -52,6 +52,7 @@ from app.services import payment_batch_service
 from app.services import payment_reconciliation_service
 from app.services.audit_service import log_action
 from app.services.billing_service import recompute_lease_settlement, deposit_remaining
+from app.services.batch_error_translator import translate_error, translate_batch_errors
 from app.services.messaging import notify_payment_received
 
 router = APIRouter(prefix="/payments/batch", tags=["Payments - Batch"])
@@ -139,17 +140,17 @@ async def preview_batch(
 
     # Dec 2026: banks export .xlsx as often as .csv; the parser reads both.
     if not file.filename or not file.filename.lower().endswith((".csv", ".xlsx")):
-        raise HTTPException(status_code=400, detail="Please upload a .csv or .xlsx file")
+        raise HTTPException(status_code=400, detail=translate_error("Please upload a .csv or .xlsx file"))
 
     content = await file.read()
     try:
         parsed = payment_batch_service.parse_statement(content)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=translate_error(str(exc)))
     except Exception:
-        raise HTTPException(status_code=400, detail="Could not read the statement file")
+        raise HTTPException(status_code=400, detail=translate_error("Could not read the statement file"))
     if not parsed:
-        raise HTTPException(status_code=400, detail="No data rows found in the file")
+        raise HTTPException(status_code=400, detail=translate_error("No data rows found in the file"))
 
     return payment_batch_service.build_preview(
         db, membership.organization_id, parsed
@@ -326,5 +327,5 @@ def commit_batch(
         "created_count": len(created),
         "skipped_count": len(skipped),
         "created": created,
-        "skipped": skipped,
+        "skipped": translate_batch_errors(skipped),
     }

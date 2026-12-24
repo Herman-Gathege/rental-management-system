@@ -221,6 +221,20 @@ def parse_statement(content: bytes) -> list:
         any(h in _TXN_HEADERS for h in header) or any(h in _AMOUNT_HEADERS for h in header)
     ):
         start = 1
+        # D15D (additive): upfront header validation — required columns present?
+        has_date = any(h in _DATE_HEADERS for h in header)
+        has_amount = any(h in _AMOUNT_HEADERS for h in header)
+        missing = []
+        if not has_date:
+            missing.append("Date")
+        if not has_amount:
+            missing.append("Amount")
+        if missing:
+            raise ValueError(
+                "Your file is missing required columns: "
+                + ", ".join(missing)
+                + ". Required: Date, Amount. Optional: Reference, Description, Tenant Phone."
+            )
         for i, h in enumerate(header):
             if h in _DATE_HEADERS:
                 date_i = i

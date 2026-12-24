@@ -45,6 +45,7 @@ import { saveReviewItems } from "../../api/paymentReconciliation";
 import { exportFailedRows } from "../../utils/csvExport";
 import { createAbortController, isAbortError } from "../../utils/abortController";
 import SEO from "../../components/SEO";
+import { Link } from "react-router-dom";
 
 const money = (n) =>
   "KES " + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -95,6 +96,24 @@ function previewFailureReason(row) {
     default:
       return row.status || "Could not process this row";
   }
+}
+
+// Friendly "Why" text per row for the preview table's new Why column.
+// Reuses the failure reasons; matched / multiple_leases get positive hints.
+function whyText(row) {
+  if (row.status === "matched") {
+    if (row.deposit_outstanding && Number(row.amount) > Number(row.deposit_outstanding)) {
+      return `Splits into deposit + rent`;
+    }
+    if (row.deposit_outstanding) {
+      return "Applies to deposit";
+    }
+    return "Ready to record";
+  }
+  if (row.status === "multiple_leases") {
+    return "Pick a lease to record against";
+  }
+  return previewFailureReason(row);
 }
 
 export default function BatchPayments() {
@@ -509,12 +528,23 @@ export default function BatchPayments() {
             ))}
           </div>
 
+          {previewFailures.length > 0 && (
+            <div className="info-banner-warning mb-sm">
+              <strong>{previewFailures.length} row(s) need review.</strong>{" "}
+              Click <strong>Save for review</strong> below to send them to the
+              reconciliation queue, or fix the file and re-upload. Resolve saved
+              rows in{" "}
+              <Link to="/owner/payments/reconciliation">Payment Review</Link>.
+            </div>
+          )}
+
           <div className="batch-table-wrap hidden-mobile">
             <table className="staff-table">
               <thead>
                 <tr>
                   <th></th>
                   <th>Status</th>
+                  <th>Why</th>
                   <th>Date</th>
                   <th>Amount</th>
                   <th>Phone</th>
@@ -535,6 +565,7 @@ export default function BatchPayments() {
                         </span>
                         {renderStatusHint(r)}
                       </td>
+                      <td className="text-sm text-muted">{whyText(r)}</td>
                       <td>{r.date || "—"}</td>
                       <td>{r.amount != null ? money(r.amount) : "—"}</td>
                       <td>{r.phone || "—"}</td>
@@ -566,6 +597,7 @@ export default function BatchPayments() {
                   </div>
 
                   {renderStatusHint(r)}
+                  <div className="text-xs text-muted mt-xs">{whyText(r)}</div>
 
                   <div className="text-sm">
                     <div>
