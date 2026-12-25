@@ -188,6 +188,7 @@ def tenant_dict(tenant, db=None):
         "employer_email": tenant.employer_email,
 
         "created_at": tenant.created_at,
+        "has_active_lease": False,
     }
 
     # Include documents if requested
@@ -208,6 +209,10 @@ def tenant_dict(tenant, db=None):
             }
             for d in docs
         ]
+        has_active = db.query(Lease).filter(
+            Lease.tenant_id == tenant.id, Lease.status == "active"
+        ).first() is not None
+        base["has_active_lease"] = has_active
 
     return base
 
@@ -376,7 +381,7 @@ def list_tenants(
 
     tenants = query.order_by(Tenant.created_at.desc()).all()
 
-    return [tenant_dict(t) for t in tenants]
+    return [tenant_dict(t, db) for t in tenants]
 
 
 # ─── My Documents (tenant self-service) ───

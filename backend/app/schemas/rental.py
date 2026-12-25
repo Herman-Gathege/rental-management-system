@@ -109,6 +109,7 @@ class TenantOut(BaseModel):
     employer_email: Optional[str] = None
 
     created_at: datetime
+    has_active_lease: bool = False
 
     class Config:
         from_attributes = True
