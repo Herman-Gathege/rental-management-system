@@ -5,7 +5,7 @@
 // Dec 2026 UX pass: same flow as the landlord dashboard (DashboardContent.jsx)
 // so every role reads the page the same way:
 //   1. Header — title, greeting, which property is being viewed
-//   2. KPI row — Outstanding (primary), Rent Collected · This Month,
+//   2. KPI row — Outstanding (primary), Collected · This Month,
 //      Rent Billed · This Month, Deposits Collected
 //   3. Two panels — Outstanding Rent (primary) + Recent Payments (secondary)
 //   4. Property Performance chart (same component as the landlord dashboard)
@@ -156,7 +156,7 @@ export default function FinanceDashboard() {
 
             <div className="kpi-card kpi-card-green">
               <div className="kpi-icon"><FiTrendingUp size={18} aria-hidden="true" /></div>
-              <div className="kpi-label">Rent Collected · This Month</div>
+              <div className="kpi-label">Collected · This Month</div>
               <div className="kpi-value">{money(collectedThisMonth)}</div>
               <div className="kpi-sub">
                 {collectedPct !== null

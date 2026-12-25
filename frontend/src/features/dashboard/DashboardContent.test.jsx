@@ -75,7 +75,7 @@ describe("DashboardContent — production regression", () => {
     expect(await screen.findByText(/Welcome/)).toBeInTheDocument();
     // KPI row rendered from real figures.
     expect(screen.getByText("Occupancy Rate")).toBeInTheDocument();
-    expect(screen.getByText("Rent Collected · This Month")).toBeInTheDocument();
+    expect(screen.getByText("Collected · This Month")).toBeInTheDocument();
     expect(screen.getByText("Outstanding")).toBeInTheDocument();
     expect(screen.getByText("Vacant Units")).toBeInTheDocument();
     // No error banner.

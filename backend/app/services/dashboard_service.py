@@ -295,7 +295,6 @@ def _monthly_rent_history(db: Session, org_id: str, lease_ids=None, months: int 
         )
         collected_q = db.query(func.coalesce(func.sum(Payment.amount), 0)).filter(
             Payment.organization_id == org_id,
-            Payment.payment_type == "rent",
             extract("year", Payment.payment_date) == y,
             extract("month", Payment.payment_date) == m,
         )
@@ -358,7 +357,7 @@ def get_finance_summary(db: Session, org_id: str, property_ids=None) -> dict:
     # Collected = RENT payments only.
     collected_q = (
         db.query(func.coalesce(func.sum(Payment.amount), 0))
-        .filter(Payment.organization_id == org_id, Payment.payment_type == "rent")
+        .filter(Payment.organization_id == org_id)
     )
     # Charged = RENT charges only.
     charged_q = (

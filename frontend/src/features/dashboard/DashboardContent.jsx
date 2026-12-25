@@ -219,7 +219,7 @@ export default function DashboardContent({ roleLabel }) {
             {/* Rent Collected — green, semantic */}
             <div className="kpi-card kpi-card-green">
               <div className="kpi-icon"><FiTrendingUp size={18} aria-hidden="true" /></div>
-              <div className="kpi-label">Rent Collected · This Month</div>
+              <div className="kpi-label">Collected · This Month</div>
               <div className="kpi-value">{money(summary.collected_this_month)}</div>
               <div className="kpi-sub">
                 {collectedPct !== null
@@ -347,7 +347,7 @@ export default function DashboardContent({ roleLabel }) {
           <div className="dash-panel dash-panel--report mb-md">
             <div className="dash-panel-header">
               <h2 className="dash-panel-title">Property Performance</h2>
-              <p className="dash-panel-sub">Expected vs collected rent over the selected window.</p>
+              <p className="dash-panel-sub">Expected vs collected over the selected window.</p>
             </div>
             <PropertyPerformanceChart history={summary.monthly_rent_history} />
           </div>
