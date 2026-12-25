@@ -30,7 +30,7 @@ consistent with the deposit split from #7.
 from datetime import date
 
 from fastapi import HTTPException
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.models.users import User
@@ -489,6 +489,52 @@ def rent_roll(db, *, org_id, property_ids, active_only=True) -> list:
             rent_paid_map[lease_id] = float(total)
 
     # ------------------------------------------------------------------
+    # Other outstanding charges + deposit receipts
+    # ------------------------------------------------------------------
+    other_unpaid_map = {}
+    deposit_received_map = {}
+
+    if lease_ids:
+        # Non-rent unpaid balances: deposits, service charges, utilities,
+        # garbage, etc. Excludes fully paid and cancelled/void charges.
+        for lease_id, total in (
+            db.query(
+                Charge.lease_id,
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (Charge.amount > Charge.amount_paid, Charge.amount - Charge.amount_paid),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ),
+            )
+            .filter(
+                Charge.lease_id.in_(lease_ids),
+                Charge.charge_type != "rent",
+                Charge.amount_paid < Charge.amount,
+                Charge.status.notin_(["paid", "cancelled", "void", "voided"]),
+            )
+            .group_by(Charge.lease_id)
+            .all()
+        ):
+            other_unpaid_map[lease_id] = float(total)
+
+        # Deposits actually received (deposit-typed payments), not merely
+        # deposit charges generated at lease start.
+        for lease_id, total in (
+            db.query(Payment.lease_id, func.coalesce(func.sum(Payment.amount), 0))
+            .filter(
+                Payment.lease_id.in_(lease_ids),
+                Payment.payment_type == "deposit",
+            )
+            .group_by(Payment.lease_id)
+            .all()
+        ):
+            deposit_received_map[lease_id] = float(total)
+
+    # ------------------------------------------------------------------
     # Build response
     # ------------------------------------------------------------------
     result = []
@@ -499,6 +545,15 @@ def rent_roll(db, *, org_id, property_ids, active_only=True) -> list:
         rent_paid = rent_paid_map.get(lease.id, 0.0)
 
         balance = round(rent_charged - rent_paid, 2)
+        other_outstanding = round(other_unpaid_map.get(lease.id, 0.0), 2)
+        deposit_received = round(deposit_received_map.get(lease.id, 0.0), 2)
+        # Informational: deposit still owed on the lease obligation. It is
+        # deliberately NOT added to `balance`/`other_outstanding` when a
+        # deposit charge exists, to avoid double-counting. The total below
+        # is rent balance + non-rent unpaid charges (which includes any
+        # unpaid deposit charge).
+        deposit_owed = round(max(float(lease.deposit_amount or 0) - deposit_received, 0), 2)
+        total_outstanding = round(balance + other_outstanding, 2)
 
         status = (lease.status or "").lower()
 
@@ -563,8 +618,15 @@ def rent_roll(db, *, org_id, property_ids, active_only=True) -> list:
 
                 # Financials
                 "monthly_rent": float(lease.rent_amount or 0),
-                "deposit_held": deposit_held,
+                # Actual deposit received (deposit payments), not the
+                # contractual deposit amount.
+                "deposit_held": deposit_received,
+                "deposit_owed": deposit_owed,
+                # `balance` remains rent-only for backwards compatibility.
                 "balance": balance,
+                "outstanding_rent": balance,
+                "other_outstanding": other_outstanding,
+                "total_outstanding": total_outstanding,
                 "balance_status": balance_status,
 
                 # Status

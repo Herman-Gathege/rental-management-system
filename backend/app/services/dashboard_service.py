@@ -436,6 +436,28 @@ def get_finance_summary(db: Session, org_id: str, property_ids=None) -> dict:
     if property_ids is not None:
         outstanding_q = outstanding_q.filter(Charge.lease_id.in_(lease_ids))
     outstanding_balance = float(outstanding_q.scalar() or 0)
+    unpaid_charges = (
+        db.query(func.count(Charge.id))
+        .filter(
+            Charge.organization_id == org_id,
+            Charge.amount_paid < Charge.amount,
+            Charge.status.notin_(["paid", "cancelled", "void", "voided"]),
+        )
+        .scalar()
+        or 0
+    )
+    if property_ids is not None:
+        unpaid_charges = (
+            db.query(func.count(Charge.id))
+            .join(Lease, Lease.id == Charge.lease_id)
+            .filter(
+                Lease.id.in_(lease_ids),
+                Charge.amount_paid < Charge.amount,
+                Charge.status.notin_(["paid", "cancelled", "void", "voided"]),
+            )
+            .scalar()
+            or 0
+        )
 
     # Dec 2026: same monthly view as the landlord dashboard.
     monthly_rent_history = _monthly_rent_history(db, org_id, lease_ids)
@@ -444,6 +466,7 @@ def get_finance_summary(db: Session, org_id: str, property_ids=None) -> dict:
         "total_collected": float(total_collected),
         "expected_rent": float(expected_rent),
         "outstanding_balance": outstanding_balance,
+        "unpaid_charges": int(unpaid_charges),
         "overdue_charges": overdue_charges,
         "deposits_expected": deposits_expected,
         "deposits_collected": deposits_collected,
@@ -561,6 +584,7 @@ def get_owner_summary(db: Session, org_id: str, property_id: str = None) -> dict
         "expected_rent": money["expected_rent"],
         "total_collected": money["total_collected"],
         "outstanding_balance": money["outstanding_balance"],
+        "unpaid_charges": money["unpaid_charges"],
         "overdue_charges": money["overdue_charges"],
         "deposits_expected": money["deposits_expected"],
         "deposits_collected": money["deposits_collected"],

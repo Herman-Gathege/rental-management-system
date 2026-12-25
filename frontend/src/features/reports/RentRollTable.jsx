@@ -108,7 +108,9 @@ export default function RentRollTable({ rows }) {
           <th>Property</th>
           <th>Monthly Rent</th>
           <th>Deposit Held</th>
-          <th>Balance</th>
+          <th>Outstanding Rent</th>
+          <th>Other Outstanding</th>
+          <th>Total Outstanding</th>
           <th>Lease</th>
         </tr>
       </thead>
@@ -200,15 +202,32 @@ export default function RentRollTable({ rows }) {
               </div>
 
               <div className="text-muted">
-                Held
+                Received{row.deposit_owed > 0 ? ` · ${money(row.deposit_owed)} owed` : ""}
               </div>
             </td>
 
-            {/* Balance */}
+            {/* Outstanding rent (rent-only) */}
             <td>
-              <BalanceBadge
-                balance={row.balance}
-              />
+              <div className="text-bold">
+                {money(row.balance)}
+              </div>
+              <div className="text-muted">Rent</div>
+            </td>
+
+            {/* Other outstanding charges (deposits, fees, utilities) */}
+            <td>
+              <div className="text-bold">
+                {money(row.other_outstanding ?? 0)}
+              </div>
+              <div className="text-muted">Other</div>
+            </td>
+
+            {/* Total outstanding across all unpaid charge types */}
+            <td>
+              <div className="text-bold">
+                {money(row.total_outstanding ?? row.balance)}
+              </div>
+              <div className="text-muted">All types</div>
             </td>
 
             {/* Lease */}

@@ -111,6 +111,11 @@ def test_outstanding_matches_reported_full_dataset(db: Session):
     summary = get_owner_summary(db, org_id)
     # Remaining balances: 12000 + 0 + 0 + 12000 + 100 + 100 + 100 + 12000 + 120 + 10000
     assert summary["outstanding_balance"] == 46420.0
+    # 10 charges, 2 fully paid => 8 unpaid.
+    assert summary["unpaid_charges"] == 8
+    # overdue_charges is rent-only (3 rent rows overdue) — separate from
+    # the all-type unpaid count above.
+    assert summary["overdue_charges"] == 3
     # overdue_charges is a rent-only count; the overdue balance subset
     # (rent-only) is 12000 + 12000 + 10000 = 34000.
 

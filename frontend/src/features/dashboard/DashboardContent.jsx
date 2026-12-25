@@ -201,8 +201,10 @@ export default function DashboardContent({ roleLabel }) {
               <div className="kpi-label">Outstanding</div>
               <div className="kpi-value">{money(summary.outstanding_balance)}</div>
               <div className="kpi-sub">
-                {summary.overdue_charges} overdue charge
-                {summary.overdue_charges === 1 ? "" : "s"}
+                {summary.unpaid_charges ?? summary.overdue_charges} unpaid
+                {summary.overdue_charges > 0
+                  ? ` · ${summary.overdue_charges} overdue rent`
+                  : ""}
               </div>
             </div>
 

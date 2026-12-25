@@ -169,12 +169,13 @@ export default function FinancialDashboard() {
 
             <div className="kpi-card kpi-card-quiet">
               <div className="kpi-icon"><FiCreditCard size={18} aria-hidden="true" /></div>
-              <div className="kpi-label">Collected · This Month</div>
+              <div className="kpi-label">Total Collected · This Month</div>
               <div className="kpi-value">{money(collectedThisMonth)}</div>
               <div className="kpi-sub">
+                rent + deposit receipts
                 {collectedPct !== null
-                  ? `${collectedPct}% of ${money(billedThisMonth)} due`
-                  : "No rent billed this month"}
+                  ? ` · ${collectedPct}% of ${money(billedThisMonth)} rent due`
+                  : ""}
               </div>
             </div>
 
