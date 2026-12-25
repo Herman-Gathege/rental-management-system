@@ -169,3 +169,390 @@ Backend field `has_active_lease: bool` already added (commit c52ae4b).
      <option value="current">Current</option>
      <option value="previous">Previous</option>
    </select>
+
+   In the existing filtered useMemo — add:
+
+js
+if (statusFilter === "current" && !t.has_active_lease) return false;
+if (statusFilter === "previous" && t.has_active_lease) return false;
+Add statusFilter to the useMemo deps + the page-reset useEffect.
+
+Acceptance:
+
+□ Dropdown appears next to search
+□ "Current" shows tenants with active leases only
+□ "Previous" shows tenants without active leases
+□ "All" shows everyone (default)
+□ Page resets to 1 when the filter changes
+□ Pagination works correctly with each filter
+□ Build passes
+Effort: S (~30 min)
+Dependencies: none (backend field exists)
+
+Item C — Reports status dropdown: add "Ended"
+Goal: Reports' status dropdown has only Active/Terminated — add "Ended"
+so landlords can report on ended leases.
+
+Files:
+
+frontend/src/features/reports/ReportFilters.jsx (lines ~70-73 — status select)
+
+If needed: backend/app/api/routes/expense_reports.py or reports.py — check if status is whitelisted. If yes, add 'ended'.
+
+Steps:
+
+Add <option value="ended">Ended</option> to status dropdown
+
+Grep backend for the reports route — check if status param is validated against a list. If it is, add "ended" to the whitelist.
+
+If backend accepts any string (no whitelist) — no backend change needed.
+
+Acceptance:
+
+□ Status dropdown shows: (All /) Active / Ended / Terminated
+□ Selecting "Ended" filters reports to ended leases
+□ Build + backend tests pass
+Effort: S (~15 min)
+Dependencies: none
+
+Item D — Payments filters: status + date range
+Goal: Payments page has only search today. Add:
+
+A status dropdown (payment_method OR payment_type — pick whichever the
+backend supports on GET /payments/; if both supported, both dropdowns)
+
+From/To date range via <DateInput> (component exists from ff5590d)
+
+Files:
+
+frontend/src/features/payments/Payments.jsx
+
+Possibly backend/app/api/routes/payments.py (if backend doesn't support the needed query params — add them, additive)
+
+Steps:
+
+Read backend/app/api/routes/payments.py list_payments — list the Query params it accepts today (search, tenant_id?, payment_method?, payment_type?, from_date?, to_date?, ...). Report what exists.
+
+If backend supports payment_method OR payment_type → add that dropdown to .filter-search-row:
+
+payment_method: All / Cash / M-Pesa / Bank
+
+payment_type: All / Rent / Deposit
+
+Add <DateInput> from+to to .filter-search-row (see Item E for DateInput usage — coordinate if doing both together)
+
+If backend doesn't support these params — client-side filter on fetched rows:
+
+payment_date field for date range
+
+payment_method / payment_type fields for the dropdown
+
+Reset page to 1 when any filter changes (useEffect deps)
+
+Acceptance:
+
+□ Payments page has method/type dropdown + date range pickers
+□ Filters actually filter (server-side or client-side, whichever path taken)
+□ Pagination resets on filter change
+□ Clearing filters restores full list
+□ Build + tests pass
+Effort: S/M (~1 hr)
+Dependencies: DateInput.jsx (exists — read its props before use)
+Note: If combining D + E, do them in one commit — the filter row gets both new dropdown + date inputs together.
+
+Item E — DateInput wiring across filter bars
+Goal: standardize date inputs across the app. DateInput.jsx component
+exists from ff5590d (calendar icon + styled input). Wire it into every
+filter bar that needs a date range.
+
+Files:
+
+frontend/src/features/reports/ReportFilters.jsx — replace raw
+<input type="date"> at ~100, ~114 with <DateInput>. Keep existing
+query logic identical (do NOT change how start/end date params are sent).
+
+frontend/src/features/bulk-upload/HistoricalImportPanel.jsx:213 — replace
+the raw date input with <DateInput>. STYLING ONLY — do not touch
+handlers, state, fetch, or function names (Anne's file).
+
+frontend/src/features/payments/Payments.jsx — add from/to DateInput
+(part of Item D — if doing both together, one commit)
+
+frontend/src/features/billing/Billing.jsx — add from/to DateInput
+(client-side filter on due_date)
+
+frontend/src/features/expenses/Expenses.jsx — add from/to DateInput
+(client-side on expense_date)
+
+frontend/src/features/tickets/Tickets.jsx — add from/to DateInput
+(client-side on created_at)
+
+frontend/src/features/history/History.jsx — add from/to DateInput
+(client-side on created_at)
+
+Steps:
+
+Read frontend/src/components/DateInput.jsx — confirm props (likely
+{ value, onChange, ariaLabel, min, max } — adapt if different)
+
+Wire into each filter bar's .filter-search-row — from + to pair
+
+Client-side date filter on fetched array (all list endpoints return full arrays):
+
+js
+if (fromDate && new Date(item.<dateField>) < new Date(fromDate)) return false;
+if (toDate && new Date(item.<dateField>) > new Date(toDate)) return false;
+Date fields per page: Reports (existing query), Payments (payment_date),
+Billing (due_date), Expenses (expense_date), Tickets (created_at),
+History (created_at).
+
+Reset page to 1 when dates change
+
+Do NOT add to: Properties, Units, Team, Notifications, Reconciliation
+(no natural date filter)
+
+Acceptance:
+
+□ Reports + Historical Import use DateInput (visual upgrade only)
+□ Payments + Billing + Expenses + Tickets + History each have from/to DateInput
+□ Each filters rows correctly when set
+□ Clearing a date restores full list
+□ Pagination resets on date change
+□ Build passes
+Effort: M (~1 hr, 6 files)
+Dependencies: DateInput.jsx (exists)
+Note: Coordinate with Item D — if doing both, one commit for Payments.
+
+Item F — Historical Import UI matches other bulk panels
+Goal: HistoricalImportPanel.jsx currently uses inline styles + a
+different layout. Make it visually match the Properties/Units/Tenants
+PreviewableUploadPanel cards from BulkUpload.jsx:157-228.
+
+Files:
+
+frontend/src/features/bulk-upload/HistoricalImportPanel.jsx
+
+Reference: read frontend/src/features/bulk-upload/BulkUpload.jsx:157-228
+(PreviewableUploadPanel) — match:
+
+Outer wrapper: same card class (card or dash-panel — whichever the others use)
+
+Heading: <h2 className="dash-panel-title">Historical Import</h2> (or whatever the others use)
+
+Button row: .btn .btn-secondary .btn-sm for template download;
+.btn .btn-primary for Preview / Confirm
+
+Result block: .success-banner / .error-text
+
+Table: .properties-table
+
+Remove inline style objects where a CSS class equivalent exists
+
+CONSTRAINTS — CRITICAL:
+
+STYLING ONLY. Do NOT change any of: state, handlers, fetch calls,
+function names, prop names, the ImportBlocked error logic, or the
+CSV/XLSX parsing flow.
+
+Anne's file — structural refactor forbidden. Only outer JSX + CSS class changes.
+
+If a needed class doesn't exist, add it to components.css (additive).
+
+Acceptance:
+
+□ Historical Import card has the same visual chrome as the other 3 panels
+□ Buttons styled with existing .btn .btn-primary / .btn-secondary
+□ Table uses .properties-table
+□ Import flow works exactly as before (test upload → preview → commit)
+□ Build passes
+Effort: S (~30 min)
+Dependencies: none
+
+BATCH B — export + full CRUD
+Requires adding npm packages: xlsx, jspdf, jspdf-autotable
+Run cd frontend && npm install xlsx jspdf jspdf-autotable in this batch.
+
+Item 1 — Print / Export to Excel + PDF on all tables
+Goal: add an "Export" dropdown/menu to every list table header.
+
+Files:
+
+Create: frontend/src/components/ExportMenu.jsx (reusable button — dropdown
+with "Excel (.xlsx)" and "PDF (.pdf)" options)
+
+Create: frontend/src/utils/exportTable.js (helper — takes { columns, rows, filename }
+→ triggers xlsx write or jspdf-autotable generate, downloads the file)
+
+Apply to tables: Properties, Units, Tenants, Leases, Payments,
+Charges (Billing), Tickets, Expenses, Audit Log (History),
+Reconciliation, Reports.
+
+Tests page (if it has a table): add
+
+Settings/Team/Notifications — skip unless they have real data tables
+
+Steps:
+
+Build ExportMenu + exportTable
+
+In each list page — add <ExportMenu columns={...} rows={filteredData} filename="x" />
+into the actions area of the page header (or into the .filter-search-row
+area if no header actions exist)
+
+Row data should reflect the CURRENT filter + search state
+(use the filtered useMemo output, not the raw fetched list)
+
+Column definitions — match the visible table columns (label + accessor)
+
+Acceptance:
+
+□ Every listed page has an Export button (dropdown with Excel + PDF)
+□ Excel file opens correctly in LibreOffice / Excel — headers match visible table
+□ PDF file renders table correctly — readable at A4
+□ Export respects current filters (filter Payments → export → only filtered rows appear)
+□ Empty table → export produces file with headers only (or button disabled)
+□ Build passes
+Effort: L (~3-4 hrs)
+Dependencies: npm install xlsx jspdf jspdf-autotable
+
+Item 3 — Leases export Excel + PDF
+Goal: same as Item 1, scoped to Leases.
+Files: frontend/src/features/leases/Leases.jsx
+Effort: S — reuses ExportMenu from item 1
+Dependencies: Item 1 done first (ExportMenu component must exist)
+
+Item 7 — Full CRUD for Properties, Units, Tenants
+Goal: users can delete Properties, Units, Tenants from the UI.
+Delete exists on backend for Units + Tenants; Properties needs a new route.
+
+Files:
+
+Backend: backend/app/api/routes/properties.py (new DELETE route for properties)
+
+Frontend: frontend/src/api/properties.js (add deleteProperty function)
+
+Frontend pages: Properties.jsx / UnitDetail.jsx (or list row) /
+TenantDetail.jsx (or list row) — add delete button + confirm dialog
+
+Reuse existing deleteUnit (api/units.js) / deleteTenant (api/tenants.js) — they exist today
+
+frontend/src/components/ConfirmDialog.jsx — if not present, use window.confirm (existing pattern)
+
+Steps:
+
+Backend — add DELETE /properties/{property_id} route in
+backend/app/api/routes/properties.py. Role: LANDLORD only (same
+as create/edit). Handle cascade (units, leases, charges?) — if not
+safe, return 400 with a message asking to delete dependent items first.
+
+Frontend — api/properties.js: export const deleteProperty = (id) => API.delete(\/properties/${id}`)`
+
+Properties.jsx — add "Delete" action per row (or on PropertyDetail).
+Confirm dialog. On success → refetch list.
+
+UnitDetail.jsx + TenantDetail.jsx — add Delete button (calls existing
+deleteUnit / deleteTenant). Confirm dialog. On success → navigate to
+list.
+
+All actions LANDLORD-only (existing route gating).
+
+Acceptance:
+
+□ Properties: delete button works → property removed from DB → list refreshes
+□ Units: delete button works (uses existing API)
+□ Tenants: delete button works (uses existing API)
+□ All deletes require confirmation
+□ Deleting a property with dependent units/leases: either succeeds with
+cascade OR returns a clear error ("Delete units first") — pick one and
+report which
+□ Backend tests pass — add 1-2 test cases for property delete
+□ Build passes
+Effort: M (~2 hrs)
+Dependencies: none (backend route + frontend wiring)
+
+BATCH C — unit status + migration
+This batch requires an Alembic migration. Coordinate with Herman
+before running — migration state on server must be verified first.
+
+Item 9 — Unit status: blocked, under_repair, freeze
+Goal: owners can mark a unit as blocked or under_repair, and optionally
+freeze it (so it's excluded from billing). Roles: LANDLORD only (already
+enforced by route).
+
+Files:
+
+Backend model: backend/app/models/unit.py — add status + is_frozen
+
+Backend migration: new Alembic file (down_revision = f7989751065b)
+
+Backend service: backend/app/services/billing_service.py — skip frozen/blocked units in generate charges
+
+Backend schemas: backend/app/schemas/rental.py — UnitCreate/Update/Out include new fields
+
+Frontend: frontend/src/features/units/Units.jsx + EditUnit.jsx —
+status dropdown + freeze checkbox; filter dropdown includes new statuses
+
+frontend/src/api/units.js — pass new fields on update
+
+Steps:
+
+Add columns to Unit model:
+
+python
+status = Column(String, nullable=False, server_default='available')
+# values: available | blocked | under_repair
+is_frozen = Column(Boolean, nullable=False, server_default='false')
+Alembic migration:
+
+python
+op.add_column('units', sa.Column('status', sa.String(), nullable=False, server_default='available'))
+op.add_column('units', sa.Column('is_frozen', sa.Boolean(), nullable=False, server_default='false'))
+Down: drop columns.
+
+Billing service — generate_monthly_charges (in charges.py? or
+billing_service.py — grep) — SKIP units where status in ('blocked', 'under_repair') OR is_frozen = true. Report which file.
+
+EditUnit.jsx — add:
+
+Status dropdown: Available / Blocked / Under repair
+
+Freeze checkbox: "Freeze — exclude from billing"
+
+Units.jsx — add new statuses to filter dropdown
+
+Unit detail / list view — show status badge + frozen indicator
+
+Acceptance:
+
+□ LANDLORD can set unit status via Edit Unit form
+□ Freeze flag can be toggled separately from status
+□ Blocked / under_repair / frozen units are excluded from generated rent charges
+□ Units filter dropdown includes new statuses
+□ Existing data: all units default to status="available", is_frozen=false
+□ Migration applies cleanly + downgrade works
+□ Backend tests pass
+□ Build passes
+Effort: L (~2-3 hrs)
+Dependencies: MIGRATION — coordinate with Herman before deploy
+
+Recommended order for Anne
+Item C (Reports "Ended") — 15 min, lowest risk
+
+Item B (Tenants filter) — 30 min, self-contained
+
+Item F (Historical Import styling) — 30 min, self-contained
+
+Item A (PageHeader) — 1-2 hrs, biggest wiring pass
+
+Items D + E together (Payments filters + DateInput wiring) — 1.5-2 hrs
+
+Batch B: Item 1 (ExportMenu) — biggest dependency, do first in Batch B
+
+Batch B: Item 3 (Leases export) — 15 min, reuses ExportMenu
+
+Batch B: Item 7 (CRUD deletes) — 2 hrs
+
+Batch C: Item 9 (Unit status + migration) — plan with Herman first
+
+Report per item: files changed · build result · test count · commit SHA.
+Do not push. Do not deploy. Herman deploys.
