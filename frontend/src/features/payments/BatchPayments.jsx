@@ -382,8 +382,8 @@ export default function BatchPayments() {
 
   return (
     <div className="p-6">
-      <SEO title="Batch Upload · AlphaOne" />
-      <div className="text-lg font-bold mb-md">Batch Upload</div>
+      <SEO title="Batch payment uploads · AlphaOne" />
+      <div className="text-lg font-bold mb-md">Batch payment uploads</div>
 
       <div className="dash-panel mb-md">
         <div className="dash-panel-title">Upload statement (CSV)</div>

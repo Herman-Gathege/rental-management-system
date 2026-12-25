@@ -47,12 +47,12 @@ export const ownerNavigation = [
   { label: "Dashboard", icon: FiHome, path: "/owner/dashboard" },
 
   {
-    label: "Money",
+    label: "Financials",
     icon: FiDollarSign,
     children: [
       { label: "Billing & Charges", path: "/owner/billing" },
       { label: "Payment History", path: "/owner/payments/history" },
-      { label: "Batch Upload", path: "/owner/payments/batch" },
+      { label: "Batch payment uploads", path: "/owner/payments/batch" },
       { label: "Payment Review", path: "/owner/payments/reconciliation" },
       { label: "Expenses", path: "/owner/expenses" },
       { label: "Finance Overview", path: "/owner/finance" },

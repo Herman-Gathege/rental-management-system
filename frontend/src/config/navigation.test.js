@@ -10,18 +10,18 @@ import {
 const labels = (items) => items.map((i) => i.label);
 
 describe("owner navigation (Group B)", () => {
-  it("has Dashboard first and Money second", () => {
+  it("has Dashboard first and Financials second", () => {
     expect(ownerNavigation[0].label).toBe("Dashboard");
-    expect(ownerNavigation[1].label).toBe("Money");
+    expect(ownerNavigation[1].label).toBe("Financials");
   });
 
-  it("uses the exact Money label (not Financial)", () => {
-    expect(labels(ownerNavigation)).toContain("Money");
+  it("uses the exact Financials label (not Financial)", () => {
+    expect(labels(ownerNavigation)).toContain("Financials");
     expect(labels(ownerNavigation)).not.toContain("Financial");
   });
 
-  it("Money is a group that preserves the financial destinations", () => {
-    const money = ownerNavigation.find((i) => i.label === "Money");
+  it("Financials is a group that preserves the financial destinations", () => {
+    const money = ownerNavigation.find((i) => i.label === "Financials");
     expect(Array.isArray(money.children)).toBe(true);
     const childPaths = money.children.map((c) => c.path);
     expect(childPaths).toEqual(
