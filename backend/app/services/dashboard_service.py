@@ -53,7 +53,7 @@ tenants rent across more than one property).
 import json
 from datetime import date
 from fastapi import HTTPException
-from sqlalchemy import extract, func, or_
+from sqlalchemy import case, extract, func, or_
 from sqlalchemy.orm import Session
 
 from app.models.property import Property
@@ -412,7 +412,30 @@ def get_finance_summary(db: Session, org_id: str, property_ids=None) -> dict:
     deposits_expected = float(deposits_expected_q.scalar())
     deposits_collected = float(deposits_collected_q.scalar())
 
-    outstanding_balance = max(float(total_charged) - float(total_collected), 0.0)
+    # Outstanding = sum of remaining balances across EVERY unpaid charge
+    # (rent + deposits + service/electricity/garbage). Fully paid and
+    # cancelled/void charges are excluded. Scope mirrors the rest of the
+    # summary (org-wide or the selected property's leases).
+    outstanding_q = (
+        db.query(
+            func.coalesce(
+                func.sum(
+                    case(
+                        (Charge.amount > Charge.amount_paid, Charge.amount - Charge.amount_paid),
+                        else_=0,
+                    )
+                ),
+                0,
+            )
+        )
+        .filter(
+            Charge.organization_id == org_id,
+            Charge.status.notin_(["paid", "cancelled", "void", "voided"]),
+        )
+    )
+    if property_ids is not None:
+        outstanding_q = outstanding_q.filter(Charge.lease_id.in_(lease_ids))
+    outstanding_balance = float(outstanding_q.scalar() or 0)
 
     # Dec 2026: same monthly view as the landlord dashboard.
     monthly_rent_history = _monthly_rent_history(db, org_id, lease_ids)
