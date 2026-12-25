@@ -383,6 +383,64 @@ Run `cd frontend && npm install xlsx jspdf jspdf-autotable` in this batch.
 ## Item 9 — Unit status: blocked, under_repair, freeze
 **Goal:** owners can mark a unit as blocked or under_repair, and optionally freeze it (excluded from billing). Roles: LANDLORD only (already enforced by route).
 
+---
+
+# Batch D — Outstanding views: include all charge types (live bug)
+
+## Item 12 — Outstanding views exclude water/garbage/electricity/service_charge charges
+
+**Reported by:** Herman — after D14.3 water meter billing went live, dashboard shows rent outstanding only. Water/garbage/electricity/service_charge charges ARE generated (D14.3 tests pass) but not surfaced in outstanding views.
+
+**Root cause:** three places all filter `charge_type == "rent"` when calculating or displaying outstanding:
+
+Backend (`backend/app/services/dashboard_service.py` — grep `charge_type == "rent"`):
+- `total_charged` — used to compute `outstanding_balance = total_charged - total_collected`
+- `overdue_charges` count — charges with `due_date < today AND amount_paid < amount`
+
+Backend (`backend/app/api/routes/charges.py` — grep `charge_type == "rent"`):
+- `list_charges` when `status == "outstanding"` — filter excludes water
+
+Frontend (`frontend/src/features/dashboard/DashboardContent.jsx`):
+- `outstandingCharges` useMemo — `charge_type === "rent" && balance > 0`
+
+**Fix:** change `charge_type == "rent"` → `charge_type != "deposit"` in all four places. Deposits stay excluded.
+
+**Files:**
+- `backend/app/services/dashboard_service.py`
+- `backend/app/api/routes/charges.py`
+- `frontend/src/features/dashboard/DashboardContent.jsx`
+- `frontend/src/features/billing/Billing.jsx` (check outstanding filter if exists)
+
+**Steps:**
+1. grep backend for `charge_type == "rent"` and `Charge.charge_type == "rent"` — list every match with file:line. Do the same in frontend for `charge_type === "rent"` / `.charge_type === "rent"`. This gives the exact fix surface.
+2. In `dashboard_service.py` — change both `total_charged` and `overdue_charges` filters from `charge_type == "rent"` → `charge_type != "deposit"`
+3. In `charges.py` — same change for `list_charges` outstanding branch
+4. In `DashboardContent.jsx` — change `outstandingCharges` useMemo filter to `c.charge_type !== "deposit" && balance > 0`
+5. In `Billing.jsx` — check outstanding tab filter, apply same fix
+6. **Optional rename (confirm with Herman before doing):** dashboard panel "Outstanding Rent" → "Outstanding Charges" or "Outstanding"
+7. **Add 1 test:** `test_water_charge_in_outstanding_balance` — create water charge + payment, assert `outstanding_balance` includes water balance
+
+**Out of scope (report to Herman, do not fix):**
+- `monthly_rent_history.expected` uses `charge_type == "rent"` — "Rent Collected · This Month" KPI's expected value is rent-only. Semantically related but separate issue.
+- "Rent Collected · This Month" collected uses `Payment.payment_type == "rent"` (all payments still use this type even when paying water charges). Both KPIs may warrant a renaming conversation after this fix.
+
+**Acceptance:**
+- [ ] `outstanding_balance` (owner summary API) includes water/garbage/electricity/service_charge charges with `amount_paid < amount`
+- [ ] `overdue_charges` count includes non-deposit charge types
+- [ ] `GET /charges/?status=outstanding` returns water charges too
+- [ ] Dashboard "Outstanding" KPI reflects water charges
+- [ ] Dashboard Outstanding Rent panel shows water charges alongside rent
+- [ ] Deposit charges stay excluded
+- [ ] Water charge of KES 1,500 → visible in dashboard outstanding within 1 refresh
+- [ ] Backend tests pass (D14.3 utility billing tests unaffected)
+- [ ] Build passes
+- [ ] Report which `charge_type` filters changed + how many occurrences
+
+**Effort:** S/M (~1 hr)
+**Dependencies:** none — no migration needed
+
+
+
 **Files:**
 - Backend model: `backend/app/models/unit.py` — add `status` + `is_frozen`
 - Backend migration: new Alembic file (`down_revision = f7989751065b`)
@@ -426,16 +484,20 @@ Run `cd frontend && npm install xlsx jspdf jspdf-autotable` in this batch.
 
 ---
 
+---
+
 # Recommended order for Anne
-1. **Item C** (Reports "Ended") — 15 min, lowest risk
-2. **Item B** (Tenants filter) — 30 min, self-contained
-3. **Item F** (Historical Import styling) — 30 min, self-contained
-4. **Item A** (PageHeader) — 1-2 hrs, biggest wiring pass
-5. **Items D + E together** (Payments filters + DateInput wiring) — 1.5-2 hrs
-6. **Batch B: Item 1** (ExportMenu) — biggest dependency, do first in Batch B
-7. **Batch B: Item 3** (Leases export) — 15 min, reuses ExportMenu
-8. **Batch B: Item 7** (CRUD deletes) — 2 hrs
-9. **Batch C: Item 9** (Unit status + migration) — plan with Herman first
+
+1. **Item 12** (Batch D — **urgent live bug**) — 1 hr — outstanding views must include water charges before pilot users see them
+2. **Item C** (Reports "Ended") — 15 min, lowest risk
+3. **Item B** (Tenants filter) — 30 min, self-contained
+4. **Item F** (Historical Import styling) — 30 min, self-contained
+5. **Item A** (PageHeader) — 1-2 hrs, biggest wiring pass
+6. **Items D + E together** (Payments filters + DateInput wiring) — 1.5-2 hrs
+7. **Batch B: Item 1** (ExportMenu) — 3-4 hrs, biggest dependency
+8. **Batch B: Item 3** (Leases export) — 15 min, reuses ExportMenu
+9. **Batch B: Item 7** (CRUD deletes) — 2 hrs
+10. **Batch C: Item 9** (Unit status + migration) — 2-3 hrs, plan with Herman first
 
 **Report per item:** files changed · build result · test count · commit SHA.
 **Do not push. Do not deploy. Herman deploys.**
