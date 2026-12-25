@@ -120,7 +120,7 @@ export default function FinancialDashboard() {
   const history = summary?.monthly_rent_history || [];
   const thisMonth = history[history.length - 1];
   const billedThisMonth = Number(thisMonth?.expected || 0);
-  const collectedThisMonth = Number(summary?.collected_this_month || 0);
+  const collectedThisMonth = Number(summary?.total_receipts_this_month ?? summary?.collected_this_month ?? 0);
   const collectedPct =
     billedThisMonth > 0 ? Math.round((collectedThisMonth / billedThisMonth) * 100) : null;
 

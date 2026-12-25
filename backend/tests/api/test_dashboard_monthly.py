@@ -177,7 +177,7 @@ def test_collected_this_month_excludes_last_month_payment(
     assert summary["collected_this_month"] == 0.0
 
 
-def test_collected_this_month_includes_deposit_payments(
+def test_collected_this_month_excludes_deposit_payments(
     db: Session, test_org, test_lease
 ):
     today = date.today()
@@ -196,7 +196,8 @@ def test_collected_this_month_includes_deposit_payments(
     db.flush()
 
     summary = _call_summary(db, test_org.id)
-    assert summary["collected_this_month"] == 20000.0
+    assert summary["collected_this_month"] == 0.0
+    assert summary["total_receipts_this_month"] == 20000.0
 
 
 def test_monthly_rent_history_shape(db: Session, test_org, test_lease):

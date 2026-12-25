@@ -295,6 +295,7 @@ def _monthly_rent_history(db: Session, org_id: str, lease_ids=None, months: int 
         )
         collected_q = db.query(func.coalesce(func.sum(Payment.amount), 0)).filter(
             Payment.organization_id == org_id,
+            Payment.payment_type == "rent",
             extract("year", Payment.payment_date) == y,
             extract("month", Payment.payment_date) == m,
         )
@@ -346,6 +347,7 @@ def get_finance_summary(db: Session, org_id: str, property_ids=None) -> dict:
                 "deposits_collected": 0.0,
                 "deposits_held": 0.0,  # legacy alias — see docstring
                 "collected_this_month": 0.0,
+                "total_receipts_this_month": 0.0,
                 "monthly_rent_history": empty_history,
             }
 
@@ -462,6 +464,17 @@ def get_finance_summary(db: Session, org_id: str, property_ids=None) -> dict:
     # Dec 2026: same monthly view as the landlord dashboard.
     monthly_rent_history = _monthly_rent_history(db, org_id, lease_ids)
 
+    # Total cash receipts this month (rent + deposits + other), kept separate
+    # from rent-only collected_this_month used by rent performance.
+    receipts_this_month_q = db.query(func.coalesce(func.sum(Payment.amount), 0)).filter(
+        Payment.organization_id == org_id,
+        extract("year", Payment.payment_date) == today.year,
+        extract("month", Payment.payment_date) == today.month,
+    )
+    if lease_ids is not None:
+        receipts_this_month_q = receipts_this_month_q.filter(Payment.lease_id.in_(lease_ids))
+    total_receipts_this_month = float(receipts_this_month_q.scalar() or 0)
+
     return {
         "total_collected": float(total_collected),
         "expected_rent": float(expected_rent),
@@ -475,6 +488,7 @@ def get_finance_summary(db: Session, org_id: str, property_ids=None) -> dict:
         # expected figure, matching the pre-split behaviour of this endpoint.
         "deposits_held": deposits_expected,
         "collected_this_month": monthly_rent_history[-1]["collected"],
+        "total_receipts_this_month": total_receipts_this_month,
         "monthly_rent_history": monthly_rent_history,
     }
 
@@ -592,6 +606,7 @@ def get_owner_summary(db: Session, org_id: str, property_id: str = None) -> dict
         "deposits_held": money["deposits_held"],
         # Current-month + 6-month rent history (Dashboard redesign D2).
         "collected_this_month": collected_this_month,
+        "total_receipts_this_month": money["total_receipts_this_month"],
         "monthly_rent_history": monthly_rent_history,
     }
 
