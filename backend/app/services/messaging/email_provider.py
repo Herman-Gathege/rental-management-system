@@ -9,7 +9,7 @@ outbound path works today.
 """
 import os
 
-from app.services.email_service import send_email
+from app.services.email_service import send_email, send_email_with_result
 from app.services.messaging import templates
 from app.services.messaging.base_provider import (
     BaseMessagingProvider,
@@ -22,9 +22,9 @@ class EmailProvider(BaseMessagingProvider):
 
     def __init__(self):
         # Validate configuration early so failures surface at send time.
-        if not os.getenv("SENDGRID_API_KEY") or not os.getenv("EMAIL_FROM"):
+        if not os.getenv("RESEND_API_KEY") or not os.getenv("EMAIL_FROM"):
             raise MessagingProviderError(
-                "Email provider not configured. Set SENDGRID_API_KEY and EMAIL_FROM."
+                "Email provider not configured. Set RESEND_API_KEY and EMAIL_FROM."
             )
 
     # ─── Template messages ───
@@ -45,10 +45,10 @@ class EmailProvider(BaseMessagingProvider):
         if not body:
             raise MessagingProviderError(f"Template '{template_name}' rendered empty")
 
-        ok = send_email(to_email, _template_subject(template_name), body)
-        if not ok:
+        res = send_email_with_result(to_email, _template_subject(template_name), body)
+        if not res.success:
             raise MessagingProviderError(f"Resend failed for template '{template_name}'")
-        return {"provider_message_id": None, "status": "sent", "raw_response": {}}
+        return {"provider_message_id": res.provider_message_id, "status": "sent", "raw_response": {}}
 
     # ─── Free-form text ───
 
@@ -59,10 +59,10 @@ class EmailProvider(BaseMessagingProvider):
         subject: str = "AlphaOne message",
     ) -> dict:
         """Send a raw text body as an email."""
-        ok = send_email(to_email, subject, body)
-        if not ok:
+        res = send_email_with_result(to_email, subject, body)
+        if not res.success:
             raise MessagingProviderError("Resend failed for free-form email")
-        return {"provider_message_id": None, "status": "sent", "raw_response": {}}
+        return {"provider_message_id": res.provider_message_id, "status": "sent", "raw_response": {}}
 
     # ─── Webhook signature verification (Phase 2) ───
 

@@ -1,19 +1,18 @@
-#backend/app/services/email_service.py
 """
 Transactional email via Resend.
 
-Public entry point is `send_email(to_email, subject, content)` which keeps
-the original 3-arg signature so existing callers (forgot-password, the
-account-locked email fallback) keep working. Content that starts with "<"
-is treated as a caller-supplied HTML fragment and wrapped in the AlphaOne
-shell; plain text is escaped and wrapped. Pass `html=` to send full HTML.
+Public entry point `send_email(to_email, subject, content, html=None) -> bool`
+keeps the original signature so existing callers keep working.
 
-Adds bounded retry (2 retries, 1s->2s backoff) and structured logging.
+Adds bounded retry (2 retries, 1s->2s backoff), structured logging, message-ID
+capture, and a backward-compatible `EmailSendResult` returned optionally.
 """
 import html as _html
 import logging
 import os
 import time
+from dataclasses import dataclass
+from typing import Optional
 
 import resend
 
@@ -22,9 +21,18 @@ logger = logging.getLogger(__name__)
 BRAND_NAME = "AlphaOne"
 BRAND_URL = "https://alphaone.africa"
 
-# Configure the Resend client at import time (env may be set later; we
-# re-apply inside send_email to be safe).
-resend.api_key = os.getenv("RESEND_API_KEY")
+PERMANENT_ERROR_MARKERS = (
+    "validation", "invalid", "unauthorized", "forbidden", "authentication",
+    "api key", "not configured", "missing",
+)
+
+
+@dataclass
+class EmailSendResult:
+    success: bool
+    provider_message_id: Optional[str] = None
+    error_category: Optional[str] = None
+    retryable: bool = True
 
 
 def _shell(body_html: str) -> str:
@@ -50,27 +58,54 @@ def _to_html(content: str, html: str = None) -> str:
         return html
     stripped = content.lstrip()
     if stripped.startswith("<"):
-        # Caller supplied an HTML fragment — trust it, wrap in the shell.
         return _shell(stripped)
-    # Plain text — escape so it renders as text inside the branded shell.
     return _shell(_html.escape(content))
 
 
+def _is_permanent(exc: Exception) -> bool:
+    msg = str(exc).lower()
+    return any(m in msg for m in PERMANENT_ERROR_MARKERS)
+
+
+def _extract_id(result) -> Optional[str]:
+    if isinstance(result, dict):
+        return result.get("id")
+    return getattr(result, "id", None)
+
+
 def send_email(to_email: str, subject: str, content: str, html: str = None) -> bool:
-    """Send a transactional email via Resend. Sync, with retries."""
-    if not to_email:
-        logger.warning("send_email: missing recipient; skipping subject=%s", subject)
-        return False
+    """Send a transactional email via Resend. Sync, with bounded retries."""
+    result = send_email_with_result(to_email, subject, content, html)
+    return result.success
+
+
+def send_email_with_result(to_email: str, subject: str, content: str, html: str = None) -> EmailSendResult:
+    if not to_email or not isinstance(to_email, str) or "@" not in to_email:
+        logger.warning("send_email: invalid recipient; skipping subject=%s", subject)
+        return EmailSendResult(success=False, error_category="invalid_recipient", retryable=False)
+
+    if not subject:
+        logger.warning("send_email: missing subject; skipping")
+        return EmailSendResult(success=False, error_category="invalid_subject", retryable=False)
+
+    if content is None and html is None:
+        logger.warning("send_email: missing content; skipping subject=%s", subject)
+        return EmailSendResult(success=False, error_category="invalid_content", retryable=False)
 
     api_key = os.getenv("RESEND_API_KEY")
     if not api_key:
         logger.error("send_email: RESEND_API_KEY not set; subject=%s", subject)
-        return False
-    resend.api_key = api_key
+        return EmailSendResult(success=False, error_category="not_configured", retryable=False)
 
     from_email = os.getenv("EMAIL_FROM")
-    html_content = _to_html(content, html)
+    if not from_email:
+        logger.error("send_email: EMAIL_FROM not set; subject=%s", subject)
+        return EmailSendResult(success=False, error_category="not_configured", retryable=False)
 
+    resend.api_key = api_key
+    html_content = _to_html(content or "", html)
+
+    last_exc = None
     for attempt in range(3):
         try:
             result = resend.Emails.send({
@@ -79,23 +114,25 @@ def send_email(to_email: str, subject: str, content: str, html: str = None) -> b
                 "subject": subject,
                 "html": html_content,
             })
-            result_id = None
-            if isinstance(result, dict):
-                result_id = result.get("id")
+            msg_id = _extract_id(result)
+            if msg_id:
+                logger.info("send_email: sent id=%s subject=%s", msg_id, subject)
             else:
-                result_id = getattr(result, "id", None)
-            if result_id:
-                logger.info("send_email: sent id=%s subject=%s", result_id, subject)
-            return True
-        except Exception as exc:  # noqa: BLE001 — best-effort transactional email
+                logger.info("send_email: sent (no id) subject=%s", subject)
+            return EmailSendResult(success=True, provider_message_id=msg_id, retryable=False)
+        except Exception as exc:  # noqa: BLE001
+            last_exc = exc
+            permanent = _is_permanent(exc)
             logger.error(
-                "send_email: attempt %d failed subject=%s err=%s",
-                attempt + 1, subject, exc,
+                "send_email: attempt %d failed subject=%s permanent=%s",
+                attempt + 1, subject, permanent,
             )
-        if attempt < 2:
-            time.sleep(1 * (attempt + 1))  # 1s, then 2s backoff
+            if permanent:
+                return EmailSendResult(success=False, error_category="permanent", retryable=False)
+            if attempt < 2:
+                time.sleep(1 * (attempt + 1))
 
-    return False
+    return EmailSendResult(success=False, error_category="transient", retryable=True)
 
 
 def _send_email_sync(to_email: str, subject: str, content: str, html: str = None) -> None:
@@ -103,5 +140,4 @@ def _send_email_sync(to_email: str, subject: str, content: str, html: str = None
 
 
 def send_email_async(bg_tasks, to_email: str, subject: str, content: str, html: str = None) -> None:
-    """Fire-and-forget variant for high-volume callers (queued background task)."""
     bg_tasks.add_task(_send_email_sync, to_email, subject, content, html)
