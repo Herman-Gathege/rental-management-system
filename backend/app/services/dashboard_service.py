@@ -53,7 +53,7 @@ tenants rent across more than one property).
 import json
 from datetime import date
 from fastapi import HTTPException
-from sqlalchemy import extract, func
+from sqlalchemy import extract, func, or_
 from sqlalchemy.orm import Session
 
 from app.models.property import Property
@@ -285,11 +285,13 @@ def _monthly_rent_history(db: Session, org_id: str, lease_ids=None, months: int 
             history.append({"month": month_key, "expected": 0.0, "collected": 0.0})
             continue
 
-        expected_q = db.query(func.coalesce(func.sum(Charge.amount), 0)).filter(
-            Charge.organization_id == org_id,
-            Charge.charge_type == "rent",
-            extract("year", Charge.billing_month) == y,
-            extract("month", Charge.billing_month) == m,
+        import calendar
+        first_day = date(y, m, 1)
+        last_day = date(y, m, calendar.monthrange(y, m)[1])
+        expected_q = db.query(func.coalesce(func.sum(Lease.rent_amount), 0)).filter(
+            Lease.organization_id == org_id,
+            Lease.start_date <= last_day,
+            or_(Lease.end_date.is_(None), Lease.end_date >= first_day),
         )
         collected_q = db.query(func.coalesce(func.sum(Payment.amount), 0)).filter(
             Payment.organization_id == org_id,
@@ -298,7 +300,7 @@ def _monthly_rent_history(db: Session, org_id: str, lease_ids=None, months: int 
             extract("month", Payment.payment_date) == m,
         )
         if lease_ids is not None:
-            expected_q = expected_q.filter(Charge.lease_id.in_(lease_ids))
+            expected_q = expected_q.filter(Lease.id.in_(lease_ids))
             collected_q = collected_q.filter(Payment.lease_id.in_(lease_ids))
 
         history.append({
