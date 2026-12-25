@@ -210,13 +210,8 @@ export default function PropertyPerformanceChart({ history = [] }) {
           <span className="perf-legend-swatch perf-legend-bar" /> Expected
         </span>
         <span className="perf-legend-item">
-          <span className="perf-legend-swatch perf-legend-line" /> Collected
+          <span className="perf-legend-swatch perf-legend-collected" /> Collected
         </span>
-        {displayHistory.some((h) => toNumber(h.collected) < toNumber(h.expected)) ? (
-          <span className="perf-legend-item">
-            <span className="perf-legend-swatch perf-legend-gap" /> Variance gap
-          </span>
-        ) : null}
       </div>
 
       <svg
@@ -255,78 +250,41 @@ export default function PropertyPerformanceChart({ history = [] }) {
         {displayHistory.map((h, i) => {
           const expected = toNumber(h.expected);
           const collected = toNumber(h.collected);
-          const barW = colW * 0.55;
-          const x = PAD_L + colW * i + (colW - barW) / 2;
-          const barH = (expected / yMax) * plotH;
-          const y = PAD_T + plotH - barH;
+          const barW = colW * 0.32;
+          const groupX = PAD_L + colW * i + (colW - barW * 2 - 4) / 2;
+          const expH = Math.max((expected / yMax) * plotH, expected > 0 ? 0 : 2);
+          const colH = Math.max((collected / yMax) * plotH, collected > 0 ? 0 : 2);
+          const expX = groupX;
+          const colX = groupX + barW + 4;
+          const expY = PAD_T + plotH - (expected > 0 ? (expected / yMax) * plotH : 2);
+          const colY = PAD_T + plotH - (collected > 0 ? (collected / yMax) * plotH : 2);
           return (
-            <rect
-              key={`bar-${i}`}
-              x={x} y={y} width={barW} height={Math.max(barH, 0)}
-              fill="url(#barBlue)" rx="3"
-              tabIndex={0}
-              role="button"
-              aria-label={`${shortMonth(h.month)} — expected ${formatKes(expected)}, collected ${formatKes(collected)}`}
-              onMouseEnter={(e) => showTip(i, e.clientX, e.clientY)}
-              onMouseMove={(e) => showTip(i, e.clientX, e.clientY)}
-              onFocus={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                showTip(i, rect.left + rect.width / 2, rect.top);
-              }}
-              onMouseLeave={hideTip}
-              onBlur={hideTip}
-            >
-              <title>{`${shortMonth(h.month)}: KES ${Math.round(expected).toLocaleString()} expected`}</title>
-            </rect>
+            <g key={`grp-${i}`}>
+              <rect
+                x={expX} y={expY} width={barW} height={expH > 0 ? expH : 2}
+                fill="url(#barBlue)" rx="2"
+                tabIndex={0} role="button"
+                aria-label={`${shortMonth(h.month)} — expected ${formatKes(expected)}`}
+                onMouseEnter={(e) => showTip(i, e.clientX, e.clientY)}
+                onMouseMove={(e) => showTip(i, e.clientX, e.clientY)}
+                onFocus={(e) => { const r=e.currentTarget.getBoundingClientRect(); showTip(i, r.left+r.width/2, r.top); }}
+                onMouseLeave={hideTip} onBlur={hideTip}
+              />
+              <text x={expX + barW/2} y={expY - 4} textAnchor="middle" fontSize="9" fill="#3b82f6">{formatKes(expected)}</text>
+              <rect
+                x={colX} y={colY} width={barW} height={colH > 0 ? colH : 2}
+                fill="#16a34a" rx="2" opacity="0.85"
+                tabIndex={0} role="button"
+                aria-label={`${shortMonth(h.month)} — collected ${formatKes(collected)}`}
+                onMouseEnter={(e) => showTip(i, e.clientX, e.clientY)}
+                onMouseMove={(e) => showTip(i, e.clientX, e.clientY)}
+                onFocus={(e) => { const r=e.currentTarget.getBoundingClientRect(); showTip(i, r.left+r.width/2, r.top); }}
+                onMouseLeave={hideTip} onBlur={hideTip}
+              />
+              <text x={colX + barW/2} y={colY - 4} textAnchor="middle" fontSize="9" fill="#16a34a">{formatKes(collected)}</text>
+            </g>
           );
         })}
-
-        {/* Subtle variance gap markers: expected − collected, where below target */}
-        {displayHistory.map((h, i) => {
-          const expected = toNumber(h.expected);
-          const collected = toNumber(h.collected);
-          if (collected >= expected) return null;
-          const cx = PAD_L + colW * i + colW / 2;
-          const yTop = PAD_T + plotH - (expected / yMax) * plotH;
-          return (
-            <line
-              key={`gap-${i}`}
-              x1={cx} y1={points[i].y} x2={cx} y2={yTop}
-              stroke="#d97706" strokeOpacity="0.4" strokeWidth="1.5"
-              strokeDasharray="4,3" pointerEvents="none"
-            />
-          );
-        })}
-
-        <polygon
-          points={`${points[0].cx},${PAD_T + plotH} ${polylinePoints} ${points[points.length - 1].cx},${PAD_T + plotH}`}
-          fill="#16a34a"
-          fillOpacity="0.10"
-        />
-        <polyline
-          points={polylinePoints}
-          fill="none" stroke="#16a34a" strokeWidth="2"
-          strokeLinejoin="round" strokeLinecap="round"
-        />
-
-        {points.map((p, i) => (
-          <circle
-            key={`pt-${i}`} cx={p.cx} cy={p.y} r="3"
-            fill="#16a34a"
-            tabIndex={0}
-            role="button"
-            aria-label={`${shortMonth(displayHistory[i].month)} — collected ${formatKes(p.value)}`}
-            onMouseEnter={(e) => showTip(i, e.clientX, e.clientY)}
-            onFocus={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              showTip(i, rect.left + rect.width / 2, rect.top + rect.height / 2);
-            }}
-            onMouseLeave={hideTip}
-            onBlur={hideTip}
-          >
-            <title>{`${shortMonth(displayHistory[i].month)}: KES ${Math.round(p.value).toLocaleString()}`}</title>
-          </circle>
-        ))}
 
         {displayHistory.map((h, i) => {
           const cx = PAD_L + colW * i + colW / 2;
@@ -376,30 +334,17 @@ export default function PropertyPerformanceChart({ history = [] }) {
                 <th scope="col">Month</th>
                 <th scope="col">Expected</th>
                 <th scope="col">Collected</th>
-                <th scope="col">Variance</th>
-                <th scope="col">Status</th>
               </tr>
             </thead>
             <tbody>
               {displayHistory.map((h) => {
                 const expected = toNumber(h.expected);
                 const collected = toNumber(h.collected);
-                const variance = expected - collected;
-                const status =
-                  variance === 0 ? "On target" :
-                  variance > 0 ? "Below target" : "Over target · unusual";
                 return (
                   <tr key={h.month}>
                     <td className="perf-table-month">{shortMonth(h.month)}</td>
                     <td className="perf-table-value">{formatKesFull(expected)}</td>
                     <td className="perf-table-value">{formatKesFull(collected)}</td>
-                    <td className={`perf-table-variance${
-                      variance > 0 ? " perf-table-variance--gap" :
-                      variance < 0 ? " perf-table-variance--over" : ""
-                    }`}>
-                      {formatKesFull(variance)}
-                    </td>
-                    <td className="perf-table-status">{status}</td>
                   </tr>
                 );
               })}

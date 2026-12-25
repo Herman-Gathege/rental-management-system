@@ -743,6 +743,11 @@ button.sidebar-link {
   height: 2px;
   background: #16a34a;
 }
+.perf-legend-collected {
+  background: #16a34a;
+  border-radius: 2px;
+  opacity: 0.85;
+}
 .perf-empty {
   padding: 32px;
   text-align: center;
