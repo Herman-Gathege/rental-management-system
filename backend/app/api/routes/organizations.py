@@ -168,19 +168,20 @@ def invite_user(
 
     db.commit()
 
-    # Fire WhatsApp invite (best-effort, background). If phone is
-    # missing, the helper logs a warning and returns without sending.
-    if invite.phone:
-        background_tasks.add_task(
-            notify_org_invite,
-            invitation.id,
-            invite.phone,
-        )
+    # Fire the invite notification (best-effort, background). Email is the
+    # primary channel; WhatsApp is used only when no email is available.
+    background_tasks.add_task(
+        notify_org_invite,
+        invitation.id,
+        phone=invite.phone,
+        email=invite.email,
+    )
 
     return {
         "message": f"Invitation sent to {invite.email}",
         "invitation_id": invitation.id,
         "token": invitation.token,
+        "email_queued": True,
         "whatsapp_queued": bool(invite.phone),
     }
 

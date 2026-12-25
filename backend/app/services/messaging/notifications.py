@@ -314,20 +314,27 @@ def notify_rent_due_for_charges(charge_ids: list[str]) -> None:
 def notify_org_invite(
     invitation_id: str,
     phone: Optional[str] = None,
+    email: Optional[str] = None,
 ) -> None:
     """
-    Send a 'staff_invite' WhatsApp containing the invitation link.
+    Send the 'staff_invite' invitation link to the invitee.
+
+    Channel priority:
+      1. Email — when an address is available (invite arg or invitation.email)
+      2. WhatsApp — when only a phone number is available
 
     Template: staff_invite
     Vars:     org_name, role, link
 
     Called from POST /organizations/invite after commit. If the invitation
-    didn't capture a phone number, this is a no-op (log warning) — the
-    admin must share the token via another channel.
+    has neither email nor phone, this is a no-op (log warning) — the admin
+    must share the token via another channel.
 
     Args:
         invitation_id: The OrganizationInvitation.id we just created
         phone: Optional phone number from the invite request. If omitted,
+               we'll look it up from the invitation row.
+        email: Optional invitee email from the invite request. If omitted,
                we'll look it up from the invitation row.
     """
     # Lazy import to avoid circular dependency at module load
@@ -346,15 +353,23 @@ def notify_org_invite(
             )
             return
 
-        # Phone resolution priority:
-        #   1. Explicit phone arg from caller
-        #   2. invitation.phone column (added in Chunk C)
-        #   3. Skip with warning if neither
+        # Recipient resolution:
+        #   1. Explicit email arg from caller, else invitation.email
+        #   2. Explicit phone arg from caller, else invitation.phone
+        # Email is preferred; WhatsApp is the fallback when no address exists.
+        recipient_email = (email or getattr(invitation, "email", None) or "").strip()
         recipient_phone = phone or getattr(invitation, "phone", None)
-        if not recipient_phone:
+
+        if recipient_email and "@" in recipient_email:
+            recipient = recipient_email
+            channel = "email"
+        elif recipient_phone:
+            recipient = recipient_phone
+            channel = "whatsapp"
+        else:
             logger.warning(
-                "notify_org_invite: no phone for invitation %s — admin must "
-                "share token manually",
+                "notify_org_invite: no email or phone for invitation %s — "
+                "admin must share token manually",
                 invitation_id,
             )
             return
@@ -381,8 +396,9 @@ def notify_org_invite(
             "org_invite",
             db=db,
             organization_id=invitation.organization_id,
-            phone_number=recipient_phone,
+            phone_number=recipient,
             template_name="staff_invite",
+            channel=channel,
             variables={
                 "org_name": org.name,
                 "role": invitation.role.name if invitation.role else "team member",
