@@ -636,7 +636,7 @@ export default function BatchPayments() {
                 checked={notify}
                 onChange={(e) => setNotify(e.target.checked)}
               />{" "}
-              Send WhatsApp receipts
+              Send email receipts
             </label>
             <button
               className="btn btn-primary"

@@ -132,7 +132,7 @@ export default function Team() {
             <input
               className="input"
               type="phone"
-              placeholder="WhatsApp phone number"
+              placeholder="Phone number"
               value={invitePhone}
               onChange={(e) => setInvitePhone(e.target.value)}
               required

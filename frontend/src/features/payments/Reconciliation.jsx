@@ -44,19 +44,14 @@ const FLAG_LABEL = {
 
 const SOURCE_LABEL = {
   whatsapp: "WhatsApp",
+  email: "Email",
   csv: "CSV",
 };
-
-const STATUS_TABS = [
-  { key: "pending_review", label: "Pending" },
-  { key: "applied", label: "Applied" },
-  { key: "rejected", label: "Rejected" },
-  { key: "all", label: "All" },
-];
 
 const SOURCE_TABS = [
   { key: "", label: "All sources" },
   { key: "whatsapp", label: "WhatsApp" },
+  { key: "email", label: "Email" },
   { key: "csv", label: "CSV" },
 ];
 
@@ -284,15 +279,12 @@ export default function Reconciliation() {
 
 function ReviewRow({ item, onApply, onReject, onDelete }) {
   const isPending = item.status === "pending_review";
+  const sourceLabel = SOURCE_LABEL[item.source] || item.source;
   const isWhatsApp = item.source === "whatsapp";
   return (
     <tr>
       <td>
-        {isWhatsApp ? (
-          <span className="role-badge" style={{ background: "#dcf8c6" }}>WhatsApp</span>
-        ) : (
-          <span className="role-badge">CSV</span>
-        )}
+        <span className="role-badge">{sourceLabel}</span>
       </td>
       <td>
         {isWhatsApp ? fmtDateTime(item.message_timestamp) : fmtDate(item.payment_date)}
@@ -370,6 +362,7 @@ function ReviewRow({ item, onApply, onReject, onDelete }) {
 function ReviewCard({ item, onApply, onReject, onDelete }) {
   const isPending = item.status === "pending_review";
   const isWhatsApp = item.source === "whatsapp";
+  const sourceLabel = SOURCE_LABEL[item.source] || item.source;
   return (
     <div className="property-card card">
       <div className="flex items-center justify-between">
@@ -381,11 +374,7 @@ function ReviewCard({ item, onApply, onReject, onDelete }) {
       <div className="text-sm">
         <div>
           <span className="text-muted">Source: </span>
-          {isWhatsApp ? (
-            <span className="role-badge" style={{ background: "#dcf8c6" }}>WhatsApp</span>
-          ) : (
-            <span className="role-badge">CSV</span>
-          )}
+          <span className="role-badge">{sourceLabel}</span>
         </div>
         <div>
           <span className="text-muted">Date: </span>
@@ -570,9 +559,9 @@ function ApplyModal({ item, onClose, onApplied }) {
             <strong>Original message: </strong>{item.raw_transaction}
           </div>
         )}
-        {item.source === "whatsapp" && (
+        {(item.source === "whatsapp" || item.source === "email") && (
           <div className="text-sm text-muted mb-sm" style={{ background: "#f9fafb", padding: 8, borderRadius: 4 }}>
-            <strong>WhatsApp evidence</strong><br />
+            <strong>{item.source === "email" ? "Email evidence" : "WhatsApp evidence"}</strong><br />
             Message date: {fmtDateTime(item.message_timestamp)}<br />
             Extracted reference: {item.extracted_reference || "—"}<br />
             Extracted amount: {item.extracted_amount ? money(item.extracted_amount) : "—"}<br />
@@ -699,7 +688,7 @@ function ApplyModal({ item, onClose, onApplied }) {
                 checked={form.notify}
                 onChange={(e) => setForm({ ...form, notify: e.target.checked })}
               />
-              Send WhatsApp receipt to tenant
+              Send email receipt to tenant
             </label>
 
             {error && <div className="error-text mt-sm">{error}</div>}

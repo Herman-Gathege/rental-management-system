@@ -11,7 +11,7 @@
 //   - Picking a different file or changing the cut-off clears the preview,
 //     so a stale preview can never approve a different import.
 //   - Payments must be typed rent/deposit in the file; the UI never guesses.
-//   - No tenant WhatsApp/email messages are sent.
+//   - No tenant emails are sent.
 
 import { useRef, useState } from "react";
 import {

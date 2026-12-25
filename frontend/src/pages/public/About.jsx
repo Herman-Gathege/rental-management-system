@@ -92,7 +92,7 @@ export default function About() {
             </div>
             <div>
               <p className={styles.alphaPublicMissionText}>
-                We are on a mission to digitize property management across Kenya and East Africa. Too many landlords and property managers still rely on paper records, WhatsApp groups, and manual ledgers to run their businesses.
+                We are on a mission to digitize property management across Kenya and East Africa. Too many landlords and property managers still rely on paper records and manual ledgers to run their businesses.
               </p>
               <p className={styles.alphaPublicMissionText}>
                 AlphaOne replaces that chaos with a single, intelligent platform that handles properties, tenants, payments, leases, finances, and operations — all in one place.

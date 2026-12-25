@@ -125,7 +125,7 @@ def list_items(
     ),
     source: Optional[str] = Query(
         None,
-        description="Filter by source: whatsapp | csv. Default: all sources.",
+        description="Filter by source: whatsapp | email | csv. Default: all sources.",
     ),
     deps=Depends(require_money_role),
 ):

@@ -244,7 +244,7 @@ def find_whatsapp_match(
     amount: Optional[float],
     payment_date: Optional[date],
 ) -> List[PaymentReviewItem]:
-    """Search for pending WhatsApp payment evidence that matches a CSV transaction.
+    """Search for pending payment evidence (WhatsApp or email) that matches a CSV transaction.
 
     Matching signals (all optional, evaluated in order of strength):
       1. reference (exact match)
@@ -258,7 +258,7 @@ def find_whatsapp_match(
         db.query(PaymentReviewItem)
         .filter(
             PaymentReviewItem.organization_id == organization_id,
-            PaymentReviewItem.source == "whatsapp",
+            PaymentReviewItem.source.in_(["whatsapp", "email"]),
             PaymentReviewItem.status == "pending_review",
         )
     )

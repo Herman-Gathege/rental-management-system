@@ -25,6 +25,7 @@ from app.api.routes.audit import router as audit_router
 from app.api.routes.inspections import router as inspections_router
 from app.api.routes.checklist_template import router as checklist_template_router
 from app.api.routes.messages import router as messages_router
+from app.api.routes.email_inbound import router as email_inbound_router
 from app.api.routes.webhooks import router as webhooks_router
 from app.api.routes.expenses import router as expenses_router
 from app.api.routes.expense_categories import router as expense_categories_router
@@ -109,6 +110,7 @@ app.include_router(inspections_router)
 app.include_router(checklist_template_router)
 app.include_router(messages_router)
 app.include_router(webhooks_router)
+app.include_router(email_inbound_router)
 app.include_router(expenses_router)
 app.include_router(expense_categories_router)
 app.include_router(vendors_router)
