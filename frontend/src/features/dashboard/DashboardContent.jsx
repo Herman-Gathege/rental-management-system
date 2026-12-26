@@ -218,18 +218,15 @@ export default function DashboardContent({ roleLabel }) {
               </div>
             </div>
 
-            {/* Rent Collected — green, semantic */}
+            {/* Paid — green, semantic (total cash received this month) */}
             <div className="kpi-card kpi-card-green">
               <div className="kpi-icon"><FiTrendingUp size={18} aria-hidden="true" /></div>
-              <div className="kpi-label">Rent Collected · This Month</div>
-              <div className="kpi-value">{money(summary.collected_this_month)}</div>
+              <div className="kpi-label">Paid · This Month</div>
+              <div className="kpi-value">{money(summary.total_receipts_this_month)}</div>
               <div className="kpi-sub">
-                {collectedPct !== null
-                  ? `${collectedPct}% of rent due (rent collected only)`
-                  : "No rent billed this month"}
                 {summary.total_receipts_this_month > 0
-                  ? ` · Total receipts: ${money(summary.total_receipts_this_month)}`
-                  : ""}
+                  ? `deposits ${money(summary.deposits_collected_this_month)} · rent ${money(summary.collected_this_month)}`
+                  : "No receipts this month"}
               </div>
             </div>
 
