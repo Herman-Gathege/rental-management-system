@@ -84,9 +84,8 @@ export default function PropertyPerformanceChart({ history = [] }) {
   const allZero = history.every(
     (h) =>
       toNumber(h.expected) === 0 &&
-      toNumber(h.collected) === 0 &&
-      toNumber(h.deposits_collected) === 0 &&
-      toNumber(h.total_receipts) === 0
+      toNumber(h.total_receipts) === 0 &&
+      toNumber(h.deposits_collected) === 0
   );
   if (allZero) {
     return <div className="perf-empty">No rent history yet</div>;
@@ -121,7 +120,7 @@ export default function PropertyPerformanceChart({ history = [] }) {
   const collectionGap = totalExpected - totalCollected;
 
   const maxVal = Math.max(
-    ...displayHistory.flatMap((h) => [toNumber(h.expected), toNumber(h.collected)])
+    ...displayHistory.flatMap((h) => [toNumber(h.expected), toNumber(h.total_receipts)])
   );
   const yMax = niceMax(maxVal);
   const tickCount = 4;
@@ -141,25 +140,26 @@ export default function PropertyPerformanceChart({ history = [] }) {
 
   const points = displayHistory.map((h, i) => {
     const cx = PAD_L + colW * i + colW / 2;
-    const y = PAD_T + plotH - (toNumber(h.collected) / yMax) * plotH;
-    return { cx, y, value: toNumber(h.collected) };
+    const y = PAD_T + plotH - (toNumber(h.total_receipts) / yMax) * plotH;
+    return { cx, y, value: toNumber(h.total_receipts) };
   });
   const polylinePoints = points.map((p) => `${p.cx},${p.y}`).join(" ");
 
   const showTip = (index, clientX, clientY) => {
     const h = displayHistory[index];
     const expected = toNumber(h.expected);
-    const collected = toNumber(h.collected);
+    const receipts = toNumber(h.total_receipts);
+    const rentCollected = toNumber(h.collected);
     setTip({
       index,
       clientX,
       clientY,
       month: h.month,
       expected,
-      collected,
+      collected: receipts,
       deposits: toNumber(h.deposits_collected),
-      totalReceipts: toNumber(h.total_receipts),
-      variance: expected - collected,
+      rentCollected,
+      variance: expected - rentCollected,
     });
   };
 
@@ -234,7 +234,7 @@ export default function PropertyPerformanceChart({ history = [] }) {
           <span className="perf-legend-swatch perf-legend-bar" /> Expected
         </span>
         <span className="perf-legend-item">
-          <span className="perf-legend-swatch perf-legend-collected" /> Collected
+          <span className="perf-legend-swatch perf-legend-collected" /> Total Receipts
         </span>
       </div>
 
@@ -244,7 +244,7 @@ export default function PropertyPerformanceChart({ history = [] }) {
         preserveAspectRatio="xMidYMid meet"
         className="perf-svg"
         role="img"
-        aria-label={`Property performance — expected vs collected rent (${displayHistory.length} months)`}
+        aria-label={`Property performance — expected vs total receipts (${displayHistory.length} months)`}
       >
         <defs>
           <linearGradient id="barBlue" x1="0" y1="0" x2="0" y2="1">
@@ -273,24 +273,24 @@ export default function PropertyPerformanceChart({ history = [] }) {
 
         {displayHistory.map((h, i) => {
           const expected = toNumber(h.expected);
-          const collected = toNumber(h.collected);
-          const deposits = toNumber(h.deposits_collected);
           const receipts = toNumber(h.total_receipts);
+          const deposits = toNumber(h.deposits_collected);
+          const rentCollected = toNumber(h.collected);
           const barW = colW * 0.32;
           const groupX = PAD_L + colW * i + (colW - barW * 2 - 4) / 2;
           const expH = Math.max((expected / yMax) * plotH, expected > 0 ? 0 : 2);
-          const colH = Math.max((collected / yMax) * plotH, collected > 0 ? 0 : 2);
+          const colH = Math.max((receipts / yMax) * plotH, receipts > 0 ? 0 : 2);
           const expX = groupX;
           const colX = groupX + barW + 4;
           const expY = PAD_T + plotH - (expected > 0 ? (expected / yMax) * plotH : 2);
-          const colY = PAD_T + plotH - (collected > 0 ? (collected / yMax) * plotH : 2);
+          const colY = PAD_T + plotH - (receipts > 0 ? (receipts / yMax) * plotH : 2);
           return (
             <g key={`grp-${i}`}>
               <rect
                 x={expX} y={expY} width={barW} height={expH > 0 ? expH : 2}
                 fill="url(#barBlue)" rx="2"
                 tabIndex={0} role="button"
-                aria-label={`${shortMonth(h.month)} — expected ${formatKes(expected)}, collected ${formatKes(collected)}, deposits ${formatKes(deposits)}, total receipts ${formatKes(receipts)}`}
+                aria-label={`${shortMonth(h.month)} — expected ${formatKes(expected)}, rent collected ${formatKes(rentCollected)}, deposits ${formatKes(deposits)}, total receipts ${formatKes(receipts)}`}
                 onMouseEnter={(e) => showTip(i, e.clientX, e.clientY)}
                 onMouseMove={(e) => showTip(i, e.clientX, e.clientY)}
                 onFocus={(e) => { const r=e.currentTarget.getBoundingClientRect(); showTip(i, r.left+r.width/2, r.top); }}
@@ -301,13 +301,13 @@ export default function PropertyPerformanceChart({ history = [] }) {
                 x={colX} y={colY} width={barW} height={colH > 0 ? colH : 2}
                 fill="#16a34a" rx="2" opacity="0.85"
                 tabIndex={0} role="button"
-                aria-label={`${shortMonth(h.month)} — expected ${formatKes(expected)}, collected ${formatKes(collected)}, deposits ${formatKes(deposits)}, total receipts ${formatKes(receipts)}`}
+                aria-label={`${shortMonth(h.month)} — expected ${formatKes(expected)}, total receipts ${formatKes(receipts)}, deposits ${formatKes(deposits)}, rent collected ${formatKes(rentCollected)}`}
                 onMouseEnter={(e) => showTip(i, e.clientX, e.clientY)}
                 onMouseMove={(e) => showTip(i, e.clientX, e.clientY)}
                 onFocus={(e) => { const r=e.currentTarget.getBoundingClientRect(); showTip(i, r.left+r.width/2, r.top); }}
                 onMouseLeave={hideTip} onBlur={hideTip}
               />
-              <text x={colX + barW/2} y={colY - 4} textAnchor="middle" fontSize="9" fill="#16a34a">{formatKes(collected)}</text>
+              <text x={colX + barW/2} y={colY - 4} textAnchor="middle" fontSize="9" fill="#16a34a">{formatKes(receipts)}</text>
             </g>
           );
         })}
@@ -336,16 +336,12 @@ export default function PropertyPerformanceChart({ history = [] }) {
             <span className="perf-tooltip-value">{formatKesFull(tip.expected)}</span>
           </div>
           <div className="perf-tooltip-row">
-            <span className="perf-tooltip-label">Rent collected</span>
+            <span className="perf-tooltip-label">Total receipts</span>
             <span className="perf-tooltip-value">{formatKesFull(tip.collected)}</span>
           </div>
           <div className="perf-tooltip-row">
             <span className="perf-tooltip-label">Deposits collected</span>
             <span className="perf-tooltip-value">{formatKesFull(tip.deposits)}</span>
-          </div>
-          <div className="perf-tooltip-row">
-            <span className="perf-tooltip-label">Total receipts</span>
-            <span className="perf-tooltip-value">{formatKesFull(tip.totalReceipts)}</span>
           </div>
           <div className="perf-tooltip-row perf-tooltip-row--variance">
             <span className="perf-tooltip-label">Collection gap</span>
