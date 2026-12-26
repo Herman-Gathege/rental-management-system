@@ -38,8 +38,21 @@ class FinanceSummaryResponse(BaseModel):
     deposits_held: float = 0
     # Dec 2026: same monthly view as the landlord dashboard.
     # monthly_rent_history: [{"month": "YYYY-MM", "expected": float,
-    # "collected": float}, ...] oldest first, current month last.
+    # "collected": float, "deposits_collected": float,
+    # "total_receipts": float}, ...] oldest first, current month last.
     collected_this_month: float = 0
+    total_receipts_this_month: float = 0
+    deposits_collected_this_month: float = 0
+    # Dec 2026: period-aligned Property Performance figures for the requested
+    # window (default 6 months). `period_totals` is the same object with the
+    # six display metrics; the flat fields are provided for simple consumers.
+    period_totals: dict = {}
+    expected_rent_period: float = 0
+    rent_collected_period: float = 0
+    deposits_collected_period: float = 0
+    total_receipts_period: float = 0
+    collection_gap_period: float = 0
+    collection_rate_period: float = 0
     monthly_rent_history: list = []
 
 

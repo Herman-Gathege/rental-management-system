@@ -879,6 +879,45 @@ button.sidebar-link {
 .perf-gap-positive { color: #d97706; }        /* expected > collected: attention */
 .perf-gap-negative { color: #4b5563; }        /* collected > expected: neutral, not clamped */
 
+/* Summary strip inside the Property Performance panel — receipts breakdown */
+.perf-summary {
+  margin-bottom: 10px;
+}
+.perf-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.perf-metric-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+.perf-metric-row .perf-metric-value {
+  font-size: 17px;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1.25;
+}
+.perf-metric-row .perf-metric-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+  color: #6b7280;
+}
+.perf-metric-row .perf-metric-sub {
+  font-size: 11px;
+  color: #9ca3af;
+}
+@media (max-width: 640px) {
+  .perf-summary-grid { grid-template-columns: 1fr; }
+}
+
 /* Duration selector */
 .perf-duration {
   display: flex;

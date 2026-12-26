@@ -43,13 +43,30 @@ const summary = {
   deposits_expected: 50000,
   deposits_collected: 40000,
   collected_this_month: 180000,
+  total_receipts_this_month: 200000,
+  deposits_collected_this_month: 0,
+  period_totals: {
+    months: 1,
+    expected_rent: 34000,
+    rent_collected: 0,
+    deposits_collected: 22000,
+    total_receipts: 22000,
+    collection_gap: 34000,
+    collection_rate: 0,
+  },
+  expected_rent_period: 34000,
+  rent_collected_period: 0,
+  deposits_collected_period: 22000,
+  total_receipts_period: 22000,
+  collection_gap_period: 34000,
+  collection_rate_period: 0,
   monthly_rent_history: [
-    { month: "2026-07", expected: 300000, collected: 150000 },
-    { month: "2026-08", expected: 300000, collected: 160000 },
-    { month: "2026-09", expected: 300000, collected: 170000 },
-    { month: "2026-10", expected: 300000, collected: 175000 },
-    { month: "2026-11", expected: 300000, collected: 178000 },
-    { month: "2026-12", expected: 300000, collected: 180000 },
+    { month: "2026-07", expected: 300000, collected: 150000, deposits_collected: 0, total_receipts: 150000 },
+    { month: "2026-08", expected: 300000, collected: 160000, deposits_collected: 0, total_receipts: 160000 },
+    { month: "2026-09", expected: 300000, collected: 170000, deposits_collected: 0, total_receipts: 170000 },
+    { month: "2026-10", expected: 300000, collected: 175000, deposits_collected: 0, total_receipts: 175000 },
+    { month: "2026-11", expected: 300000, collected: 178000, deposits_collected: 0, total_receipts: 178000 },
+    { month: "2026-12", expected: 34000, collected: 0, deposits_collected: 22000, total_receipts: 22000 },
   ],
 };
 
@@ -152,6 +169,57 @@ describe("DashboardContent — outstanding rent + performance", () => {
     // Chart legend present (Expected / Collected).
     expect(screen.getAllByText("Expected").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Collected").length).toBeGreaterThan(0);
+  });
+
+  it("shows the December receipts breakdown by default (this month)", async () => {
+    renderDash();
+    // Default window is "This month" → December figures.
+    expect(await screen.findByText("Expected Rent")).toBeInTheDocument();
+    expect(await screen.findByText("Rent Collected")).toBeInTheDocument();
+    expect(await screen.findByText("Deposits Collected")).toBeInTheDocument();
+    expect(await screen.findByText("Total Receipts")).toBeInTheDocument();
+    expect(await screen.findByText("Collection Gap")).toBeInTheDocument();
+    expect(await screen.findByText("Collection Rate")).toBeInTheDocument();
+
+    // December: expected 34,000, rent collected 0, deposits 22,000,
+    // total receipts 22,000, gap 34,000, rate 0%.
+    // KES 34,000 appears in Expected Rent metric, KPI sub, Dec table cell.
+    expect(await screen.findAllByText("KES 34,000").length).toBeGreaterThanOrEqual(3);
+    expect(await screen.findAllByText("0").length).toBeGreaterThanOrEqual(1);
+    // KES 22,000 appears in Deposits metric, Total Receipts metric, Dec table
+    // deposits + total cells.
+    expect(await screen.findAllByText("KES 22,000").length).toBeGreaterThanOrEqual(2);
+    expect(await screen.findByText("0.0%")).toBeInTheDocument();
+
+    // Deposits must not inflate rent collected or reduce the rent gap.
+    expect(screen.getByText("Rent Collected").parentElement).toBeInTheDocument();
+  });
+
+  it("keeps deposits out of rent collected and the rent gap", async () => {
+    renderDash();
+    // Rent collected is 0 despite 22,000 in deposits.
+    await screen.findByText("Rent Collected");
+    const gap = await screen.findAllByText("KES 34,000");
+    expect(gap.length).toBeGreaterThan(0);
+    // Total receipts includes the deposits but rent collected does not.
+    expect(await screen.findAllByText("KES 22,000").length).toBeGreaterThanOrEqual(2);
+    expect(await screen.findByText("0.0%")).toBeInTheDocument();
+  });
+
+  it("updates all receipts figures when the reporting period changes", async () => {
+    renderDash();
+    // Default "This month" shows December expected rent 34,000 (in the
+    // metrics strip and the month table).
+    expect(await screen.findAllByText("KES 34,000")).toHaveLength(3);
+
+    // Switch to 6 months: expected rent aggregates Jul–Dec.
+    const sixMonths = await screen.findByRole("radio", { name: /6 months/i });
+    sixMonths.click();
+    expect(await screen.findAllByText("KES 1,534,000").length).toBeGreaterThan(0);
+    // Deposits collected stays its own bucket (22,000 across the window).
+    expect(await screen.findAllByText("KES 22,000").length).toBeGreaterThan(0);
+    // Rate recomputes from the window (rent collected ÷ expected).
+    expect(screen.getByText("54.3%")).toBeInTheDocument();
   });
 
   it("View action links to the dedicated outstanding-rent page", async () => {

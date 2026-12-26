@@ -140,12 +140,15 @@ def manager_leases(
 @router.get("/owner/summary")
 def owner_summary(
     property_id: str = Query(None),
+    months: int = Query(6, ge=1, le=12),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     membership = _membership(db, current_user)
     _require(membership, LANDLORD)
-    return dashboard_service.get_owner_summary(db, membership.organization_id, property_id)
+    return dashboard_service.get_owner_summary(
+        db, membership.organization_id, property_id, months
+    )
 
 
 # ─── Finance (and Landlord, who can see everything) ───
@@ -153,6 +156,7 @@ def owner_summary(
 @router.get("/finance/summary", response_model=FinanceSummaryResponse)
 def finance_summary(
     property_id: str = Query(None),
+    months: int = Query(6, ge=1, le=12),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -160,7 +164,7 @@ def finance_summary(
     _require(membership, FINANCE, LANDLORD)
     property_ids = _narrow(_finance_scope(db, current_user, membership), property_id)
     return dashboard_service.get_finance_summary(
-        db, membership.organization_id, property_ids
+        db, membership.organization_id, property_ids, months
     )
 
 

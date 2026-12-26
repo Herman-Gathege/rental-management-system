@@ -11,6 +11,7 @@ const MONTH_NAMES = ["Jan","Feb","Mar","Apr","May","Jun",
                      "Jul","Aug","Sep","Oct","Nov","Dec"];
 
 const DURATIONS = [
+  { label: "This month", value: 1 },
   { label: "3 months", value: 3 },
   { label: "6 months", value: 6 },
   { label: "12 months", value: 12 },
@@ -56,7 +57,7 @@ function niceMax(raw) {
 export default function PropertyPerformanceChart({ history = [] }) {
   const svgRef = useRef(null);
   const tooltipRef = useRef(null);
-  const [months, setMonths] = useState(6);
+  const [months, setMonths] = useState(1);
   const [tip, setTip] = useState(null);
 
   // Reposition the viewport-fixed tooltip whenever its content changes so it
@@ -81,7 +82,11 @@ export default function PropertyPerformanceChart({ history = [] }) {
   }
 
   const allZero = history.every(
-    (h) => toNumber(h.expected) === 0 && toNumber(h.collected) === 0
+    (h) =>
+      toNumber(h.expected) === 0 &&
+      toNumber(h.collected) === 0 &&
+      toNumber(h.deposits_collected) === 0 &&
+      toNumber(h.total_receipts) === 0
   );
   if (allZero) {
     return <div className="perf-empty">No rent history yet</div>;
@@ -98,12 +103,17 @@ export default function PropertyPerformanceChart({ history = [] }) {
   const displayHistory = history.slice(-windowSize);
   const limited = months > history.length;
 
-  // Period-level totals over the displayed window.
+  // Period-level totals over the displayed window. Deposits stay in their own
+  // bucket: they never add to rent collected and never reduce the gap.
   let totalExpected = 0;
   let totalCollected = 0;
+  let totalDeposits = 0;
+  let totalReceipts = 0;
   displayHistory.forEach((h) => {
     totalExpected += toNumber(h.expected);
     totalCollected += toNumber(h.collected);
+    totalDeposits += toNumber(h.deposits_collected);
+    totalReceipts += toNumber(h.total_receipts);
   });
   const collectionRate = totalExpected > 0
     ? (totalCollected / totalExpected) * 100
@@ -147,6 +157,8 @@ export default function PropertyPerformanceChart({ history = [] }) {
       month: h.month,
       expected,
       collected,
+      deposits: toNumber(h.deposits_collected),
+      totalReceipts: toNumber(h.total_receipts),
       variance: expected - collected,
     });
   };
@@ -155,29 +167,41 @@ export default function PropertyPerformanceChart({ history = [] }) {
 
   return (
     <div className="perf-chart">
-      {/* ─── Summary ribbon ─── */}
-      <div className="perf-ribbon">
-        <div className="perf-metric">
-          <span className="perf-metric-value">
-            {collectionRate === null ? "—" : collectionRate.toFixed(1)}%
-          </span>
-          <span className="perf-metric-label">Collection Rate</span>
-          <span className="perf-metric-sub">period: collected ÷ expected</span>
-        </div>
-        <div className="perf-metric">
-          <span className={`perf-metric-value perf-gap-value${
-            collectionGap > 0 ? " perf-gap-positive" :
-            collectionGap < 0 ? " perf-gap-negative" : ""
-          }`}>
-            {formatKesFull(collectionGap)}
-          </span>
-          <span className="perf-metric-label">Collection Gap</span>
-          <span className="perf-metric-sub">expected − collected</span>
-        </div>
-        <div className="perf-metric">
-          <span className="perf-metric-value">{displayHistory.length}</span>
-          <span className="perf-metric-label">Months Tracked</span>
-          <span className="perf-metric-sub">in this window</span>
+      {/* ─── Receipts summary (period window) ─── */}
+      <div className="perf-summary">
+        <div className="perf-summary-grid">
+          <div className="perf-metric-row">
+            <span className="perf-metric-value">{formatKesFull(totalExpected)}</span>
+            <span className="perf-metric-label">Expected Rent</span>
+            <span className="perf-metric-sub">rent billed for the selected window</span>
+          </div>
+          <div className="perf-metric-row">
+            <span className="perf-metric-value">{formatKesFull(totalCollected)}</span>
+            <span className="perf-metric-label">Rent Collected</span>
+            <span className="perf-metric-sub">rent payments only — excludes deposits</span>
+          </div>
+          <div className="perf-metric-row">
+            <span className="perf-metric-value">{formatKesFull(totalDeposits)}</span>
+            <span className="perf-metric-label">Deposits Collected</span>
+            <span className="perf-metric-sub">deposit payments only — not rental income</span>
+          </div>
+          <div className="perf-metric-row">
+            <span className="perf-metric-value">{formatKesFull(totalReceipts)}</span>
+            <span className="perf-metric-label">Total Receipts</span>
+            <span className="perf-metric-sub">all cash receipts in the selected window</span>
+          </div>
+          <div className={`perf-metric-row${collectionGap > 0 ? " perf-gap-positive" : collectionGap < 0 ? " perf-gap-negative" : ""}`}>
+            <span className="perf-metric-value">{formatKesFull(collectionGap)}</span>
+            <span className="perf-metric-label">Collection Gap</span>
+            <span className="perf-metric-sub">expected rent − rent collected</span>
+          </div>
+          <div className="perf-metric-row">
+            <span className="perf-metric-value">
+              {collectionRate === null ? "—" : collectionRate.toFixed(1)}%
+            </span>
+            <span className="perf-metric-label">Collection Rate</span>
+            <span className="perf-metric-sub">rent collected ÷ expected rent</span>
+          </div>
         </div>
       </div>
 
@@ -250,6 +274,8 @@ export default function PropertyPerformanceChart({ history = [] }) {
         {displayHistory.map((h, i) => {
           const expected = toNumber(h.expected);
           const collected = toNumber(h.collected);
+          const deposits = toNumber(h.deposits_collected);
+          const receipts = toNumber(h.total_receipts);
           const barW = colW * 0.32;
           const groupX = PAD_L + colW * i + (colW - barW * 2 - 4) / 2;
           const expH = Math.max((expected / yMax) * plotH, expected > 0 ? 0 : 2);
@@ -264,7 +290,7 @@ export default function PropertyPerformanceChart({ history = [] }) {
                 x={expX} y={expY} width={barW} height={expH > 0 ? expH : 2}
                 fill="url(#barBlue)" rx="2"
                 tabIndex={0} role="button"
-                aria-label={`${shortMonth(h.month)} — expected ${formatKes(expected)}`}
+                aria-label={`${shortMonth(h.month)} — expected ${formatKes(expected)}, collected ${formatKes(collected)}, deposits ${formatKes(deposits)}, total receipts ${formatKes(receipts)}`}
                 onMouseEnter={(e) => showTip(i, e.clientX, e.clientY)}
                 onMouseMove={(e) => showTip(i, e.clientX, e.clientY)}
                 onFocus={(e) => { const r=e.currentTarget.getBoundingClientRect(); showTip(i, r.left+r.width/2, r.top); }}
@@ -275,7 +301,7 @@ export default function PropertyPerformanceChart({ history = [] }) {
                 x={colX} y={colY} width={barW} height={colH > 0 ? colH : 2}
                 fill="#16a34a" rx="2" opacity="0.85"
                 tabIndex={0} role="button"
-                aria-label={`${shortMonth(h.month)} — collected ${formatKes(collected)}`}
+                aria-label={`${shortMonth(h.month)} — expected ${formatKes(expected)}, collected ${formatKes(collected)}, deposits ${formatKes(deposits)}, total receipts ${formatKes(receipts)}`}
                 onMouseEnter={(e) => showTip(i, e.clientX, e.clientY)}
                 onMouseMove={(e) => showTip(i, e.clientX, e.clientY)}
                 onFocus={(e) => { const r=e.currentTarget.getBoundingClientRect(); showTip(i, r.left+r.width/2, r.top); }}
@@ -306,15 +332,23 @@ export default function PropertyPerformanceChart({ history = [] }) {
           <div className="perf-tooltip-month">{shortMonth(tip.month)}</div>
           <div className="perf-tooltip-divider" />
           <div className="perf-tooltip-row">
-            <span className="perf-tooltip-label">Expected</span>
+            <span className="perf-tooltip-label">Expected rent</span>
             <span className="perf-tooltip-value">{formatKesFull(tip.expected)}</span>
           </div>
           <div className="perf-tooltip-row">
-            <span className="perf-tooltip-label">Collected</span>
+            <span className="perf-tooltip-label">Rent collected</span>
             <span className="perf-tooltip-value">{formatKesFull(tip.collected)}</span>
           </div>
+          <div className="perf-tooltip-row">
+            <span className="perf-tooltip-label">Deposits collected</span>
+            <span className="perf-tooltip-value">{formatKesFull(tip.deposits)}</span>
+          </div>
+          <div className="perf-tooltip-row">
+            <span className="perf-tooltip-label">Total receipts</span>
+            <span className="perf-tooltip-value">{formatKesFull(tip.totalReceipts)}</span>
+          </div>
           <div className="perf-tooltip-row perf-tooltip-row--variance">
-            <span className="perf-tooltip-label">Variance</span>
+            <span className="perf-tooltip-label">Collection gap</span>
             <span className={`perf-tooltip-value${
               tip.variance > 0 ? " perf-tooltip-value--gap" :
               tip.variance < 0 ? " perf-tooltip-value--over" : ""
@@ -334,17 +368,23 @@ export default function PropertyPerformanceChart({ history = [] }) {
                 <th scope="col">Month</th>
                 <th scope="col">Expected</th>
                 <th scope="col">Collected</th>
+                <th scope="col">Deposits</th>
+                <th scope="col">Total receipts</th>
               </tr>
             </thead>
             <tbody>
               {displayHistory.map((h) => {
                 const expected = toNumber(h.expected);
                 const collected = toNumber(h.collected);
+                const deposits = toNumber(h.deposits_collected);
+                const receipts = toNumber(h.total_receipts);
                 return (
                   <tr key={h.month}>
                     <td className="perf-table-month">{shortMonth(h.month)}</td>
                     <td className="perf-table-value">{formatKesFull(expected)}</td>
                     <td className="perf-table-value">{formatKesFull(collected)}</td>
+                    <td className="perf-table-value">{formatKesFull(deposits)}</td>
+                    <td className="perf-table-value">{formatKesFull(receipts)}</td>
                   </tr>
                 );
               })}

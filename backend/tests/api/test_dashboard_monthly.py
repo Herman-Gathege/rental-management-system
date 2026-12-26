@@ -210,10 +210,18 @@ def test_monthly_rent_history_shape(db: Session, test_org, test_lease):
     expected_last = f"{today.year:04d}-{today.month:02d}"
 
     for entry in history:
-        assert set(entry.keys()) == {"month", "expected", "collected"}
+        assert set(entry.keys()) == {
+            "month",
+            "expected",
+            "collected",
+            "deposits_collected",
+            "total_receipts",
+        }
         assert isinstance(entry["month"], str)
         assert isinstance(entry["expected"], float)
         assert isinstance(entry["collected"], float)
+        assert isinstance(entry["deposits_collected"], float)
+        assert isinstance(entry["total_receipts"], float)
 
     # Chronological order, oldest first, ending in current month.
     months = [e["month"] for e in history]
