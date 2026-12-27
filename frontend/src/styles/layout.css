@@ -220,6 +220,10 @@
   color: #fff;
 }
 
+.auth-tab:hover:not(.active) {
+  color: var(--auth-brand, #dc2626);
+}
+
 .auth-hero {
   position: relative;
   background-size: cover;
@@ -314,7 +318,12 @@
 }
 
 .auth-shell .btn-link {
-  color: var(--auth-brand, #dc2626);
+  color: var(--primary, #2563eb);
+}
+
+.auth-shell .btn-link:hover {
+  color: var(--primary, #2563eb);
+  text-decoration: underline;
 }
 
 .auth-shell h2 {
