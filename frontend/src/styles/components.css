@@ -1616,6 +1616,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 /* Hide native browser clear button on type="search" inputs —
