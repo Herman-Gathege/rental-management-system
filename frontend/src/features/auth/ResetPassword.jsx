@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import SEO from "../../components/SEO";
+import PublicNavbar from "../../components/public/PublicNavbar";
 import { resetPassword } from "../../api/auth";
 
 export default function ResetPassword() {
@@ -27,7 +28,8 @@ export default function ResetPassword() {
           canonical="https://alphaone.africa/reset-password"
           noindex
         />
-        <div className="auth-page">
+        <PublicNavbar />
+      <div className="auth-page">
           <form className="auth-card card form-stack">
             <h2 className="text-center">Reset Password</h2>
             <div className="error-text">
@@ -87,6 +89,7 @@ export default function ResetPassword() {
         canonical="https://alphaone.africa/reset-password"
         noindex
       />
+      <PublicNavbar />
       <div className="auth-page">
         <form className="auth-card card form-stack" onSubmit={handleSubmit}>
           <h2 className="text-center">Reset Password</h2>

@@ -246,9 +246,9 @@ export default function DashboardContent({ roleLabel }) {
               <div className="dash-panel-header">
                 <h2 className="dash-panel-title">
                   <FiAlertCircle size={16} className="panel-title-icon panel-title-amber" aria-hidden="true" />
-                  Outstanding Rent
+                  Outstanding Rent and Charges
                 </h2>
-                <Link to="/owner/outstanding-rent" className="btn-link">
+                <Link to="/owner/billing" className="btn-link">
                   View all <FiArrowRight size={14} aria-hidden="true" />
                 </Link>
               </div>

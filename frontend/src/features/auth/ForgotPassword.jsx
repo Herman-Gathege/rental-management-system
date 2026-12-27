@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import SEO from "../../components/SEO";
+import PublicNavbar from "../../components/public/PublicNavbar";
 import { forgotPassword } from "../../api/auth";
 
 export default function ForgotPassword() {
@@ -48,6 +49,7 @@ export default function ForgotPassword() {
         canonical="https://alphaone.africa/forgot-password"
         noindex
       />
+      <PublicNavbar />
       <div className="auth-page">
         <form className="auth-card card form-stack" onSubmit={handleSubmit}>
           <h2 className="text-center">Forgot Password</h2>

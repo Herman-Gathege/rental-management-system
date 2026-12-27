@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { checkPasswordStrength } from "../../utils/passwordStrength";
 import SEO from "../../components/SEO";
+import PublicNavbar from "../../components/public/PublicNavbar";
 
 export default function Register() {
   const { register, login } = useAuth();
@@ -59,6 +60,7 @@ export default function Register() {
         canonical="https://alphaone.africa/register"
         noindex
       />
+      <PublicNavbar />
       <div className="auth-page">
       <form className="auth-card card form-stack" onSubmit={handleSubmit}>
         <h2 className="text-center">Create Account</h2>

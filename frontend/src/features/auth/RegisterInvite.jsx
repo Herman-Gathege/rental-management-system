@@ -17,6 +17,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import API from "../../api/client";
 import { checkPasswordStrength } from "../../utils/passwordStrength";
 import SEO from "../../components/SEO";
+import PublicNavbar from "../../components/public/PublicNavbar";
 
 export default function RegisterInvite() {
   const { token } = useParams();
@@ -104,6 +105,7 @@ export default function RegisterInvite() {
   if (loadingInvite) {
     return (
       <div className="auth-page">
+      <PublicNavbar />
         <div className="auth-card card form-stack">
           <p className="text-center text-muted">Loading invitation…</p>
         </div>
@@ -114,6 +116,7 @@ export default function RegisterInvite() {
   if (inviteError) {
     return (
       <div className="auth-page">
+      <PublicNavbar />
         <div className="auth-card card form-stack">
           <h2 className="text-center">Invitation not valid</h2>
           <p className="error-text text-center">{inviteError}</p>
@@ -133,6 +136,7 @@ export default function RegisterInvite() {
         noindex
       />
       <div className="auth-page">
+      <PublicNavbar />
         <form className="auth-card card form-stack" onSubmit={handleSubmit}>
           <div className="text-center mb-md">
           <h2 className="mb-sm">Join {invitation.organization_name}</h2>

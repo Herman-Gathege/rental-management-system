@@ -327,7 +327,6 @@ def list_charges(
         # historical NULL) that still owes a balance, regardless of due date.
         # Deposits and unrelated charge types are excluded.
         query = query.filter(
-            or_(Charge.charge_type == "rent", Charge.charge_type.is_(None)),
             Charge.amount_paid < Charge.amount,
         )
     elif status == "pending":

@@ -172,13 +172,13 @@ export default function PropertyPerformanceChart({ history = [] }) {
         <div className="perf-summary-grid">
           <div className="perf-metric-row">
             <span className="perf-metric-value">{formatKesFull(totalExpected)}</span>
-            <span className="perf-metric-label">Expected Rent</span>
-            <span className="perf-metric-sub">rent billed for the selected window</span>
+            <span className="perf-metric-label">Expected</span>
+            <span className="perf-metric-sub">expected for the selected window</span>
           </div>
           <div className="perf-metric-row">
             <span className="perf-metric-value">{formatKesFull(totalCollected)}</span>
-            <span className="perf-metric-label">Rent Collected</span>
-            <span className="perf-metric-sub">rent payments only — excludes deposits</span>
+            <span className="perf-metric-label">Collected</span>
+            <span className="perf-metric-sub">all payments received</span>
           </div>
           <div className="perf-metric-row">
             <span className="perf-metric-value">{formatKesFull(totalDeposits)}</span>
@@ -193,14 +193,14 @@ export default function PropertyPerformanceChart({ history = [] }) {
           <div className={`perf-metric-row${collectionGap > 0 ? " perf-gap-positive" : collectionGap < 0 ? " perf-gap-negative" : ""}`}>
             <span className="perf-metric-value">{formatKesFull(collectionGap)}</span>
             <span className="perf-metric-label">Collection Gap</span>
-            <span className="perf-metric-sub">expected rent − rent collected</span>
+            <span className="perf-metric-sub">expected − collected</span>
           </div>
           <div className="perf-metric-row">
             <span className="perf-metric-value">
               {collectionRate === null ? "—" : collectionRate.toFixed(1)}%
             </span>
             <span className="perf-metric-label">Collection Rate</span>
-            <span className="perf-metric-sub">rent collected ÷ expected rent</span>
+            <span className="perf-metric-sub">collected ÷ expected</span>
           </div>
         </div>
       </div>

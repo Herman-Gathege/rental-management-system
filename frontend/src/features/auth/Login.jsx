@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import SEO from "../../components/SEO";
+import PublicNavbar from "../../components/public/PublicNavbar";
 
 export default function Login() {
   const { login } = useAuth();
@@ -40,6 +41,7 @@ export default function Login() {
         canonical="https://alphaone.africa/login"
         noindex
       />
+      <PublicNavbar />
       <div className="auth-page">
       <form className="auth-card card form-stack" onSubmit={handleSubmit}>
         <h2 className="text-center">Login</h2>

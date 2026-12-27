@@ -299,10 +299,20 @@ def _monthly_rent_history(db: Session, org_id: str, lease_ids=None, months: int 
         import calendar
         first_day = date(y, m, 1)
         last_day = date(y, m, calendar.monthrange(y, m)[1])
-        expected_q = db.query(func.coalesce(func.sum(Lease.rent_amount), 0)).filter(
+        expected_q = db.query(func.coalesce(func.sum(
+            Lease.rent_amount
+            + func.coalesce(Lease.service_charge_monthly, 0)
+            + func.coalesce(Lease.electricity_monthly, 0)
+            + func.coalesce(Lease.garbage_monthly, 0)
+        ), 0)).filter(
             Lease.organization_id == org_id,
             Lease.start_date <= last_day,
             or_(Lease.end_date.is_(None), Lease.end_date >= first_day),
+        )
+        water_q = db.query(func.coalesce(func.sum(Charge.amount), 0)).filter(
+            Charge.organization_id == org_id,
+            Charge.charge_type == "water",
+            Charge.billing_month == month_key,
         )
         # One grouped query for all receipt types, so rent, deposits and
         # other receipts cannot double-count and are aggregated by month.
@@ -320,10 +330,11 @@ def _monthly_rent_history(db: Session, org_id: str, lease_ids=None, months: int 
             payments_q = payments_q.filter(Payment.lease_id.in_(lease_ids))
 
         collected, deposits_collected, total_receipts = payments_q.first()
+        water_expected = float(water_q.scalar() or 0)
         history.append({
             "month": month_key,
-            "expected": float(expected_q.scalar() or 0),
-            "collected": float(collected or 0),
+            "expected": float(expected_q.scalar() or 0) + water_expected,
+            "collected": float(total_receipts or 0),
             "deposits_collected": float(deposits_collected or 0),
             "total_receipts": float(total_receipts or 0),
         })
@@ -427,7 +438,6 @@ def get_finance_summary(db: Session, org_id: str, property_ids=None, months: int
         db.query(func.count(Charge.id))
         .filter(
             Charge.organization_id == org_id,
-            Charge.charge_type == "rent",
             Charge.due_date < today,
             Charge.amount_paid < Charge.amount,
         )

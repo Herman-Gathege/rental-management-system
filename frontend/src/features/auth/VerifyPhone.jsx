@@ -11,6 +11,7 @@ import { useAuth } from "../../context/AuthContext";
 import { verifyOtp, resendOtp } from "../../api/auth";
 import { getMe } from "../../api/auth";
 import SEO from "../../components/SEO";
+import PublicNavbar from "../../components/public/PublicNavbar";
 
 const RESEND_SECONDS = 60;
 
@@ -82,6 +83,7 @@ export default function VerifyPhone() {
         canonical="https://alphaone.africa/verify-phone"
         noindex
       />
+      <PublicNavbar />
       <div className="auth-page">
       <form className="auth-card card form-stack" onSubmit={handleVerify}>
         <h2 className="text-center">Verify your email</h2>

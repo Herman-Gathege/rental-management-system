@@ -30,7 +30,10 @@ export function AuthProvider({ children }) {
           setOrganization(null);
         }
       } catch {
-        logout();
+        localStorage.removeItem("access_token");
+        localStorage.removeItem("refresh_token");
+        setUser(null);
+        setOrganization(null);
       } finally {
         setLoading(false);
       }
