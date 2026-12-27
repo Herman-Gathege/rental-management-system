@@ -134,6 +134,9 @@ export default function Register() {
         <div style={{ marginTop: "1rem", textAlign: "center" }}>
           <Link to="/login" className="btn-link">Already have an account? Login</Link>
         </div>
+        <div style={{ marginTop: "0.5rem", textAlign: "center" }}>
+          <Link to="/forgot-password" className="btn-link">Forgot password?</Link>
+        </div>
       </form>
     </div>
     </>
