@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
+import { displayName } from "../../utils/displayName";
 import { useTenantProperty } from "../../context/TenantPropertyContext";
 import {
   getTenantDashboard,
@@ -135,7 +136,7 @@ export default function TenantDashboard() {
       <div className="text-lg font-bold mb-md">
         Welcome,{" "}
         <span className="company-blue text-bold">
-          {tenant.full_name || user?.email || "there"}
+          {displayName({ full_name: tenant.full_name, email: user?.email })}
         </span>{" "}
         👋
       </div>

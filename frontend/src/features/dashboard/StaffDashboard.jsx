@@ -20,6 +20,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { FiArrowRight, FiHome, FiKey, FiFileText, FiUsers, FiTool, FiMapPin } from "react-icons/fi";
 import { useAuth } from "../../context/AuthContext";
+import { displayName } from "../../utils/displayName";
 import { useProperty } from "../../context/PropertyContext";
 import { getManagerSummary, getManagerProperties } from "../../api/dashboard";
 import { getExpenseSummary, getExpensesByCategory } from "../../api/expenses";
@@ -115,7 +116,7 @@ export default function StaffDashboard() {
 
   if (!user) return null;
 
-  const greeting = user.full_name || user.email || "there";
+  const greeting = displayName(user);
 
   const occRate = summary && summary.units > 0
     ? Math.round((summary.occupied_units / summary.units) * 100)

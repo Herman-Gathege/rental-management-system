@@ -50,6 +50,35 @@ from app.services.messaging.notifications import notify_account_locked
 
 
 
+
+
+def _derive_name_from_email(email: str) -> str:
+    """Derive a display name from an email's local part (set-once at register)."""
+    if not email:
+        return "User"
+    local = email.split("@", 1)[0]
+    # strip +tag
+    if "+" in local:
+        local = local.split("+", 1)[0]
+    # uniform separators
+    local = local.replace("_", ".")
+    parts = [p for p in local.split(".") if p]
+    if not parts:
+        return "User"
+    # all digit-only?
+    all_digits = all(p.isdigit() for p in parts)
+    out = []
+    for part in parts:
+        if part.isdigit():
+            out.append(part)
+        else:
+            # title-case: uppercase first char, lowercase rest
+            out.append(part[0].upper() + part[1:].lower() if part else part)
+    result = " ".join(out)
+    if len(result) < 2:
+        return "User"
+    return result
+
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
 
@@ -117,6 +146,10 @@ def register(request: Request, user: UserRegister, db: Session = Depends(get_db)
         )
         db.add(new_user)
         db.flush()  # ✅ now we have new_user.id
+
+        # Set-once: derive a display name from the email if not provided.
+        if not new_user.full_name:
+            new_user.full_name = _derive_name_from_email(new_user.email)
 
         # Sprint 7 follow-up: record this initial password to the history
         # table so future change/reset can reject reuse. No history to check

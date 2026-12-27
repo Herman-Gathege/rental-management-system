@@ -6,6 +6,7 @@ import uuid
 
 from app.db.deps import get_db
 from app.api.deps import get_current_user
+from app.api.routes.auth import _derive_name_from_email
 from app.models.users import User
 from app.models.role import Role
 from app.models.organization import Organization
@@ -380,6 +381,9 @@ def register_invited_user(
 
     db.add(user)
     db.flush()  # ensures user.id is available
+
+    if not user.full_name:
+        user.full_name = _derive_name_from_email(user.email)
 
     # Sprint 7 follow-up: record this initial password to the history table.
     # First-time set → nothing to check against, but this seeds the history

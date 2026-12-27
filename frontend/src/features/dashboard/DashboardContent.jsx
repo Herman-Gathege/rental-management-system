@@ -23,7 +23,7 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
+import { displayName } from "../../utils/displayName";
 import { useProperty } from "../../context/PropertyContext";
 import { getCharges } from "../../api/charges";
 import { getOwnerSummary, getFinanceRecentPayments } from "../../api/dashboard";
@@ -141,7 +141,7 @@ export default function DashboardContent({ roleLabel }) {
   if (!user) return null;
 
   // Greet by name; fall back to the email only when no name is set.
-  const greeting = user.full_name || user.email || "there";
+  const greeting = displayName(user);
 
   const occRate = summary
     ? (summary.units > 0

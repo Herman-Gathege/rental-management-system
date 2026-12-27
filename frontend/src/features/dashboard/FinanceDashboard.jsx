@@ -24,6 +24,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { FiArrowRight, FiAlertCircle, FiTrendingUp, FiTarget, FiShield, FiCheckCircle } from "react-icons/fi";
 import { useAuth } from "../../context/AuthContext";
+import { displayName } from "../../utils/displayName";
 import { useProperty } from "../../context/PropertyContext";
 import { getFinanceSummary, getFinanceRecentPayments } from "../../api/dashboard";
 import { getCharges } from "../../api/charges";
@@ -102,7 +103,7 @@ export default function FinanceDashboard() {
 
   if (!user) return null;
 
-  const greeting = user.full_name || user.email || "there";
+  const greeting = displayName(user);
 
   // This month, exactly as on the landlord dashboard: billed = rent charges
   // for this month, collected = rent payments received this month.

@@ -13,7 +13,7 @@
 // switcher.
 
 import { useState, useEffect, useRef } from "react";
-import { useAuth } from "../../../context/AuthContext";
+import { displayName as getDisplayName, displayInitial } from "../../../utils/displayName";
 import { useProperty } from "../../../context/PropertyContext";
 import {
   FiMaximize,
@@ -125,8 +125,8 @@ export default function Navbar({ mobileOpen = false, onMobileMenuClick }) {
   // ----------------------------
   // USER DISPLAY HELPERS
   // ----------------------------
-  const displayName = user.full_name || user.email || "User";
-  const avatarInitials = getInitials(user.full_name, user.email);
+  const displayName = getDisplayName(user);
+  const avatarInitials = displayInitial(user);
   const profilePath = ROLE_PROFILE_PATHS[role];
   const settingsPath = role === "landlord" ? "/owner/settings" : null;
 
