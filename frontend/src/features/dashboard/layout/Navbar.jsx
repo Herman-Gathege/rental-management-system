@@ -13,6 +13,7 @@
 // switcher.
 
 import { useState, useEffect, useRef } from "react";
+import { useAuth } from "../../../context/AuthContext";
 import { displayName as getDisplayName, displayInitial } from "../../../utils/displayName";
 import { useProperty } from "../../../context/PropertyContext";
 import {
