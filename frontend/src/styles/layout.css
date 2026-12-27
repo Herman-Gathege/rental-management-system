@@ -272,3 +272,19 @@
     padding: 12px 16px;
   }
 }
+
+.auth-home-link {
+  font-size: 13px;
+  color: #6b7280;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  text-decoration: none;
+}
+
+.auth-home-link:hover {
+  color: var(--primary, #2563eb);
+  background: #f3f4f6;
+}

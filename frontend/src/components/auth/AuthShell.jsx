@@ -1,5 +1,5 @@
 import { useNavigate, Link } from "react-router-dom";
-import { FiArrowLeft } from "react-icons/fi";
+import { FiArrowLeft, FiHome } from "react-icons/fi";
 
 export default function AuthShell({
   imageSrc,
@@ -26,19 +26,24 @@ export default function AuthShell({
         >
           <FiArrowLeft />
         </button>
-        <div className="auth-tabs">
-          <Link
-            to="/register"
-            className={`auth-tab ${activeTab === "register" ? "active" : ""}`}
-          >
-            Register
+        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <Link to="/" className="auth-home-link">
+            <FiHome size={14} aria-hidden="true" /> Home
           </Link>
-          <Link
-            to="/login"
-            className={`auth-tab ${activeTab === "login" ? "active" : ""}`}
-          >
-            Login
-          </Link>
+          <div className="auth-tabs">
+            <Link
+              to="/register"
+              className={`auth-tab ${activeTab === "register" ? "active" : ""}`}
+            >
+              Register
+            </Link>
+            <Link
+              to="/login"
+              className={`auth-tab ${activeTab === "login" ? "active" : ""}`}
+            >
+              Login
+            </Link>
+          </div>
         </div>
       </div>
 
