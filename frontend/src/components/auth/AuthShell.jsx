@@ -15,6 +15,8 @@ export default function AuthShell({
     else navigate("/");
   };
 
+  const heroBg = imageSrc ? `url(${encodeURI(imageSrc)})` : undefined;
+
   return (
     <div className={`auth-shell auth-shell--hero-${imageSide}`}>
       <div className="auth-topbar">
@@ -47,7 +49,7 @@ export default function AuthShell({
         </div>
       </div>
 
-      <div className="auth-hero" style={{ backgroundImage: `url(${imageSrc})` }}>
+      <div className="auth-hero" style={{ backgroundImage: heroBg }}>
         <div className="auth-hero-overlay">
           <h1 className="auth-hero-title">{heroTitle}</h1>
           {heroSubtitle && <p className="auth-hero-subtitle">{heroSubtitle}</p>}

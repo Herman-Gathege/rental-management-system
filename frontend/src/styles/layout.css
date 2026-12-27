@@ -249,7 +249,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 80px 32px 32px;
+  padding: clamp(16px, 3vh, 40px) 32px;
   background: #fff;
 }
 
@@ -287,4 +287,10 @@
 .auth-home-link:hover {
   color: var(--primary, #2563eb);
   background: #f3f4f6;
+}
+
+@media (max-height: 800px) {
+  .auth-form-col .form-stack {
+    gap: 10px;
+  }
 }

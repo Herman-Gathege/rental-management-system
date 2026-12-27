@@ -80,37 +80,28 @@ export default function Register() {
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
             <div>
-              <label htmlFor="register-first">First Name</label>
-              <input id="register-first" className="input" placeholder="First name" />
+              <label htmlFor="register-email">Email</label>
+              <input
+                id="register-email"
+                className="input"
+                type="email"
+                placeholder="Email"
+                required
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
             </div>
             <div>
-              <label htmlFor="register-last">Last Name</label>
-              <input id="register-last" className="input" placeholder="Last name" />
+              <label htmlFor="register-phone">Phone</label>
+              <input
+                id="register-phone"
+                className="input"
+                type="tel"
+                placeholder="Phone (optional)"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              />
             </div>
           </div>
-
-          <label htmlFor="register-email">Email</label>
-          <input
-            id="register-email"
-            className="input"
-            type="email"
-            placeholder="Email"
-            required
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
-          />
-
-          <label htmlFor="register-phone">Phone</label>
-          <input
-            id="register-phone"
-            className="input"
-            type="tel"
-            placeholder="Phone (e.g. 2547XXXXXXXX) — optional"
-            value={form.phone}
-            onChange={(e) => setForm({ ...form, phone: e.target.value })}
-          />
-          <p className="text-sm text-muted" style={{ marginTop: "-0.25rem" }}>
-            We'll send a verification code to this email.
-          </p>
 
           <label htmlFor="register-password">Password</label>
           <input
