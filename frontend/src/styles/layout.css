@@ -317,9 +317,16 @@
   color: var(--auth-brand, #dc2626);
 }
 
-.auth-shell h2,
-.auth-shell .auth-hero-title {
+.auth-shell h2 {
   color: var(--auth-heading, #0f172a);
+}
+
+.auth-hero-title {
+  color: #ffffff;
+}
+
+.auth-hero-subtitle {
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .auth-shell .text-muted {
