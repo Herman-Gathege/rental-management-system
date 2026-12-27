@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import SEO from "../../components/SEO";
-import PublicNavbar from "../../components/public/PublicNavbar";
+import AuthShell from "../../components/auth/AuthShell";
 
 export default function Login() {
   const { login } = useAuth();
@@ -41,60 +41,67 @@ export default function Login() {
         canonical="https://alphaone.africa/login"
         noindex
       />
-      <PublicNavbar />
-      <div className="auth-page">
-      <form className="auth-card card form-stack" onSubmit={handleSubmit}>
-        <h2 className="text-center">Login</h2>
-        {sessionExpired && (
-          <p className="text-center" style={{ color: "#b91c1c" }}>
-            Your session expired. Please sign in again.
-          </p>
-        )}
+      <AuthShell
+        imageSrc="/login.jpeg"
+        imageSide="right"
+        heroTitle="Every lease, under control"
+        heroSubtitle="Manage your rentals with clarity."
+        activeTab="login"
+      >
+        <form className="auth-card card form-stack" onSubmit={handleSubmit}>
+          <h2 className="text-center">Welcome back</h2>
+          <p className="text-center text-muted text-sm">Sign in to your account</p>
+          {sessionExpired && (
+            <p className="text-center" style={{ color: "#b91c1c" }}>
+              Your session expired. Please sign in again.
+            </p>
+          )}
 
-        {error && <div className="error-text">{error}</div>}
+          {error && <div className="error-text">{error}</div>}
 
-        <label htmlFor="login-email">Email</label>
-        <input
-          id="login-email"
-          type="email"
-          placeholder="Email"
-          required
-          value={form.email}
-          onChange={(e) => setForm({ ...form, email: e.target.value })}
-          className="input"
-          autoComplete="email"
-        />
+          <label htmlFor="login-email">Email</label>
+          <input
+            id="login-email"
+            type="email"
+            placeholder="Email"
+            required
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+            className="input"
+            autoComplete="email"
+          />
 
-        <label htmlFor="login-password">Password</label>
-        <input
-          id="login-password"
-          type={showPassword ? "text" : "password"}
-          placeholder="Password"
-          required
-          value={form.password}
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
-          className="input"
-          autoComplete="current-password"
-        />
-        <button
-          type="button"
-          className="btn-link"
-          onClick={() => setShowPassword(v => !v)}
-          aria-label={showPassword ? "Hide password" : "Show password"}
-        >
-          {showPassword ? "Hide" : "Show"}
-        </button>
+          <label htmlFor="login-password">Password</label>
+          <input
+            id="login-password"
+            type={showPassword ? "text" : "password"}
+            placeholder="Password"
+            required
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
+            className="input"
+            autoComplete="current-password"
+          />
+          <button
+            type="button"
+            className="btn-link"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+          >
+            {showPassword ? "Hide" : "Show"}
+          </button>
 
-        <button className="btn btn-primary" type="submit" disabled={submitting}>
-          {submitting ? "Signing in…" : "Login"}
-        </button>
-        <div style={{ marginTop: "1rem", textAlign: "center" }}>
-          <Link to="/forgot-password" className="btn-link">Forgot password?</Link>
-          <span className="text-muted" style={{ margin: "0 0.5rem" }}> · </span>
-          <Link to="/register" className="btn-link">Don't have an account? Register</Link>
-        </div>
-      </form>
-    </div>
+          <button className="btn btn-primary" type="submit" disabled={submitting}>
+            {submitting ? "Signing in…" : "Log in"}
+          </button>
+          <div style={{ marginTop: "1rem", textAlign: "center" }}>
+            <Link to="/forgot-password" className="btn-link">Forgot your password?</Link>
+          </div>
+          <div style={{ marginTop: "0.5rem", textAlign: "center" }}>
+            <Link to="/register" className="btn-link">Don't have an account? Register</Link>
+          </div>
+        </form>
+      </AuthShell>
     </>
   );
 }

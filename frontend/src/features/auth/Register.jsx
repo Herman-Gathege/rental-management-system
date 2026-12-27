@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { checkPasswordStrength } from "../../utils/passwordStrength";
 import SEO from "../../components/SEO";
-import PublicNavbar from "../../components/public/PublicNavbar";
+import AuthShell from "../../components/auth/AuthShell";
 
 export default function Register() {
   const { register, login } = useAuth();
@@ -20,8 +20,6 @@ export default function Register() {
   const [error, setError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  // Live password checks. Purely a UX aid — the backend enforces the same
-  // rules and rejects on submit if anything's off.
   const pw = useMemo(
     () => checkPasswordStrength(form.password, form.email),
     [form.password, form.email]
@@ -38,11 +36,7 @@ export default function Register() {
 
     setSubmitting(true);
     try {
-      // Create the account (backend sends an email OTP to the address).
       await register(form);
-      // Log in immediately so we hold a token, then route to verification.
-      // The account is unverified (phone_verified=false) until the OTP is
-      // confirmed; ProtectedRoute keeps them on /verify-phone until then.
       await login(form.email, form.password);
       navigate("/verify-phone");
     } catch (err) {
@@ -60,91 +54,101 @@ export default function Register() {
         canonical="https://alphaone.africa/register"
         noindex
       />
-      <PublicNavbar />
-      <div className="auth-page">
-      <form className="auth-card card form-stack" onSubmit={handleSubmit}>
-        <h2 className="text-center">Create Account</h2>
+      <AuthShell
+        imageSrc="/register.jpeg"
+        imageSide="left"
+        heroTitle="Every lease, under control"
+        heroSubtitle="Manage your rentals with clarity."
+        activeTab="register"
+      >
+        <form className="auth-card card form-stack" onSubmit={handleSubmit}>
+          <h2 className="text-center">Create New Account</h2>
+          <p className="text-center text-muted text-sm">Start managing your rentals</p>
 
-        {error && <div className="error-text">{error}</div>}
+          {error && <div className="error-text">{error}</div>}
 
-        <label htmlFor="register-org">Organization Name</label>
-        <input
-          id="register-org"
-          className="input"
-          placeholder="Organization Name"
-          required
-          onChange={(e) =>
-            setForm({ ...form, organization_name: e.target.value })
-          }
-        />
+          <label htmlFor="register-org">Organization Name</label>
+          <input
+            id="register-org"
+            className="input"
+            placeholder="Organization Name"
+            required
+            onChange={(e) =>
+              setForm({ ...form, organization_name: e.target.value })
+            }
+          />
 
-        <label htmlFor="register-email">Email</label>
-        <input
-          id="register-email"
-          className="input"
-          type="email"
-          placeholder="Email"
-          required
-          onChange={(e) => setForm({ ...form, email: e.target.value })}
-        />
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+            <div>
+              <label htmlFor="register-first">First Name</label>
+              <input id="register-first" className="input" placeholder="First name" />
+            </div>
+            <div>
+              <label htmlFor="register-last">Last Name</label>
+              <input id="register-last" className="input" placeholder="Last name" />
+            </div>
+          </div>
 
-        <label htmlFor="register-phone">Phone</label>
-        <input
-          id="register-phone"
-          className="input"
-          type="tel"
-          placeholder="Phone (e.g. 2547XXXXXXXX) — optional"
-          value={form.phone}
-          onChange={(e) => setForm({ ...form, phone: e.target.value })}
-        />
-        <p className="text-sm text-muted" style={{ marginTop: "-0.25rem" }}>
-          We'll send a verification code to this email.
-        </p>
+          <label htmlFor="register-email">Email</label>
+          <input
+            id="register-email"
+            className="input"
+            type="email"
+            placeholder="Email"
+            required
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+          />
 
-        <label htmlFor="register-password">Password</label>
-        <input
-          id="register-password"
-          className="input"
-          type={showPassword ? "text" : "password"}
-          placeholder="Password"
-          autoComplete="new-password"
-          required
-          value={form.password}
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
-        />
-        <button
-          type="button"
-          className="btn-link"
-          onClick={() => setShowPassword(v => !v)}
-          aria-label={showPassword ? "Hide password" : "Show password"}
-        >
-          {showPassword ? "Hide" : "Show"}
-        </button>
+          <label htmlFor="register-phone">Phone</label>
+          <input
+            id="register-phone"
+            className="input"
+            type="tel"
+            placeholder="Phone (e.g. 2547XXXXXXXX) — optional"
+            value={form.phone}
+            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+          />
+          <p className="text-sm text-muted" style={{ marginTop: "-0.25rem" }}>
+            We'll send a verification code to this email.
+          </p>
 
-        {/* Password strength gauge — only shows once the user starts typing. */}
-        {form.password && <PasswordStrength pw={pw} />}
+          <label htmlFor="register-password">Password</label>
+          <input
+            id="register-password"
+            className="input"
+            type={showPassword ? "text" : "password"}
+            placeholder="Password"
+            autoComplete="new-password"
+            required
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
+          />
+          <button
+            type="button"
+            className="btn-link"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+          >
+            {showPassword ? "Hide" : "Show"}
+          </button>
 
-        <button
-          type="submit"
-          className="btn btn-primary"
-          disabled={submitting || !pw.allPassed}
-        >
-          {submitting ? "Creating account…" : "Register"}
-        </button>
-        <div style={{ marginTop: "1rem", textAlign: "center" }}>
-          <Link to="/login" className="btn-link">Already have an account? Login</Link>
-        </div>
-        <div style={{ marginTop: "0.5rem", textAlign: "center" }}>
-          <Link to="/forgot-password" className="btn-link">Forgot password?</Link>
-        </div>
-      </form>
-    </div>
+          {form.password && <PasswordStrength pw={pw} />}
+
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={submitting || !pw.allPassed}
+          >
+            {submitting ? "Creating account…" : "Register"}
+          </button>
+          <div style={{ marginTop: "1rem", textAlign: "center" }}>
+            <Link to="/login" className="btn-link">Already have an account? Login</Link>
+          </div>
+        </form>
+      </AuthShell>
     </>
   );
 }
-
-
-/* ─── Password strength gauge ─── */
 
 function PasswordStrength({ pw }) {
   const barColor =

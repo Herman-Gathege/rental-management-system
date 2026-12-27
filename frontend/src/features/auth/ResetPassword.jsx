@@ -1,9 +1,8 @@
 //frontend/src/features/auth/ResetPassword.jsx
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
 import SEO from "../../components/SEO";
-import PublicNavbar from "../../components/public/PublicNavbar";
+import AuthShell from "../../components/auth/AuthShell";
 import { resetPassword } from "../../api/auth";
 
 export default function ResetPassword() {
@@ -28,8 +27,13 @@ export default function ResetPassword() {
           canonical="https://alphaone.africa/reset-password"
           noindex
         />
-        <PublicNavbar />
-      <div className="auth-page">
+        <AuthShell
+          imageSrc="/password reset.jpeg"
+          imageSide="left"
+          heroTitle="Reset your password"
+          heroSubtitle="Use the link sent to your email."
+          activeTab="other"
+        >
           <form className="auth-card card form-stack">
             <h2 className="text-center">Reset Password</h2>
             <div className="error-text">
@@ -41,7 +45,7 @@ export default function ResetPassword() {
               </Link>
             </div>
           </form>
-        </div>
+        </AuthShell>
       </>
     );
   }
@@ -89,8 +93,13 @@ export default function ResetPassword() {
         canonical="https://alphaone.africa/reset-password"
         noindex
       />
-      <PublicNavbar />
-      <div className="auth-page">
+      <AuthShell
+        imageSrc="/password reset.jpeg"
+        imageSide="left"
+        heroTitle="Reset your password"
+        heroSubtitle="Use the link sent to your email."
+        activeTab="other"
+      >
         <form className="auth-card card form-stack" onSubmit={handleSubmit}>
           <h2 className="text-center">Reset Password</h2>
 
@@ -122,7 +131,7 @@ export default function ResetPassword() {
               <button
                 type="button"
                 className="btn-link"
-                onClick={() => setShowPassword(v => !v)}
+                onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? "Hide" : "Show"}
@@ -142,7 +151,7 @@ export default function ResetPassword() {
               <button
                 type="button"
                 className="btn-link"
-                onClick={() => setShowConfirmPassword(v => !v)}
+                onClick={() => setShowConfirmPassword((v) => !v)}
                 aria-label={
                   showConfirmPassword ? "Hide password" : "Show password"
                 }
@@ -164,7 +173,7 @@ export default function ResetPassword() {
             </>
           )}
         </form>
-      </div>
+      </AuthShell>
     </>
   );
 }

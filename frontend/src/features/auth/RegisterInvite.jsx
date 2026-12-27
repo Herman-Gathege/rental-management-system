@@ -1,23 +1,10 @@
-//frontend\src\features\auth\RegisterInvite.jsx
-//
-// Invite acceptance for tenant / property_manager / finance roles. Mirrors
-// the landlord Register.jsx password UX so anyone joining via invite sees
-// the same live strength gauge and requirements checklist.
-//
-// Sprint 7 cleanup:
-//   - Fetches invitation details (email, role, org name) from a public
-//     GET endpoint using the token, so the strength gauge can run the
-//     "doesn't contain your email" check against the invitee's real
-//     email and the page can show which org they're joining.
-//   - Adds the PasswordStrength component (copied from Register.jsx so
-//     the two flows stay in sync visually).
-
+//frontend/src/features/auth/RegisterInvite.jsx
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import API from "../../api/client";
 import { checkPasswordStrength } from "../../utils/passwordStrength";
 import SEO from "../../components/SEO";
-import PublicNavbar from "../../components/public/PublicNavbar";
+import AuthShell from "../../components/auth/AuthShell";
 
 export default function RegisterInvite() {
   const { token } = useParams();
@@ -31,8 +18,6 @@ export default function RegisterInvite() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  // Fetch invitation details on mount. We need the email for the password
-  // strength check and the org / role labels for display.
   useEffect(() => {
     const load = async () => {
       try {
@@ -51,10 +36,6 @@ export default function RegisterInvite() {
     load();
   }, [token]);
 
-  // Live password checks — same shape as landlord Register.jsx. The email
-  // rule needs invitation.email; falls back to empty string until the
-  // invite loads (rule just always passes in that window — the backend
-  // still enforces on submit).
   const pw = useMemo(
     () => checkPasswordStrength(form.password, invitation?.email || ""),
     [form.password, invitation?.email]
@@ -104,24 +85,42 @@ export default function RegisterInvite() {
 
   if (loadingInvite) {
     return (
-      <div className="auth-page">
-      <PublicNavbar />
+      <AuthShell
+        imageSrc="/password reset.jpeg"
+        imageSide="left"
+        heroTitle="Join an organization"
+        heroSubtitle="Loading your invitation…"
+        activeTab="other"
+      >
         <div className="auth-card card form-stack">
           <p className="text-center text-muted">Loading invitation…</p>
         </div>
-      </div>
+      </AuthShell>
     );
   }
 
   if (inviteError) {
     return (
-      <div className="auth-page">
-      <PublicNavbar />
-        <div className="auth-card card form-stack">
-          <h2 className="text-center">Invitation not valid</h2>
-          <p className="error-text text-center">{inviteError}</p>
-        </div>
-      </div>
+      <>
+        <SEO
+          title="Join Organization — AlphaOne Rental Property Management"
+          description="Accept your invitation and join an AlphaOne organization to manage rental properties, tenants, and operations across Kenya and East Africa."
+          canonical="https://alphaone.africa/register-invite"
+          noindex
+        />
+        <AuthShell
+          imageSrc="/password reset.jpeg"
+          imageSide="left"
+          heroTitle="Join an organization"
+          heroSubtitle="Invitation details"
+          activeTab="other"
+        >
+          <div className="auth-card card form-stack">
+            <h2 className="text-center">Invitation not valid</h2>
+            <p className="error-text text-center">{inviteError}</p>
+          </div>
+        </AuthShell>
+      </>
     );
   }
 
@@ -135,47 +134,48 @@ export default function RegisterInvite() {
         canonical="https://alphaone.africa/register-invite"
         noindex
       />
-      <div className="auth-page">
-      <PublicNavbar />
+      <AuthShell
+        imageSrc="/password reset.jpeg"
+        imageSide="left"
+        heroTitle="Join an organization"
+        heroSubtitle="Set up your account to continue."
+        activeTab="other"
+      >
         <form className="auth-card card form-stack" onSubmit={handleSubmit}>
           <div className="text-center mb-md">
-          <h2 className="mb-sm">Join {invitation.organization_name}</h2>
-          <p className="text-muted text-sm">
-            Setting up <strong>{invitation.email}</strong>
-            {roleLabel ? <> · Role: <strong>{roleLabel}</strong></> : null}
-          </p>
-        </div>
+            <h2 className="mb-sm">Join {invitation.organization_name}</h2>
+            <p className="text-muted text-sm">
+              Setting up <strong>{invitation.email}</strong>
+              {roleLabel ? <> · Role: <strong>{roleLabel}</strong></> : null}
+            </p>
+          </div>
 
-        {error && <div className="error-text">{error}</div>}
+          {error && <div className="error-text">{error}</div>}
 
-        <input
-          className="input"
-          type="password"
-          placeholder="Password"
-          autoComplete="new-password"
-          required
-          value={form.password}
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
-        />
+          <input
+            className="input"
+            type="password"
+            placeholder="Password"
+            autoComplete="new-password"
+            required
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
+          />
 
-        {/* Password strength gauge — only shows once the user starts typing. */}
-        {form.password && <PasswordStrength pw={pw} />}
+          {form.password && <PasswordStrength pw={pw} />}
 
-        <button
-          type="submit"
-          className="btn btn-primary w-full"
-          disabled={submitting || !pw.allPassed}
-        >
-          {submitting ? "Creating account…" : "Create Account"}
-        </button>
-      </form>
-    </div>
+          <button
+            type="submit"
+            className="btn btn-primary w-full"
+            disabled={submitting || !pw.allPassed}
+          >
+            {submitting ? "Creating account…" : "Create Account"}
+          </button>
+        </form>
+      </AuthShell>
     </>
   );
 }
-
-
-/* ─── Password strength gauge (mirrors Register.jsx) ─── */
 
 function PasswordStrength({ pw }) {
   const barColor =

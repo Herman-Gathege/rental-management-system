@@ -1,15 +1,11 @@
 //frontend/src/features/auth/ForgotPassword.jsx
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
+import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
-import PublicNavbar from "../../components/public/PublicNavbar";
+import AuthShell from "../../components/auth/AuthShell";
 import { forgotPassword } from "../../api/auth";
 
 export default function ForgotPassword() {
-  const { login } = useAuth();
-  const navigate = useNavigate();
-
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -26,7 +22,6 @@ export default function ForgotPassword() {
         "If an account exists for this email, a reset link has been sent."
       );
     } catch (err) {
-      // Anti-enumeration: never leak whether the email exists
       if (err?.response?.status === 404) {
         setSuccess(
           "If an account exists for this email, a reset link has been sent."
@@ -49,8 +44,13 @@ export default function ForgotPassword() {
         canonical="https://alphaone.africa/forgot-password"
         noindex
       />
-      <PublicNavbar />
-      <div className="auth-page">
+      <AuthShell
+        imageSrc="/password reset.jpeg"
+        imageSide="left"
+        heroTitle="Reset your password"
+        heroSubtitle="We'll send a link to your email."
+        activeTab="other"
+      >
         <form className="auth-card card form-stack" onSubmit={handleSubmit}>
           <h2 className="text-center">Forgot Password</h2>
 
@@ -81,7 +81,7 @@ export default function ForgotPassword() {
             <Link to="/login" className="btn-link">Back to login</Link>
           </div>
         </form>
-      </div>
+      </AuthShell>
     </>
   );
 }
