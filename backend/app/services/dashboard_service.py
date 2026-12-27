@@ -312,7 +312,8 @@ def _monthly_rent_history(db: Session, org_id: str, lease_ids=None, months: int 
         water_q = db.query(func.coalesce(func.sum(Charge.amount), 0)).filter(
             Charge.organization_id == org_id,
             Charge.charge_type == "water",
-            Charge.billing_month == month_key,
+            extract("year", Charge.billing_month) == y,
+            extract("month", Charge.billing_month) == m,
         )
         # One grouped query for all receipt types, so rent, deposits and
         # other receipts cannot double-count and are aggregated by month.
