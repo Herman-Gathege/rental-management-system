@@ -326,6 +326,7 @@ def list_charges(
     lease_id: str = Query(None),
     property_id: str = Query(None),
     search: str = Query(None),
+    charge_type: Optional[str] = Query(None),
     limit: int = Query(None, ge=1, le=200),
     offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
@@ -381,6 +382,8 @@ def list_charges(
         query = query.filter(Charge.due_date >= from_date)
     if to_date:
         query = query.filter(Charge.due_date <= to_date)
+    if charge_type:
+        query = query.filter(Charge.charge_type == charge_type)
     if property_id:
         lease_ids = db.query(Lease.id).join(Unit, Lease.unit_id == Unit.id).filter(Unit.property_id == property_id).subquery()
         query = query.filter(Charge.lease_id.in_(lease_ids))
