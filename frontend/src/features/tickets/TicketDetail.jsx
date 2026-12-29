@@ -1,4 +1,4 @@
-//frontend\src\features\tickets\TicketDetail.jsx
+// frontend/src/features/tickets/TicketDetail.jsx
 //
 // Ticket detail (Sprint 6). Shows ticket info, role-aware lifecycle action
 // buttons (Pizza Inn stages), an assignee picker (Landlord/PM), the message
@@ -17,9 +17,12 @@
 // that user). Existing targeted messages render as
 // "🔒 Internal note (to john@x.com)" so a landlord reviewing the thread
 // can tell what was broadcast and what wasn't.
+//
+// Dec 2026 (Item A): breadcrumb + title via <PageHeader>; the crumb back to
+// the list replaces the old back link.
 
 import { useState, useEffect, useRef } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import {
   getTicket,
   assignTicket,
@@ -38,6 +41,7 @@ import {
 } from "../../api/tickets";
 import { getMyOrganization } from "../../api/organizations";
 import { useAuth } from "../../context/AuthContext";
+import PageHeader from "../../components/PageHeader";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────
 
@@ -304,36 +308,30 @@ export default function TicketDetail() {
 
   return (
     <section className="properties-page">
-      {/* Back link */}
-      <div className="flex items-center gap-sm mb-sm">
-        <Link to={`${base}/tickets`} className="text-sm checklist-back-link">
-          ← All Tickets
-        </Link>
-      </div>
-
       {/* Header — Sprint 7 cleanup: added tenant_name so the top-of-page
           context line shows Property · Unit · Tenant · Category. Backend's
           _enrich() populates these; falls through gracefully when a field
           is missing (e.g. tickets without a tenant, or older data). */}
-      <div className="properties-header">
-        <div>
-          <h2>{ticket.title}</h2>
-          <p className="text-muted text-sm">
-            {ticket.property_name || "No property"}
-            {ticket.unit_name ? ` · ${ticket.unit_name}` : ""}
-            {ticket.tenant_name ? ` · ${ticket.tenant_name}` : ""}
-            {ticket.category ? ` · ${ticket.category.replace(/_/g, " ")}` : ""}
-          </p>
-        </div>
-        <div className="flex gap-sm items-center">
-          <span style={{ color: priorityColor(ticket.priority), fontWeight: 700 }}>
-            {ticket.priority}
-          </span>
-          <span className={`status-pill ${statusClass(status)}`}>
-            {status.replace(/_/g, " ")}
-          </span>
-        </div>
-      </div>
+      <PageHeader
+        crumbs={[{ label: "Tickets", to: `${base}/tickets` }, { label: ticket.title }]}
+        title={ticket.title}
+        subtitle={
+          (ticket.property_name || "No property") +
+          (ticket.unit_name ? ` · ${ticket.unit_name}` : "") +
+          (ticket.tenant_name ? ` · ${ticket.tenant_name}` : "") +
+          (ticket.category ? ` · ${ticket.category.replace(/_/g, " ")}` : "")
+        }
+        actions={
+          <div className="flex gap-sm items-center">
+            <span style={{ color: priorityColor(ticket.priority), fontWeight: 700 }}>
+              {ticket.priority}
+            </span>
+            <span className={`status-pill ${statusClass(status)}`}>
+              {status.replace(/_/g, " ")}
+            </span>
+          </div>
+        }
+      />
 
       {/* ─── Details ─── */}
       <div className="card detail-card">

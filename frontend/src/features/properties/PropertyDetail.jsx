@@ -1,7 +1,9 @@
-/*frontend\src\features\properties\PropertyDetail.jsx*/
+// frontend/src/features/properties/PropertyDetail.jsx
+// Dec 2026 (Item A): breadcrumb + title via <PageHeader>; the crumb back to
+// the list replaces the old back link.
 
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import {
   getProperty,
   assignManager,
@@ -10,6 +12,7 @@ import {
   removeFinance,
 } from "../../api/properties";
 import { getMyOrganization } from "../../api/organizations";
+import PageHeader from "../../components/PageHeader";
 // import "./Properties.css";
 
 export default function PropertyDetail() {
@@ -120,12 +123,10 @@ export default function PropertyDetail() {
 
   return (
     <section className="property-detail">
-      <div className="properties-header">
-        <h2>{property.name}</h2>
-        <Link to="/owner/properties" className="btn btn-secondary btn-sm">
-          ← Back to Properties
-        </Link>
-      </div>
+      <PageHeader
+        crumbs={[{ label: "Properties", to: "/owner/properties" }, { label: property.name }]}
+        title={property.name}
+      />
 
       {success && <div className="success-banner">{success}</div>}
       {error && <div className="error-text">{error}</div>}

@@ -1,4 +1,4 @@
-//frontend\src\features\units\UnitDetail.jsx
+// frontend/src/features/units/UnitDetail.jsx
 //
 // Unit detail page.
 // Reached from the Units list "View" button, which passes the row's data via
@@ -10,11 +10,15 @@
 // current, ended, terminated, transferred — newest first, each linking to its
 // lease page. After a transfer, the old unit shows the transferred lease here
 // and the new unit shows the new one.
+//
+// Dec 2026 (Item A): breadcrumb + title via <PageHeader>; the crumb back to
+// the list replaces the old back link.
 
 import { useEffect, useState } from "react";
 import { useParams, useLocation, Link } from "react-router-dom";
 import { getUnit } from "../../api/units";
 import { getLeases } from "../../api/leases";
+import PageHeader from "../../components/PageHeader";
 
 const fmtDate = (v) => (v ? new Date(v).toLocaleDateString() : null);
 
@@ -89,20 +93,16 @@ export default function UnitDetail() {
 
   return (
     <section className="properties-page">
-      <div className="properties-header">
-        <h2>
-          Unit {unit.name}
-          {unit.property_name ? ` — ${unit.property_name}` : ""}
-        </h2>
-        <div className="flex gap-sm">
-          <Link to="/owner/units" className="btn btn-secondary btn-sm">
-            Back to Units
-          </Link>
+      <PageHeader
+        crumbs={[{ label: "Units", to: "/owner/units" }, { label: `Unit ${unit.name}` }]}
+        title={`Unit ${unit.name}`}
+        subtitle={unit.property_name || undefined}
+        actions={
           <Link to={`/owner/units/${unitId}/edit`} className="btn btn-primary btn-sm">
             Edit
           </Link>
-        </div>
-      </div>
+        }
+      />
 
       <div className="card">
         <div className="property-info-grid">

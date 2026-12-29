@@ -1,9 +1,12 @@
-//frontend\src\features\expenses\ExpenseDetail.jsx
+// frontend/src/features/expenses/ExpenseDetail.jsx
 //
 // Expense detail (Sprint 5). Shows the full record, the workflow action buttons
 // (submit / approve / reject / pay) shown per role + status, and the receipts
 // UI (upload / view / remove). Reachable by owner/manager/finance; the backend
 // enforces the real permissions, this just hides actions the caller can't take.
+//
+// Dec 2026 (Item A): breadcrumb + title via <PageHeader>; the crumb back to
+// the list replaces the old back link.
 
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
@@ -18,6 +21,7 @@ import {
   deleteExpenseAttachment,
 } from "../../api/expenses";
 import { useAuth } from "../../context/AuthContext";
+import PageHeader from "../../components/PageHeader";
 
 const money = (n) =>
   "KES " + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2 });
@@ -162,23 +166,12 @@ export default function ExpenseDetail() {
 
   return (
     <section className="properties-page">
-      {/* Back link */}
-      <div className="flex items-center gap-sm mb-sm">
-        <Link to={`${base}/expenses`} className="text-sm checklist-back-link">
-          ← All Expenses
-        </Link>
-      </div>
-
-      <div className="properties-header">
-        <div>
-          <h2>{expense.title}</h2>
-          <p className="text-muted">
-            {expense.property_name}
-            {expense.unit_name ? ` · ${expense.unit_name}` : ""}
-          </p>
-        </div>
-        <span className={`status-pill ${statusClass(status)}`}>{status}</span>
-      </div>
+      <PageHeader
+        crumbs={[{ label: "Expenses", to: `${base}/expenses` }, { label: expense.title }]}
+        title={expense.title}
+        subtitle={`${expense.property_name || ""}${expense.unit_name ? ` · ${expense.unit_name}` : ""}`}
+        actions={<span className={`status-pill ${statusClass(status)}`}>{status}</span>}
+      />
 
       {/* ─── Details ─── */}
       <div className="card detail-card">

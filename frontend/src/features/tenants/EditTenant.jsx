@@ -1,4 +1,6 @@
-//frontend\src\features\tenants\EditTenant.jsx
+// frontend/src/features/tenants/EditTenant.jsx
+// Dec 2026 (Item A): breadcrumb + title via <PageHeader>. This page is the
+// tenant detail page (the Tenants list "View" button opens it).
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -9,6 +11,7 @@ import {
   deleteTenantDocument,
 } from "../../api/tenants";
 import CollapsibleSection from "../../components/CollapsibleSection";
+import PageHeader from "../../components/PageHeader";
 
 // ID types limited to one document each (re-uploading replaces). Mirrors
 // SINGLETON_DOCUMENT_TYPES on the backend. "other" allows multiple.
@@ -23,6 +26,8 @@ export default function EditTenant() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState(null);
+  // Name as loaded, for the breadcrumb — so it doesn't change while typing.
+  const [tenantName, setTenantName] = useState("");
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -34,6 +39,7 @@ export default function EditTenant() {
     const fetchData = async () => {
       try {
         const tenant = await getTenant(tenantId);
+        setTenantName(tenant.full_name || "");
         setForm({
           full_name: tenant.full_name || "",
           email: tenant.email || "",
@@ -138,7 +144,10 @@ export default function EditTenant() {
 
   return (
     <section className="properties-page">
-      <h2>Edit Tenant</h2>
+      <PageHeader
+        crumbs={[{ label: "Tenants", to: "/owner/tenants" }, { label: tenantName || "Tenant" }]}
+        title="Edit Tenant"
+      />
 
       {error && <div className="error-text">{error}</div>}
 

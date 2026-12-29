@@ -1,4 +1,4 @@
-//frontend\src\features\leases\LeaseDetail.jsx
+// frontend/src/features/leases/LeaseDetail.jsx
 //
 // Bundle 2 (Dec 2026) — transfer a tenant between units:
 //   - "Transfer to another unit" card for Landlord + Property Manager on an
@@ -15,10 +15,14 @@
 //     garbage / electricity / service-charge deposits on this lease.
 //   - Landlord + Property Manager can change or clear the optional ones on an
 //     active lease. The server refuses going below what's already been paid.
+//
+// Dec 2026 (Item A): breadcrumb + title via <PageHeader>; the crumb back to
+// the list replaces the old back link.
 import { useState, useEffect } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import Modal from "../../components/Modal";
+import PageHeader from "../../components/PageHeader";
 import {
   getLease,
   initiateMoveIn,
@@ -594,26 +598,16 @@ export default function LeaseDetail() {
 
   return (
     <section className="properties-page">
-      {/* Back link */}
-      <div className="flex items-center gap-sm mb-sm">
-        <Link to={`${base}/leases`} className="text-sm checklist-back-link">
-          ← All Leases
-        </Link>
-      </div>
-
-      <div className="properties-header">
-        <div>
-          <h2>{lease.tenant_name}</h2>
-          <p className="text-muted">
-            {lease.unit_name} — {lease.property_name}
-          </p>
-        </div>
-        <div className="flex gap-sm">
+      <PageHeader
+        crumbs={[{ label: "Leases", to: `${base}/leases` }, { label: lease.tenant_name || "Lease" }]}
+        title={lease.tenant_name}
+        subtitle={`${lease.unit_name} — ${lease.property_name}`}
+        actions={
           <span className={`role-badge status-${lease.status}`}>
             {lease.status}
           </span>
-        </div>
-      </div>
+        }
+      />
 
       {/* ─── Transfer links (Bundle 2) ─── */}
       {lease.status === "transferred" && lease.transferred_to_lease_id && (
