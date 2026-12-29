@@ -139,12 +139,14 @@ export default function History() {
       <div className="filter-search-row mb-md">
         <DateInput
           ariaLabel="From date"
+          label="From"
           value={fromDate}
           max={toDate || undefined}
           onChange={(e) => setFromDate(e.target.value)}
         />
         <DateInput
           ariaLabel="To date"
+          label="To"
           value={toDate}
           min={fromDate || undefined}
           onChange={(e) => setToDate(e.target.value)}

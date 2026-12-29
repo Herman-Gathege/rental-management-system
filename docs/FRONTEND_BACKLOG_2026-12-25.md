@@ -1,3 +1,4 @@
+<!-- doc/FONTEND_BACKLOG_2026-12-25.md-->
 # Frontend Backlog — Anne
 _Last updated: 2026-12-25_
 

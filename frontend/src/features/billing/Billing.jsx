@@ -92,6 +92,7 @@ export default function Billing() {
   const { user } = useAuth();
   const [charges, setCharges] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
+  const [chargeType, setChargeType] = useState("");
   const [search, setSearch] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
@@ -117,7 +118,7 @@ export default function Billing() {
         limit,
         offset,
         search || null,
-        { from_date: fromDate || null, to_date: toDate || null }
+        { from_date: fromDate || null, to_date: toDate || null, charge_type: chargeType || null }
       );
       setCharges(res.items || []);
       setTotal(res.total || 0);
@@ -132,7 +133,7 @@ export default function Billing() {
   useEffect(() => {
     reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, activeProperty, fromDate, toDate]);
+  }, [statusFilter, chargeType, activeProperty, fromDate, toDate]);
 
   useEffect(() => {
     reset();
@@ -142,7 +143,7 @@ export default function Billing() {
   useEffect(() => {
     fetchCharges();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, activeProperty, page, search, fromDate, toDate]);
+  }, [statusFilter, chargeType, activeProperty, page, search, fromDate, toDate]);
 
   const handleGenerate = async () => {
     setGenerating(true);
@@ -199,6 +200,7 @@ export default function Billing() {
                 getCharges(statusFilter || null, null, activeProperty?.id || null, null, null, search || null, {
                   from_date: fromDate || null,
                   to_date: toDate || null,
+                  charge_type: chargeType || null,
                 })
               }
               disabled={total === 0}
@@ -233,14 +235,31 @@ export default function Billing() {
           <option value="overdue">Overdue</option>
         </select>
 
+        <select
+          className="input filter-dropdown"
+          value={chargeType}
+          onChange={(e) => setChargeType(e.target.value)}
+          aria-label="Filter charges by type"
+        >
+          <option value="">All types</option>
+          <option value="rent">Rent</option>
+          <option value="water">Water</option>
+          <option value="garbage">Garbage</option>
+          <option value="electricity">Electricity</option>
+          <option value="service_charge">Service Charge</option>
+          <option value="deposit">Deposit</option>
+        </select>
+
         <DateInput
           ariaLabel="From date"
+          label="From"
           value={fromDate}
           max={toDate || undefined}
           onChange={(e) => setFromDate(e.target.value)}
         />
         <DateInput
           ariaLabel="To date"
+          label="To"
           value={toDate}
           min={fromDate || undefined}
           onChange={(e) => setToDate(e.target.value)}

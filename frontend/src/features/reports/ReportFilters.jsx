@@ -106,6 +106,7 @@ export default function ReportFilters({
               <DateInput
                 id="start"
                 ariaLabel="From date"
+          label="From"
                 value={startDate}
                 onChange={(e) =>
                   setStartDate(e.target.value)
@@ -121,6 +122,7 @@ export default function ReportFilters({
               <DateInput
                 id="end"
                 ariaLabel="To date"
+          label="To"
                 value={endDate}
                 onChange={(e) =>
                   setEndDate(e.target.value)

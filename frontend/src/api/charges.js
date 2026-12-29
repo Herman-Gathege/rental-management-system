@@ -36,6 +36,7 @@ export const getCharges = async (
   if (search) params.search = search;
   if (filters.from_date) params.from_date = filters.from_date;
   if (filters.to_date) params.to_date = filters.to_date;
+  if (filters.charge_type) params.charge_type = filters.charge_type;
   const { data } = await API.get("/charges/", { params });
   return data;
 };
