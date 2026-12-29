@@ -1,5 +1,7 @@
 // frontend/src/features/billing/Billing.jsx
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
+// Dec 2026 (Item E): From / To filter on the due date, applied on the server
+// so it works with pagination.
 // Bundle 3 (Dec 2026): deposit rows show which deposit they are
 // ("Water deposit", "Garbage deposit", ...) from the server's deposit_label.
 import { useEffect, useState } from "react";
@@ -11,6 +13,7 @@ import useServerPagination from "../../hooks/useServerPagination";
 import EditChargeModal from "./EditChargeModal";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
+import DateInput from "../../components/DateInput";
 import SearchBar from "../../components/ui/SearchBar";
 
 const money = (n) => Number(n || 0).toLocaleString();
@@ -76,6 +79,8 @@ export default function Billing() {
   const [charges, setCharges] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -97,7 +102,8 @@ export default function Billing() {
         activeProperty?.id || null,
         limit,
         offset,
-        search || null
+        search || null,
+        { from_date: fromDate || null, to_date: toDate || null }
       );
       setCharges(res.items || []);
       setTotal(res.total || 0);
@@ -112,7 +118,7 @@ export default function Billing() {
   useEffect(() => {
     reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, activeProperty]);
+  }, [statusFilter, activeProperty, fromDate, toDate]);
 
   useEffect(() => {
     reset();
@@ -122,7 +128,7 @@ export default function Billing() {
   useEffect(() => {
     fetchCharges();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, activeProperty, page, search]);
+  }, [statusFilter, activeProperty, page, search, fromDate, toDate]);
 
   const handleGenerate = async () => {
     setGenerating(true);
@@ -197,6 +203,19 @@ export default function Billing() {
           <option value="overdue">Overdue</option>
         </select>
 
+        <DateInput
+          ariaLabel="From date"
+          value={fromDate}
+          max={toDate || undefined}
+          onChange={(e) => setFromDate(e.target.value)}
+        />
+        <DateInput
+          ariaLabel="To date"
+          value={toDate}
+          min={fromDate || undefined}
+          onChange={(e) => setToDate(e.target.value)}
+        />
+
         <SearchBar
           placeholder="Search tenant, property, unit, status…"
           value={search}
@@ -208,8 +227,14 @@ export default function Billing() {
         <p>Loading charges...</p>
       ) : total === 0 ? (
         <div className="empty-state">
-          <p>No charges yet.</p>
-          <p className="text-muted">Click "Generate Monthly Charges" to bill all active leases.</p>
+          {statusFilter || search || fromDate || toDate ? (
+            <p>No charges match your filters.</p>
+          ) : (
+            <>
+              <p>No charges yet.</p>
+              <p className="text-muted">Click "Generate Monthly Charges" to bill all active leases.</p>
+            </>
+          )}
         </div>
       ) : (
         <>

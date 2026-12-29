@@ -1,11 +1,14 @@
 // frontend/src/features/history/History.jsx
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
+// Dec 2026 (Item E): From / To date filter, applied on the server so it
+// works with pagination.
 import { useEffect, useState } from "react";
 import { getAuditLogs } from "../../api/audit";
 import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
+import DateInput from "../../components/DateInput";
 
 const ENTITY_TYPES = [
   "",
@@ -41,6 +44,8 @@ const fmtDateTime = (s) => {
 export default function History() {
   const [logs, setLogs] = useState([]);
   const [filter, setFilter] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [loading, setLoading] = useState(true);
 
   const pg = useServerPagination(PER_PAGE);
@@ -49,7 +54,10 @@ export default function History() {
   const fetchLogs = async () => {
     try {
       setLoading(true);
-      const res = await getAuditLogs(filter || null, null, limit, offset);
+      const res = await getAuditLogs(filter || null, null, limit, offset, {
+        from_date: fromDate || null,
+        to_date: toDate || null,
+      });
       setLogs(res.items || []);
       setTotal(res.total || 0);
     } catch (err) {
@@ -59,16 +67,16 @@ export default function History() {
     }
   };
 
-  // Reset to page 1 when the entity filter changes.
+  // Reset to page 1 when the entity filter or dates change.
   useEffect(() => {
     reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter]);
+  }, [filter, fromDate, toDate]);
 
   useEffect(() => {
     fetchLogs();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, page]);
+  }, [filter, page, fromDate, toDate]);
 
   const showingFrom = total === 0 ? 0 : offset + 1;
   const showingTo = Math.min(offset + limit, total);
@@ -94,12 +102,28 @@ export default function History() {
         ))}
       </div>
 
+      {/* Date range */}
+      <div className="filter-search-row mb-md">
+        <DateInput
+          ariaLabel="From date"
+          value={fromDate}
+          max={toDate || undefined}
+          onChange={(e) => setFromDate(e.target.value)}
+        />
+        <DateInput
+          ariaLabel="To date"
+          value={toDate}
+          min={fromDate || undefined}
+          onChange={(e) => setToDate(e.target.value)}
+        />
+      </div>
+
       {/* Log entries */}
       {loading ? (
         <p>Loading history...</p>
       ) : logs.length === 0 ? (
         <div className="empty-state">
-          <p>No activity recorded yet.</p>
+          <p>{fromDate || toDate ? "No activity in this date range." : "No activity recorded yet."}</p>
         </div>
       ) : (
         <>

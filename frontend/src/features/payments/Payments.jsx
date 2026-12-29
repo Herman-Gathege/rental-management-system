@@ -3,6 +3,8 @@
 // Dec 2026: Finance can record payments too (same as landlords). The
 // "Record Payment" button now points at the right page for each role.
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
+// Dec 2026 (Item D/E): method, type and From / To date filters, applied on the
+// server so they work with pagination.
 import { useEffect, useState } from "react";
 import { getPayments } from "../../api/payments";
 import { useProperty } from "../../context/PropertyContext";
@@ -13,6 +15,7 @@ import useServerPagination from "../../hooks/useServerPagination";
 import EditPaymentModal from "./EditPaymentModal";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
+import DateInput from "../../components/DateInput";
 import { FiEdit2 } from "react-icons/fi";
 import SearchBar from "../../components/ui/SearchBar";
 
@@ -25,6 +28,10 @@ export default function Payments() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [methodFilter, setMethodFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [editingPayment, setEditingPayment] = useState(null);
   const [success, setSuccess] = useState("");
 
@@ -49,7 +56,7 @@ export default function Payments() {
   useEffect(() => {
     reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search]);
+  }, [search, methodFilter, typeFilter, fromDate, toDate]);
 
   useEffect(() => {
     const fetch = async () => {
@@ -61,7 +68,13 @@ export default function Payments() {
           activeProperty?.id || null,
           limit,
           offset,
-          search || null
+          search || null,
+          {
+            payment_method: methodFilter || null,
+            payment_type: typeFilter || null,
+            from_date: fromDate || null,
+            to_date: toDate || null,
+          }
         );
         // Paginated envelope { items, total, ... }.
         setPayments(res.items || []);
@@ -74,7 +87,7 @@ export default function Payments() {
     };
     fetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeProperty, page, search]);
+  }, [activeProperty, page, search, methodFilter, typeFilter, fromDate, toDate]);
 
   const filteredPayments = payments.filter((p) => {
     const q = search.trim().toLowerCase();
@@ -117,18 +130,56 @@ export default function Payments() {
       {error && <div className="error-text">{error}</div>}
       {success && <div className="success-banner">{success}</div>}
 
-      <SearchBar
-        placeholder="Search tenant, method, reference…"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        style={{ marginBottom: 12 }}
-      />
+      <div className="filter-search-row">
+        <select
+          className="input filter-dropdown"
+          value={methodFilter}
+          onChange={(e) => setMethodFilter(e.target.value)}
+          aria-label="Filter payments by method"
+        >
+          <option value="">All methods</option>
+          <option value="mpesa">M-Pesa</option>
+          <option value="cash">Cash</option>
+          <option value="bank">Bank</option>
+        </select>
+        <select
+          className="input filter-dropdown"
+          value={typeFilter}
+          onChange={(e) => setTypeFilter(e.target.value)}
+          aria-label="Filter payments by type"
+        >
+          <option value="">All types</option>
+          <option value="rent">Rent</option>
+          <option value="deposit">Deposit</option>
+        </select>
+        <DateInput
+          ariaLabel="From date"
+          value={fromDate}
+          max={toDate || undefined}
+          onChange={(e) => setFromDate(e.target.value)}
+        />
+        <DateInput
+          ariaLabel="To date"
+          value={toDate}
+          min={fromDate || undefined}
+          onChange={(e) => setToDate(e.target.value)}
+        />
+        <SearchBar
+          placeholder="Search tenant, method, reference…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
 
       {loading ? (
         <p>Loading payments...</p>
       ) : total === 0 ? (
         <div className="empty-state">
-          <p>No payments recorded yet.</p>
+          <p>
+            {search || methodFilter || typeFilter || fromDate || toDate
+              ? "No payments match your filters."
+              : "No payments recorded yet."}
+          </p>
           {canRecord && (
             <Link to={recordPath} className="btn btn-primary">
               Record First Payment

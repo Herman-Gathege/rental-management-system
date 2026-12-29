@@ -1,4 +1,4 @@
-//frontend\src\api\charges.js
+// frontend/src/api/charges.js
 import API from "./client";
 
 export const generateMonthlyCharges = async (billingDate = null) => {
@@ -15,13 +15,17 @@ export const updateCharge = async (chargeId, payload) => {
 // getCharges supports optional pagination. When `limit` is passed, the backend
 // returns { items, total, limit, offset }; otherwise a bare array (backward
 // compatible). Callers that pass a limit should read `.items`/`.total`.
+//
+// Dec 2026 (Item E): optional `filters` = { from_date, to_date } on the due
+// date, applied on the server so they work with pagination.
 export const getCharges = async (
   status = null,
   leaseId = null,
   propertyId = null,
   limit = null,
   offset = null,
-  search = null
+  search = null,
+  filters = {}
 ) => {
   const params = {};
   if (status) params.status = status;
@@ -30,6 +34,8 @@ export const getCharges = async (
   if (limit != null) params.limit = limit;
   if (offset != null) params.offset = offset;
   if (search) params.search = search;
+  if (filters.from_date) params.from_date = filters.from_date;
+  if (filters.to_date) params.to_date = filters.to_date;
   const { data } = await API.get("/charges/", { params });
   return data;
 };
