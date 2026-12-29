@@ -11,34 +11,31 @@
 //   title    heading printed on the PDF
 //   disabled e.g. when the list is empty
 import { useEffect, useRef, useState } from "react";
-import { FiDownload } from "react-icons/fi";
+import { FiDownload, FiChevronDown, FiFileText, FiFile } from "react-icons/fi";
+import { Button, Menu, MenuItem, CircularProgress } from "@mui/material";
 import { exportExcel, exportPdf } from "../utils/exportTable";
 
 export default function ExportMenu({ columns, rows, getRows, filename, title, disabled }) {
-  const [open, setOpen] = useState(false);
+  const [anchorEl, setAnchorEl] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const ref = useRef(null);
 
-  // Close the menu on an outside click or Escape.
-  useEffect(() => {
-    if (!open) return;
-    const onClick = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-    };
-    const onKey = (e) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", onClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onClick);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
+  const open = Boolean(anchorEl);
   const isEmpty = !getRows && (!rows || rows.length === 0);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => e.key === "Escape" && setAnchorEl(null);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const handleOpen = (e) => setAnchorEl(e.currentTarget);
+  const handleClose = () => setAnchorEl(null);
+
   const run = async (kind) => {
-    setOpen(false);
+    setAnchorEl(null);
     setBusy(true);
     setError("");
     try {
@@ -56,41 +53,35 @@ export default function ExportMenu({ columns, rows, getRows, filename, title, di
 
   return (
     <div ref={ref} style={{ position: "relative", display: "inline-block" }}>
-      <button
-        type="button"
-        className="btn btn-secondary btn-sm"
-        onClick={() => setOpen((o) => !o)}
+      <Button
+        variant="outlined"
+        size="small"
+        onClick={handleOpen}
         disabled={disabled || busy || isEmpty}
-        aria-haspopup="menu"
-        aria-expanded={open}
+        aria-haspopup="true"
+        aria-expanded={open ? "true" : undefined}
+        aria-controls={open ? "export-menu" : undefined}
+        startIcon={<FiDownload size={14} aria-hidden="true" />}
+        endIcon={busy ? <CircularProgress size={14} /> : <FiChevronDown size={14} aria-hidden="true" />}
       >
-        <FiDownload size={14} aria-hidden="true" style={{ marginRight: 6 }} />
         {busy ? "Preparing…" : "Export"}
-      </button>
+      </Button>
 
-      {open && (
-        <div
-          role="menu"
-          className="card"
-          style={{
-            position: "absolute",
-            right: 0,
-            top: "calc(100% + 4px)",
-            zIndex: 20,
-            minWidth: 160,
-            padding: 4,
-            display: "flex",
-            flexDirection: "column",
-          }}
-        >
-          <button type="button" role="menuitem" className="btn-ghost" style={{ textAlign: "left", padding: "8px 12px" }} onClick={() => run("xlsx")}>
-            Excel (.xlsx)
-          </button>
-          <button type="button" role="menuitem" className="btn-ghost" style={{ textAlign: "left", padding: "8px 12px" }} onClick={() => run("pdf")}>
-            PDF (.pdf)
-          </button>
-        </div>
-      )}
+      <Menu
+        id="export-menu"
+        anchorEl={anchorEl}
+        open={open}
+        onClose={handleClose}
+      >
+        <MenuItem onClick={() => run("xlsx")} disabled={busy}>
+          <FiFileText size={14} aria-hidden="true" style={{ marginRight: 8 }} />
+          Excel (.xlsx)
+        </MenuItem>
+        <MenuItem onClick={() => run("pdf")} disabled={busy}>
+          <FiFile size={14} aria-hidden="true" style={{ marginRight: 8 }} />
+          PDF (.pdf)
+        </MenuItem>
+      </Menu>
 
       {error && <div className="error-text text-sm mt-xs">{error}</div>}
     </div>
