@@ -1,4 +1,4 @@
-//frontend/src/features/payments/BatchPayments.jsx
+// frontend/src/features/payments/BatchPayments.jsx
 //
 // Batch payment upload + review (Sprint 4.5 spinoff).
 //
@@ -28,6 +28,8 @@
 //     etc.) AND the commit result panel (shows duplicates and server-side
 //     skips). Users can fix the file and re-upload rather than hunting through
 //     a long list manually.
+//
+// Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 //   - "Total processed" KES amount in the commit result banner, part of the
 //     wider "upload confirmation summaries" improvement in this release.
 //   - Both buttons route through utils/csvExport.js which rebuilds the
@@ -45,6 +47,7 @@ import { saveReviewItems } from "../../api/paymentReconciliation";
 import { exportFailedRows } from "../../utils/csvExport";
 import { createAbortController, isAbortError } from "../../utils/abortController";
 import SEO from "../../components/SEO";
+import PageHeader from "../../components/PageHeader";
 import { Link } from "react-router-dom";
 
 const money = (n) =>
@@ -383,7 +386,10 @@ export default function BatchPayments() {
   return (
     <div className="p-6">
       <SEO title="Batch payment uploads · AlphaOne" />
-      <div className="text-lg font-bold mb-md">Batch payment uploads</div>
+      <PageHeader
+        crumbs={[{ label: "Batch payment uploads" }]}
+        title="Batch payment uploads"
+      />
 
       <div className="dash-panel mb-md">
         <div className="dash-panel-title">Upload statement (CSV)</div>

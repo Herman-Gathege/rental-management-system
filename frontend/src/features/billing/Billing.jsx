@@ -1,4 +1,5 @@
-//frontend\src\features\billing\Billing.jsx
+// frontend/src/features/billing/Billing.jsx
+// Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 // Bundle 3 (Dec 2026): deposit rows show which deposit they are
 // ("Water deposit", "Garbage deposit", ...) from the server's deposit_label.
 import { useEffect, useState } from "react";
@@ -9,6 +10,7 @@ import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
 import EditChargeModal from "./EditChargeModal";
 import SEO from "../../components/SEO";
+import PageHeader from "../../components/PageHeader";
 import SearchBar from "../../components/ui/SearchBar";
 
 const money = (n) => Number(n || 0).toLocaleString();
@@ -164,16 +166,19 @@ export default function Billing() {
   return (
     <section className="properties-page">
       <SEO title="Billing & Charges · AlphaOne" />
-      <div className="properties-header">
-        <h2>Billing & Charges</h2>
-        <button
-          className="btn btn-primary btn-sm"
-          onClick={handleGenerate}
-          disabled={generating}
-        >
-          {generating ? "Generating..." : "Generate Monthly Charges"}
-        </button>
-      </div>
+      <PageHeader
+        crumbs={[{ label: "Billing & Charges" }]}
+        title="Billing & Charges"
+        actions={
+          <button
+            className="btn btn-primary btn-sm"
+            onClick={handleGenerate}
+            disabled={generating}
+          >
+            {generating ? "Generating..." : "Generate Monthly Charges"}
+          </button>
+        }
+      />
 
       {success && <div className="success-banner">{success}</div>}
       {error && <div className="error-text">{error}</div>}

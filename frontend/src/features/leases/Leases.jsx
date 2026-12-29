@@ -1,10 +1,12 @@
 // frontend/src/features/leases/Leases.jsx
+// Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { getLeases } from "../../api/leases";
 import { useProperty } from "../../context/PropertyContext";
 import SearchBar from "../../components/ui/SearchBar";
 import SEO from "../../components/SEO";
+import PageHeader from "../../components/PageHeader";
 import Pagination from "../../components/Pagination";
 
 export default function Leases() {
@@ -77,14 +79,21 @@ export default function Leases() {
   return (
     <section className="properties-page">
       <SEO title={isExpiredView ? "Expired Leases · AlphaOne" : "Leases · AlphaOne"} />
-      <div className="properties-header">
-        <h2>{isExpiredView ? "Expired Leases" : "Leases"}</h2>
-        {!isExpiredView && (
-          <Link to="/owner/leases/create" className="btn btn-primary btn-sm">
-            + Create Lease
-          </Link>
-        )}
-      </div>
+      <PageHeader
+        crumbs={
+          isExpiredView
+            ? [{ label: "Leases", to: "/owner/leases" }, { label: "Expired Leases" }]
+            : [{ label: "Leases" }]
+        }
+        title={isExpiredView ? "Expired Leases" : "Leases"}
+        actions={
+          !isExpiredView ? (
+            <Link to="/owner/leases/create" className="btn btn-primary btn-sm">
+              + Create Lease
+            </Link>
+          ) : undefined
+        }
+      />
 
       {/* Status Filter */}
       <div className="filter-search-row">

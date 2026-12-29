@@ -2,11 +2,13 @@
 //
 // Dec 2026 (Item B): status filter — All / Current / Previous. "Current" =
 // the tenant has an active lease (has_active_lease from the API).
+// Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 import { useEffect, useMemo, useState } from "react";
 import { getTenants } from "../../api/tenants";
 import { Link } from "react-router-dom";
 import SearchBar from "../../components/ui/SearchBar";
 import SEO from "../../components/SEO";
+import PageHeader from "../../components/PageHeader";
 import Pagination from "../../components/Pagination";
 
 export default function Tenants() {
@@ -56,10 +58,11 @@ export default function Tenants() {
   return (
     <section className="properties-page">
       <SEO title="Tenants · AlphaOne" />
-      <div className="properties-header">
-        <h2>Tenants</h2>
-        <Link to="/owner/tenants/add" className="btn btn-primary btn-sm">+ Add Tenant</Link>
-      </div>
+      <PageHeader
+        crumbs={[{ label: "Tenants" }]}
+        title="Tenants"
+        actions={<Link to="/owner/tenants/add" className="btn btn-primary btn-sm">+ Add Tenant</Link>}
+      />
 
       {/* Status filter + search */}
       <div className="filter-search-row">

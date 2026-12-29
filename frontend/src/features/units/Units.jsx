@@ -1,10 +1,12 @@
-//frontend\src\features\units\Units.jsx
+// frontend/src/features/units/Units.jsx
+// Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 import { useEffect, useMemo, useState } from "react";
 import { getUnits } from "../../api/units";
 import { useProperty } from "../../context/PropertyContext";
 import { Link, useLocation } from "react-router-dom";
 import SearchBar from "../../components/ui/SearchBar";
 import SEO from "../../components/SEO";
+import PageHeader from "../../components/PageHeader";
 import Pagination from "../../components/Pagination";
 
 export default function Units() {
@@ -75,12 +77,16 @@ export default function Units() {
   return (
     <section className="properties-page">
       <SEO title="Units · AlphaOne" />
-      <div className="properties-header">
-        <h2>Units {activeProperty ? `— ${activeProperty.name}` : ""}</h2>
-        <Link to="/owner/units/add" className="btn btn-primary btn-sm">
-          + Add Unit
-        </Link>
-      </div>
+      <PageHeader
+        crumbs={[{ label: "Units" }]}
+        title="Units"
+        subtitle={activeProperty ? activeProperty.name : undefined}
+        actions={
+          <Link to="/owner/units/add" className="btn btn-primary btn-sm">
+            + Add Unit
+          </Link>
+        }
+      />
 
       {units.length === 0 ? (
         <div className="empty-state">

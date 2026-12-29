@@ -1,10 +1,12 @@
-/*frontend\src\features\properties\properties.jsx*/
+// frontend/src/features/properties/Properties.jsx
+// Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 
 import { useEffect, useMemo, useState } from "react";
 import { getProperties } from "../../api/properties";
 import { Link } from "react-router-dom";
 import SearchBar from "../../components/ui/SearchBar";
 import SEO from "../../components/SEO";
+import PageHeader from "../../components/PageHeader";
 import Pagination from "../../components/Pagination";
 
 export default function Properties() {
@@ -52,12 +54,15 @@ export default function Properties() {
   return (
     <section className="properties-page">
       <SEO title="Properties · AlphaOne" />
-      <div className="properties-header">
-        <h2>Properties</h2>
-        <Link to="/owner/properties/new" className="btn btn-primary btn-sm">
-          + Add Property
-        </Link>
-      </div>
+      <PageHeader
+        crumbs={[{ label: "Properties" }]}
+        title="Properties"
+        actions={
+          <Link to="/owner/properties/new" className="btn btn-primary btn-sm">
+            + Add Property
+          </Link>
+        }
+      />
 
       {properties.length === 0 ? (
         <div className="empty-state">

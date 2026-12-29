@@ -1,7 +1,8 @@
-//frontend\src\features\payments\Payments.jsx
+// frontend/src/features/payments/Payments.jsx
 //
 // Dec 2026: Finance can record payments too (same as landlords). The
 // "Record Payment" button now points at the right page for each role.
+// Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 import { useEffect, useState } from "react";
 import { getPayments } from "../../api/payments";
 import { useProperty } from "../../context/PropertyContext";
@@ -11,6 +12,7 @@ import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
 import EditPaymentModal from "./EditPaymentModal";
 import SEO from "../../components/SEO";
+import PageHeader from "../../components/PageHeader";
 import { FiEdit2 } from "react-icons/fi";
 import SearchBar from "../../components/ui/SearchBar";
 
@@ -100,14 +102,17 @@ export default function Payments() {
   return (
     <section className="properties-page">
       <SEO title="Payment History · AlphaOne" />
-      <div className="properties-header">
-        <h2>Payment History</h2>
-        {canRecord && (
-          <Link to={recordPath} className="btn btn-primary btn-sm">
-            + Record Payment
-          </Link>
-        )}
-      </div>
+      <PageHeader
+        crumbs={[{ label: "Payment History" }]}
+        title="Payment History"
+        actions={
+          canRecord ? (
+            <Link to={recordPath} className="btn btn-primary btn-sm">
+              + Record Payment
+            </Link>
+          ) : undefined
+        }
+      />
 
       {error && <div className="error-text">{error}</div>}
       {success && <div className="success-banner">{success}</div>}
