@@ -20,6 +20,8 @@
 //     charge in the organization and filtering in the browser.
 //   - One row per tenant: their charges are added up into a single total,
 //     biggest debt first, with how many unpaid charges and since when.
+//   - Item 12: the panel and the Outstanding KPI cover every charge type
+//     (rent, water, garbage, electricity, service charge) except deposits.
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -42,7 +44,7 @@ const RECENT_PAYMENTS_LIMIT = 6;
 const ARREARS_ROWS = 6;
 const ARREARS_FETCH = 200;
 
-// Group outstanding rent charges into one row per tenant. The charge list
+// Group outstanding charges into one row per tenant. The charge list
 // comes newest first, so the first charge seen gives the tenant's current
 // unit (after a transfer, that's the new unit).
 function groupArrearsByTenant(charges) {
@@ -204,7 +206,7 @@ export default function DashboardContent({ roleLabel }) {
               <div className="kpi-sub">
                 {summary.unpaid_charges ?? summary.overdue_charges} unpaid
                 {summary.overdue_charges > 0
-                  ? ` · ${summary.overdue_charges} overdue rent`
+                  ? ` · ${summary.overdue_charges} overdue`
                   : ""}
               </div>
             </div>
@@ -254,7 +256,7 @@ export default function DashboardContent({ roleLabel }) {
                 </Link>
               </div>
               {arrearsPreview.length === 0 ? (
-                <div className="text-muted text-sm">No outstanding rent.</div>
+                <div className="text-muted text-sm">Nothing outstanding.</div>
               ) : (
                 <>
                   {/* Desktop table */}

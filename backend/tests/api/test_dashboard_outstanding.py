@@ -4,6 +4,10 @@ Outstanding must equal the sum of remaining balances (amount - amount_paid)
 across every unpaid charge — pending, partial, overdue and other unpaid
 statuses — excluding fully paid / cancelled / void charges, across every
 selected property scope.
+
+Item 12 (Dec 2026): every charge type counts (rent, water, garbage,
+electricity, service charge) EXCEPT deposits, for the outstanding balance,
+the unpaid count and the overdue count.
 """
 import uuid
 from datetime import date
@@ -23,14 +27,14 @@ from app.models.organization_member import OrganizationMember
 from app.core.roles import LANDLORD
 
 
-def _make_charge(db, org_id, lease_id, amount, amount_paid, status):
+def _make_charge(db, org_id, lease_id, amount, amount_paid, status, charge_type="rent"):
     c = Charge(
         id=str(uuid.uuid4()),
         organization_id=org_id,
         lease_id=lease_id,
         amount=amount,
         amount_paid=amount_paid,
-        charge_type="rent",
+        charge_type=charge_type,
         due_date=date(2026, 12, 1),
         billing_month=date(2026, 12, 1),
         status=status,
@@ -69,7 +73,7 @@ def _setup(db: Session):
 def test_outstanding_includes_pending_and_partial_charges(db: Session):
     org_id, prop_id, lease_id = _setup(db)
 
-    # Pending base deposit 12,000 / paid 0
+    # Pending rent 12,000 / paid 0
     _make_charge(db, org_id, lease_id, 12000, 0, "pending")
     # Overdue rent 12,000 / 0
     _make_charge(db, org_id, lease_id, 12000, 0, "overdue")
@@ -109,15 +113,31 @@ def test_outstanding_matches_reported_full_dataset(db: Session):
     db.flush()
 
     summary = get_owner_summary(db, org_id)
-    # Remaining balances: 12000 + 0 + 0 + 12000 + 100 + 100 + 100 + 12000 + 120 + 10000
-    assert summary["outstanding_balance"] == 46420.0
-    # 10 charges, 2 fully paid => 8 unpaid.
-    assert summary["unpaid_charges"] == 8
-    # overdue_charges is rent-only (3 rent rows overdue) — separate from
-    # the all-type unpaid count above.
-    assert summary["overdue_charges"] == 3
-    # overdue_charges is a rent-only count; the overdue balance subset
-    # (rent-only) is 12000 + 12000 + 10000 = 34000.
+    # Item 12: deposits excluded. Remaining non-deposit balances:
+    # 12000 + 100 + 100 + 100 + 12000 + 120 + 10000 = 34420
+    assert summary["outstanding_balance"] == 34420.0
+    # 7 non-deposit charges, all unpaid.
+    assert summary["unpaid_charges"] == 7
+    # Overdue counts every non-deposit type: 3 rent + service + electricity
+    # + 2 garbage = 7 (the unpaid deposit is left out).
+    assert summary["overdue_charges"] == 7
+
+
+def test_water_charge_in_outstanding_balance(db: Session):
+    """Item 12: an unpaid water charge shows in the Outstanding KPI; the
+    unpaid deposit does not."""
+    org_id, prop_id, lease_id = _setup(db)
+    _make_charge(db, org_id, lease_id, 25000, 25000, "paid", "rent")
+    _make_charge(db, org_id, lease_id, 1500, 0, "pending", "water")
+    _make_charge(db, org_id, lease_id, 800, 300, "partial", "water")
+    _make_charge(db, org_id, lease_id, 10000, 0, "pending", "deposit")
+    db.flush()
+
+    summary = get_owner_summary(db, org_id)
+    assert summary["outstanding_balance"] == 2000.0  # 1500 + 500
+    assert summary["unpaid_charges"] == 2
+    # Same figure when the property is selected.
+    assert get_owner_summary(db, org_id, prop_id)["outstanding_balance"] == 2000.0
 
 
 def test_outstanding_scopes_to_property(db: Session):

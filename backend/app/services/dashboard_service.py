@@ -46,6 +46,12 @@ returns collected_this_month + monthly_rent_history. The history now treats an
 empty lease scope as zero (previously a selected property with no leases fell
 back to org-wide history).
 
+Dec 2026 Item 12 (outstanding includes every charge type): outstanding,
+unpaid and overdue figures count EVERY charge type except deposits — rent,
+water, garbage, electricity, service charge. Deposits are reported on their
+own (deposits_expected / deposits_collected) and never count as arrears.
+_NOT_DEPOSIT keeps charges with no type (old rent rows) in.
+
 Tenant rows (charges / payments) carry property_id + property_name + unit_name
 + lease_id so the tenant portal can group / filter by property (multi-lease
 tenants rent across more than one property).
@@ -66,6 +72,12 @@ from app.models.payment import Payment
 from app.models.lease_inspection import LeaseInspection
 from app.models.inspection_item import InspectionItem
 from app.services.finance_scope import lease_ids_for_properties
+
+
+def _not_deposit():
+    """Every charge type except deposits. A NULL charge_type is an old rent
+    row, so it must count — a plain `!= "deposit"` would drop it in SQL."""
+    return or_(Charge.charge_type.is_(None), Charge.charge_type != "deposit")
 
 
 # ---------------------------------------------------------------------
@@ -429,18 +441,20 @@ def get_finance_summary(db: Session, org_id: str, property_ids=None, months: int
         db.query(func.coalesce(func.sum(Payment.amount), 0))
         .filter(Payment.organization_id == org_id, Payment.payment_type == "rent")
     )
-    # Charged = RENT charges only.
+    # Charged = every charge type except deposits (Item 12).
     charged_q = (
         db.query(func.coalesce(func.sum(Charge.amount), 0))
-        .filter(Charge.organization_id == org_id, Charge.charge_type == "rent")
+        .filter(Charge.organization_id == org_id, _not_deposit())
     )
-    # Overdue (Option A): past due AND still owing a balance — RENT charges only.
+    # Overdue (Option A): past due AND still owing a balance — every charge
+    # type except deposits (Item 12).
     overdue_q = (
         db.query(func.count(Charge.id))
         .filter(
             Charge.organization_id == org_id,
             Charge.due_date < today,
             Charge.amount_paid < Charge.amount,
+            _not_deposit(),
         )
     )
     # Deposits EXPECTED = obligation across all active leases. Once a lease is
@@ -481,9 +495,9 @@ def get_finance_summary(db: Session, org_id: str, property_ids=None, months: int
     deposits_expected = float(deposits_expected_q.scalar())
     deposits_collected = float(deposits_collected_q.scalar())
 
-    # Outstanding = sum of remaining balances across EVERY unpaid charge
-    # (rent + deposits + service/electricity/garbage). Fully paid and
-    # cancelled/void charges are excluded. Scope mirrors the rest of the
+    # Outstanding = sum of remaining balances across every unpaid charge
+    # except deposits (rent + water + service/electricity/garbage). Fully
+    # paid and cancelled/void charges are excluded. Scope mirrors the rest of the
     # summary (org-wide or the selected property's leases).
     outstanding_q = (
         db.query(
@@ -500,6 +514,7 @@ def get_finance_summary(db: Session, org_id: str, property_ids=None, months: int
         .filter(
             Charge.organization_id == org_id,
             Charge.status.notin_(["paid", "cancelled", "void", "voided"]),
+            _not_deposit(),
         )
     )
     if property_ids is not None:
@@ -511,6 +526,7 @@ def get_finance_summary(db: Session, org_id: str, property_ids=None, months: int
             Charge.organization_id == org_id,
             Charge.amount_paid < Charge.amount,
             Charge.status.notin_(["paid", "cancelled", "void", "voided"]),
+            _not_deposit(),
         )
         .scalar()
         or 0
@@ -523,6 +539,7 @@ def get_finance_summary(db: Session, org_id: str, property_ids=None, months: int
                 Lease.id.in_(lease_ids),
                 Charge.amount_paid < Charge.amount,
                 Charge.status.notin_(["paid", "cancelled", "void", "voided"]),
+                _not_deposit(),
             )
             .scalar()
             or 0

@@ -1,4 +1,4 @@
-#backend\app\api\routes\charges.py
+# backend/app/api/routes/charges.py
 #
 # Dec 2026 — role scoping (services/access_scope.py):
 #   - list / get: landlord sees the whole org; finance and property managers
@@ -7,6 +7,10 @@
 #   - edit (Bundle 1): landlord or finance; finance only within their scope.
 #   - generate-monthly: landlord bills every active lease; finance only the
 #     leases in their assigned properties; other roles 403.
+#
+# Dec 2026 Item 12: status=outstanding returns every charge type that still
+# owes a balance (rent, water, garbage, electricity, service charge) except
+# deposits.
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
@@ -323,11 +327,12 @@ def list_charges(
         # charges, so late money never hides behind a "partial" status.
         query = query.filter(Charge.due_date < today, Charge.amount_paid < Charge.amount)
     elif status == "outstanding":
-        # Group E: outstanding RENT only — any rent charge (type rent or a
-        # historical NULL) that still owes a balance, regardless of due date.
-        # Deposits and unrelated charge types are excluded.
+        # Item 12: every charge that still owes a balance, regardless of due
+        # date — rent, water, garbage, electricity, service charge — except
+        # deposits. A NULL type is an old rent row, so it's kept.
         query = query.filter(
             Charge.amount_paid < Charge.amount,
+            or_(Charge.charge_type.is_(None), Charge.charge_type != "deposit"),
         )
     elif status == "pending":
         # "pending" = still unpaid and not yet past its due date. Charges whose

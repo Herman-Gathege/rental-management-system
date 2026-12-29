@@ -2,7 +2,8 @@
 
 Covers:
   - GET /charges/  full-dataset `search` (tenant/property/unit/type/status)
-  - GET /charges/  `status=outstanding` (rent-only, balance > 0; deposits excluded)
+  - GET /charges/  `status=outstanding` (every charge type with a balance,
+    deposits excluded — Item 12)
   - GET /payments/ full-dataset `search` (tenant/reference/method)
   - GET /reports/rent-roll `search` + `limit`/`offset` pagination envelope
 
@@ -111,18 +112,33 @@ def test_charges_search_matches_full_dataset(db, org, landlord_user, landlord_me
     assert no_match["items"] == []
 
 
-def test_charges_outstanding_is_rent_only(db, org, landlord_user, landlord_membership, property, unit, tenant_record):
+def test_charges_outstanding_includes_utilities_not_deposits(db, org, landlord_user, landlord_membership, property, unit, tenant_record):
+    """Item 12: outstanding lists rent AND utility charges that still owe a
+    balance; the unpaid deposit stays out."""
     landlord_membership.role.name = "LANDLORD"  # app compares uppercase role constants
-    _build(db, org, landlord_user, property, unit, tenant_record)
+    lease, _rent, _deposit, _payment = _build(db, org, landlord_user, property, unit, tenant_record)
+    water = Charge(
+        id=str(uuid.uuid4()),
+        organization_id=org.id,
+        lease_id=lease.id,
+        amount=1500,
+        amount_paid=0,
+        charge_type="water",
+        due_date=date(2026, 1, 5),
+        billing_month=date(2026, 1, 1),
+        status="pending",
+    )
+    db.add(water)
+    db.flush()
 
     res = list_charges(
         status="outstanding", lease_id=None, property_id=None, search=None,
         limit=25, offset=0, current_user=landlord_user, db=db,
     )
-    assert res["total"] == 1
-    item = res["items"][0]
-    assert item["charge_type"] == "rent"
-    assert item["balance"] > 0
+    assert res["total"] == 2
+    types = sorted(i["charge_type"] for i in res["items"])
+    assert types == ["rent", "water"]
+    assert all(i["balance"] > 0 for i in res["items"])
 
 
 def test_payments_search_matches_full_dataset(db, org, landlord_user, landlord_membership, property, unit, tenant_record):
