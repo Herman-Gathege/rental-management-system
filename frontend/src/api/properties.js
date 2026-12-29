@@ -1,4 +1,4 @@
-//frontend\src\api\properties.js
+// frontend/src/api/properties.js
 
 import API from "./client";
 
@@ -29,6 +29,13 @@ export const getProperty = async (propertyId) => {
                      offers_electricity_deposit, offers_service_charge_deposit } */
 export const updateProperty = async (propertyId, payload) => {
   const { data } = await API.put(`/properties/${propertyId}`, payload);
+  return data;
+};
+
+/* DELETE a property (landlord only, Item 7). The server refuses a property
+   that still has units. */
+export const deleteProperty = async (propertyId) => {
+  const { data } = await API.delete(`/properties/${propertyId}`);
   return data;
 };
 

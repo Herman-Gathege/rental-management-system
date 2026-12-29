@@ -1,11 +1,17 @@
-#backend\app\api\routes\units.py
+# backend/app/api/routes/units.py
 #
 # Dec 2026 — role scoping (services/access_scope.py):
 #   - list / get: landlord sees every unit in the org; finance and property
 #     managers only units in their assigned properties; tenants none (their
 #     own unit comes through the tenant dashboard endpoints).
 #   - create / update / delete: landlord only.
+#
+# Dec 2026 (Item 7): delete now refuses a unit with ANY lease history (not
+# only an active lease) — deleting it would take its leases, charges and
+# payments with it, or fail with a server error. Other links (tickets,
+# expenses) give a clear 400 instead of a 500.
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 import uuid
 
@@ -123,7 +129,21 @@ def delete_unit(unit_id: str, current_user: User = Depends(get_current_user), db
     active_lease = db.query(Lease).filter(Lease.unit_id == unit_id, Lease.status == "active").first()
     if active_lease:
         raise HTTPException(status_code=400, detail="Cannot delete unit with an active lease")
-    log_action(db, membership.organization_id, current_user.id, "delete", "unit", unit.id, f"Deleted unit: {unit.name}")
+    if db.query(Lease).filter(Lease.unit_id == unit_id).first():
+        raise HTTPException(
+            status_code=400,
+            detail="This unit has lease history (past tenants and their payments), so it can't be deleted.",
+        )
+    name = unit.name
+    log_action(db, membership.organization_id, current_user.id, "delete", "unit", unit.id, f"Deleted unit: {name}")
     db.delete(unit)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unit {name} is still linked to other records (such as tickets or expenses), so it can't be deleted.",
+        )
     db.commit()
     return {"message": "Unit deleted"}

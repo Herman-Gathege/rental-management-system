@@ -1,11 +1,15 @@
 // frontend/src/features/properties/PropertyDetail.jsx
 // Dec 2026 (Item A): breadcrumb + title via <PageHeader>; the crumb back to
 // the list replaces the old back link.
+// Dec 2026 (Item 7): "Delete property" (landlord only). The server refuses a
+// property that still has units and says why.
 
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 import {
   getProperty,
+  deleteProperty,
   assignManager,
   removeManager,
   assignFinance,
@@ -17,6 +21,10 @@ import PageHeader from "../../components/PageHeader";
 
 export default function PropertyDetail() {
   const { propertyId } = useParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const isLandlord = user?.role === "LANDLORD";
+  const [deleting, setDeleting] = useState(false);
 
   const [property, setProperty] = useState(null);
   const [orgMembers, setOrgMembers] = useState([]);
@@ -118,6 +126,19 @@ export default function PropertyDetail() {
     }
   };
 
+  const handleDeleteProperty = async () => {
+    if (!window.confirm(`Delete ${property.name}? This cannot be undone.`)) return;
+    setError("");
+    setDeleting(true);
+    try {
+      await deleteProperty(propertyId);
+      navigate("/owner/properties");
+    } catch (err) {
+      setError(err.response?.data?.detail || "Failed to delete property");
+      setDeleting(false);
+    }
+  };
+
   if (loading) return <p>Loading...</p>;
   if (error && !property) return <p className="error-text">{error}</p>;
 
@@ -126,6 +147,17 @@ export default function PropertyDetail() {
       <PageHeader
         crumbs={[{ label: "Properties", to: "/owner/properties" }, { label: property.name }]}
         title={property.name}
+        actions={
+          isLandlord ? (
+            <button
+              className="btn btn-danger btn-sm"
+              onClick={handleDeleteProperty}
+              disabled={deleting}
+            >
+              {deleting ? "Deleting…" : "Delete property"}
+            </button>
+          ) : undefined
+        }
       />
 
       {success && <div className="success-banner">{success}</div>}

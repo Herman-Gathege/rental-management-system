@@ -13,10 +13,13 @@
 //
 // Dec 2026 (Item A): breadcrumb + title via <PageHeader>; the crumb back to
 // the list replaces the old back link.
+// Dec 2026 (Item 7): "Delete" (landlord only). The server refuses a unit
+// with lease history and says why.
 
 import { useEffect, useState } from "react";
-import { useParams, useLocation, Link } from "react-router-dom";
-import { getUnit } from "../../api/units";
+import { useParams, useLocation, useNavigate, Link } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
+import { getUnit, deleteUnit } from "../../api/units";
 import { getLeases } from "../../api/leases";
 import PageHeader from "../../components/PageHeader";
 
@@ -33,7 +36,12 @@ const STATUS_LABEL = {
 export default function UnitDetail() {
   const { unitId } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const isLandlord = user?.role === "LANDLORD";
   const passed = location.state?.unit || null;
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const [unit, setUnit] = useState(passed);
   const [loading, setLoading] = useState(!passed);
@@ -82,6 +90,19 @@ export default function UnitDetail() {
     };
   }, [unitId]);
 
+  const handleDelete = async () => {
+    if (!window.confirm(`Delete unit ${unit.name}? This cannot be undone.`)) return;
+    setDeleteError("");
+    setDeleting(true);
+    try {
+      await deleteUnit(unitId);
+      navigate("/owner/units");
+    } catch (err) {
+      setDeleteError(err.response?.data?.detail || "Failed to delete unit");
+      setDeleting(false);
+    }
+  };
+
   if (loading) return <p>Loading unit...</p>;
   if (error) return <p className="error-text">{error}</p>;
   if (!unit) return <p className="text-muted">Unit not found.</p>;
@@ -98,11 +119,20 @@ export default function UnitDetail() {
         title={`Unit ${unit.name}`}
         subtitle={unit.property_name || undefined}
         actions={
-          <Link to={`/owner/units/${unitId}/edit`} className="btn btn-primary btn-sm">
-            Edit
-          </Link>
+          <div className="flex gap-sm">
+            <Link to={`/owner/units/${unitId}/edit`} className="btn btn-primary btn-sm">
+              Edit
+            </Link>
+            {isLandlord && (
+              <button className="btn btn-danger btn-sm" onClick={handleDelete} disabled={deleting}>
+                {deleting ? "Deleting…" : "Delete"}
+              </button>
+            )}
+          </div>
         }
       />
+
+      {deleteError && <div className="error-text">{deleteError}</div>}
 
       <div className="card">
         <div className="property-info-grid">

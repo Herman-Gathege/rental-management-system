@@ -1,11 +1,15 @@
 // frontend/src/features/tenants/EditTenant.jsx
 // Dec 2026 (Item A): breadcrumb + title via <PageHeader>. This page is the
 // tenant detail page (the Tenants list "View" button opens it).
+// Dec 2026 (Item 7): "Delete tenant" (landlord only). The server refuses a
+// tenant with lease history and says why.
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 import {
   getTenant,
   updateTenant,
+  deleteTenant,
   uploadTenantDocument,
   getTenantDocuments,
   deleteTenantDocument,
@@ -24,6 +28,9 @@ const SINGLETON_TYPES = new Set([
 export default function EditTenant() {
   const { tenantId } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isLandlord = user?.role === "LANDLORD";
+  const [deleting, setDeleting] = useState(false);
 
   const [form, setForm] = useState(null);
   // Name as loaded, for the breadcrumb — so it doesn't change while typing.
@@ -135,6 +142,19 @@ export default function EditTenant() {
     }
   };
 
+  const handleDeleteTenant = async () => {
+    if (!window.confirm(`Delete ${tenantName || "this tenant"}? This cannot be undone.`)) return;
+    setError("");
+    setDeleting(true);
+    try {
+      await deleteTenant(tenantId);
+      navigate("/owner/tenants");
+    } catch (err) {
+      setError(err.response?.data?.detail || "Failed to delete tenant");
+      setDeleting(false);
+    }
+  };
+
   if (loading) return <p>Loading...</p>;
   if (!form) return <p>Tenant not found</p>;
 
@@ -147,6 +167,17 @@ export default function EditTenant() {
       <PageHeader
         crumbs={[{ label: "Tenants", to: "/owner/tenants" }, { label: tenantName || "Tenant" }]}
         title="Edit Tenant"
+        actions={
+          isLandlord ? (
+            <button
+              className="btn btn-danger btn-sm"
+              onClick={handleDeleteTenant}
+              disabled={deleting}
+            >
+              {deleting ? "Deleting…" : "Delete tenant"}
+            </button>
+          ) : undefined
+        }
       />
 
       {error && <div className="error-text">{error}</div>}

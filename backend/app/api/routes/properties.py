@@ -1,11 +1,19 @@
-#backend\app\api\routes\properties.py
+# backend/app/api/routes/properties.py
 #
 # Bundle 3 (Dec 2026): each property carries four switches for the optional
 # deposits its leases may charge (water, garbage, electricity, service
 # charge). All off by default; the landlord turns them on with PUT
 # /properties/{id}. Every property response includes them.
+#
+# Dec 2026 (Item 7): DELETE /properties/{id}, landlord only. A property that
+# still has units is refused with a clear message ("delete its units first")
+# rather than cascading — units carry leases, charges and payments, and
+# money history must never disappear as a side effect. Manager / finance
+# assignments are removed with the property. Anything else still linked
+# (e.g. expenses) is refused with a 400 instead of a server error.
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 import uuid
 from pydantic import BaseModel
@@ -18,6 +26,7 @@ from app.models.organization_member import OrganizationMember
 from app.models.property import Property
 from app.models.property_manager import PropertyManager
 from app.models.property_finance_manager import PropertyFinanceManager
+from app.models.unit import Unit
 from app.schemas.organization import PropertyCreate, PropertyOut, AssignManagerRequest
 from app.core.roles import LANDLORD, PROPERTY_MANAGER, FINANCE
 from app.services.audit_service import log_action
@@ -152,6 +161,43 @@ def update_property(property_id: str, payload: PropertyUpdate, current_user: Use
     db.commit()
     db.refresh(prop)
     return property_dict(prop)
+
+
+@router.delete("/{property_id}")
+def delete_property(property_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    membership = get_user_org_membership(current_user, db)
+    if not membership.role or membership.role.name != LANDLORD:
+        raise HTTPException(status_code=403, detail="Only landlords can delete properties")
+    prop = db.query(Property).filter(Property.id == property_id, Property.organization_id == membership.organization_id).first()
+    if not prop:
+        raise HTTPException(status_code=404, detail="Property not found")
+
+    unit_count = db.query(Unit).filter(Unit.property_id == property_id).count()
+    if unit_count:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"{prop.name} still has {unit_count} unit{'s' if unit_count != 1 else ''}. "
+                "Delete its units first, then delete the property."
+            ),
+        )
+
+    name = prop.name
+    # Assignments are just links — they go with the property.
+    db.query(PropertyManager).filter(PropertyManager.property_id == property_id).delete(synchronize_session=False)
+    db.query(PropertyFinanceManager).filter(PropertyFinanceManager.property_id == property_id).delete(synchronize_session=False)
+    log_action(db, membership.organization_id, current_user.id, "delete", "property", prop.id, f"Deleted property: {name}")
+    db.delete(prop)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail=f"{name} is still linked to other records (such as expenses), so it can't be deleted.",
+        )
+    db.commit()
+    return {"message": f"Property {name} deleted"}
 
 
 @router.post("/{property_id}/assign-manager")

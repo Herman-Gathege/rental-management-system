@@ -1,4 +1,4 @@
-#backend\app\api\routes\tenants.py
+# backend/app/api/routes/tenants.py
 #
 # Dec 2026 — role scoping (services/access_scope.py):
 #   - list / get / documents: landlord sees the whole org; finance and
@@ -7,9 +7,14 @@
 #     unchanged).
 #   - create: landlord or property manager. Update and documents: landlord,
 #     or a property manager for tenants in their scope. Delete: landlord only.
+#
+# Dec 2026 (Item 7): delete now refuses a tenant with ANY lease history (not
+# only an active lease) — their leases, charges and payments are money
+# history. Other links give a clear 400 instead of a 500.
 import re
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Form
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 import uuid
 
@@ -663,6 +668,13 @@ def delete_tenant(
     )
     if active_lease:
         raise HTTPException(status_code=400, detail="Cannot delete tenant with an active lease")
+    if db.query(Lease).filter(Lease.tenant_id == tenant_id).first():
+        raise HTTPException(
+            status_code=400,
+            detail="This tenant has lease history (past leases and payments), so they can't be deleted.",
+        )
+
+    name = tenant.full_name
 
     # Audit log
     log_action(
@@ -672,10 +684,18 @@ def delete_tenant(
         action="delete",
         entity_type="tenant",
         entity_id=tenant.id,
-        description=f"Deleted tenant: {tenant.full_name}",
+        description=f"Deleted tenant: {name}",
     )
 
     db.delete(tenant)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail=f"{name} is still linked to other records (such as payments or tickets), so they can't be deleted.",
+        )
     db.commit()
 
     return {"message": "Tenant deleted"}
