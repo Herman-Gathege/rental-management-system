@@ -10,6 +10,9 @@
 // • Property Profitability
 //
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
+// Dec 2026 (Batch B, Item 1): Export (Excel / PDF) of the report on screen,
+// with the current filters. The rent roll export fetches every matching row,
+// not just the page shown.
 
 import { useEffect, useState } from "react";
 
@@ -32,8 +35,47 @@ import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
+import ExportMenu from "../../components/ExportMenu";
 
 const RENT_ROLL_PER_PAGE = 25;
+
+// Export columns per report — same data as the tables on screen.
+const EXPORT_COLUMNS = {
+  "rent-roll": [
+    { label: "Tenant", value: (r) => r.tenant_name },
+    { label: "Property", value: (r) => r.property_name },
+    { label: "Unit", value: (r) => r.unit_name },
+    { label: "Monthly Rent (KES)", value: (r) => Number(r.monthly_rent || 0) },
+    { label: "Deposit Held (KES)", value: (r) => Number(r.deposit_held || 0) },
+    { label: "Deposit Owed (KES)", value: (r) => Number(r.deposit_owed || 0) },
+    { label: "Outstanding Rent (KES)", value: (r) => Number(r.balance || 0) },
+    { label: "Other Outstanding (KES)", value: (r) => Number(r.other_outstanding || 0) },
+    { label: "Total Outstanding (KES)", value: (r) => Number(r.total_outstanding ?? r.balance ?? 0) },
+    { label: "Status", value: (r) => r.status },
+    { label: "Lease Period", value: (r) => r.lease_period || "" },
+  ],
+  collection: [
+    { label: "Property", value: (r) => r.property_name },
+    { label: "Expected Rent (KES)", value: (r) => Number(r.expected_rent || 0) },
+    { label: "Collected (KES)", value: (r) => Number(r.collected || 0) },
+    { label: "Outstanding (KES)", value: (r) => Number(r.outstanding || 0) },
+    { label: "Collection Rate %", value: (r) => Number(r.collection_rate || 0) },
+  ],
+  vendor: [
+    { label: "Vendor", value: (r) => r.vendor_name },
+    { label: "Invoices", value: (r) => Number(r.invoices || 0) },
+    { label: "Total Billed (KES)", value: (r) => Number(r.total_billed || 0) },
+    { label: "Total Paid (KES)", value: (r) => Number(r.total_paid || 0) },
+    { label: "Outstanding (KES)", value: (r) => Number(r.outstanding || 0) },
+    { label: "Average Cost (KES)", value: (r) => Number(r.average_cost || 0) },
+  ],
+  profit: [
+    { label: "Property", value: (r) => r.property_name },
+    { label: "Income (KES)", value: (r) => Number(r.income || 0) },
+    { label: "Expenses (KES)", value: (r) => Number(r.expenses || 0) },
+    { label: "Profit / NOI (KES)", value: (r) => Number(r.profit || 0) },
+  ],
+};
 
 const REPORTS = [
   {
@@ -201,6 +243,17 @@ export default function Reports() {
         crumbs={[{ label: "Reports" }]}
         title="Reports"
         actions={
+          <div className="flex gap-sm">
+          <ExportMenu
+            columns={EXPORT_COLUMNS[active]}
+            // Rent roll is paginated: without a limit the server returns
+            // every row matching the filters. Other reports are already full.
+            getRows={active === "rent-roll" ? () => getRentRoll(opts()) : undefined}
+            rows={active === "rent-roll" ? undefined : rows}
+            disabled={loading || (active === "rent-roll" ? total === 0 : rows.length === 0)}
+            filename={`report-${active}`}
+            title={`${current.label} Report`}
+          />
           <button
             className="btn btn-primary"
             onClick={handleDownload}
@@ -214,6 +267,7 @@ export default function Reports() {
               ? "Preparing..."
               : "Download CSV"}
           </button>
+          </div>
         }
       />
 

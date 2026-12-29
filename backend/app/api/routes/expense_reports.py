@@ -1,4 +1,4 @@
-#backend\app\api\routes\expense_reports.py
+# backend/app/api/routes/expense_reports.py
 #
 # Dec 2026 role scoping: every report is already limited to the caller's
 # properties (resolve_scope: landlord all, finance / PM assigned, tenants 403).
@@ -6,9 +6,15 @@
 # profit by property, NOI and their CSVs — are now landlord + finance only.
 # Property managers keep the expense reports (their dashboard uses them),
 # matching the rule that managers never see income.
+#
+# Dec 2026 (Item C follow-up): the rent roll now honours the Reports page's
+# Lease Status filter (active / ended / terminated / transferred). The
+# frontend always sent `status`, but the route ignored it, so the filter did
+# nothing. Applied before search and pagination, and on the CSV too.
 import csv
 import io
 from datetime import date
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -45,6 +51,15 @@ def _require_money_view(membership: OrganizationMember):
     role = membership.role.name if membership.role else None
     if role not in (LANDLORD, FINANCE):
         raise HTTPException(status_code=403, detail="Only a landlord or finance user can view income reports")
+
+
+def _filter_status(rows: list, status: Optional[str]) -> list:
+    """Keep rent-roll rows whose lease status matches (case-insensitive).
+    Rows carry the display status ("Active", "Ended", …)."""
+    if not status or not status.strip():
+        return rows
+    wanted = status.strip().lower()
+    return [r for r in rows if str(r.get("status") or "").lower() == wanted]
 
 
 def _csv_response(rows: list, columns: list, filename: str) -> StreamingResponse:
@@ -178,6 +193,9 @@ def rent_roll(
     offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    # Plain None default (still a query param) so tests calling the route
+    # function directly don't need to pass it.
+    status: Optional[str] = None,
 ):
     membership = get_user_org(current_user, db)
     _require_money_view(membership)
@@ -189,6 +207,7 @@ def rent_roll(
         property_ids=property_ids,
         active_only=active_only,
     )
+    rows = _filter_status(rows, status)
 
     # Full-dataset search (Group D): filter the complete scoped result set by
     # tenant, property, unit, lease period and status before paginating.
@@ -229,6 +248,7 @@ def rent_roll_csv(
     active_only: bool = Query(True),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    status: Optional[str] = None,
 ):
     membership = get_user_org(current_user, db)
     _require_money_view(membership)
@@ -240,6 +260,7 @@ def rent_roll_csv(
         property_ids=property_ids,
         active_only=active_only,
     )
+    rows = _filter_status(rows, status)
 
     columns = [
         ("tenant_name", "Tenant"),

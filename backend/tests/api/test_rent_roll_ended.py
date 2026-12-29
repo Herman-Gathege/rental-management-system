@@ -1,6 +1,6 @@
 # backend/tests/api/test_rent_roll_ended.py
-"""Item C (Dec 2026): the rent roll returns ended leases so the Reports
-"Ended" status filter has rows to show."""
+"""Item C (Dec 2026): the rent roll returns ended leases, and the Reports
+Lease Status filter is applied on the server."""
 import uuid
 from datetime import date
 
@@ -47,3 +47,23 @@ def test_rent_roll_search_finds_ended(db, org, landlord_user, landlord_membershi
     )
     assert res["total"] == 1
     assert res["items"][0]["status"] == "Ended"
+
+
+def test_rent_roll_status_filter(db, org, landlord_user, landlord_membership, property, unit, tenant_record):
+    """The Reports Lease Status filter: only leases with that status."""
+    landlord_membership.role.name = "LANDLORD"
+    _lease(db, org, unit, tenant_record, "ended", date(2025, 1, 1), date(2025, 12, 31))
+    _lease(db, org, unit, tenant_record, "active", date(2026, 1, 1), None)
+
+    def run(status):
+        return rent_roll(
+            property_id=None, active_only=True, search=None,
+            limit=25, offset=0, current_user=landlord_user, db=db, status=status,
+        )
+
+    assert run(None)["total"] == 2
+    ended = run("ended")
+    assert ended["total"] == 1
+    assert ended["items"][0]["status"] == "Ended"
+    assert run("active")["total"] == 1
+    assert run("terminated")["total"] == 0

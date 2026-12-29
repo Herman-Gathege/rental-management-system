@@ -1,3 +1,8 @@
+// frontend/src/features/reports/RentRollTable.jsx
+//
+// Dec 2026: the date under the status badge shows the lease period. It read
+// row.start_date, which the rent roll doesn't send (it sends lease_start /
+// lease_period), so it always showed "-".
 import React from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -243,7 +248,7 @@ export default function RentRollTable({ rows }) {
                   fontSize: ".8rem",
                 }}
               >
-                {row.start_date || "-"}
+                {row.lease_period || row.lease_start || "-"}
               </div>
             </td>
           </tr>
