@@ -1,3 +1,7 @@
+// frontend/src/features/reports/ReportFilters.jsx
+//
+// Dec 2026 (Item C): Lease Status adds "Ended" for leases that ran to their
+// end date (the rent roll now returns them).
 import React from "react";
 import SearchBar from "../../components/ui/SearchBar";
 
@@ -69,6 +73,7 @@ export default function ReportFilters({
           >
             <option value="">All</option>
             <option value="active">Active</option>
+            <option value="ended">Ended</option>
             <option value="terminated">Terminated</option>
           </select>
         </div>

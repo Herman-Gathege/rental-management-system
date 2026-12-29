@@ -1,4 +1,7 @@
-//frontend\src\features\tenants\Tenants.jsx
+// frontend/src/features/tenants/Tenants.jsx
+//
+// Dec 2026 (Item B): status filter — All / Current / Previous. "Current" =
+// the tenant has an active lease (has_active_lease from the API).
 import { useEffect, useMemo, useState } from "react";
 import { getTenants } from "../../api/tenants";
 import { Link } from "react-router-dom";
@@ -9,6 +12,7 @@ import Pagination from "../../components/Pagination";
 export default function Tenants() {
   const [tenants, setTenants] = useState([]);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
   const PER_PAGE = 25;
   const [loading, setLoading] = useState(true);
@@ -32,17 +36,19 @@ export default function Tenants() {
 
   useEffect(() => {
     setPage(1);
-  }, [search]);
+  }, [search, statusFilter]);
 
   const filtered = useMemo(() => {
-    if (!search) return tenants;
     const q = search.toLowerCase();
-    return tenants.filter((t) =>
-      [t.full_name, t.phone, t.email, t.id_number, t.alternative_phone].some(
+    return tenants.filter((t) => {
+      if (statusFilter === "current" && !t.has_active_lease) return false;
+      if (statusFilter === "previous" && t.has_active_lease) return false;
+      if (!q) return true;
+      return [t.full_name, t.phone, t.email, t.id_number, t.alternative_phone].some(
         (v) => v != null && String(v).toLowerCase().includes(q)
-      )
-    );
-  }, [tenants, search]);
+      );
+    });
+  }, [tenants, search, statusFilter]);
 
   const totalPages = Math.ceil(filtered.length / PER_PAGE);
   const paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
@@ -55,8 +61,18 @@ export default function Tenants() {
         <Link to="/owner/tenants/add" className="btn btn-primary btn-sm">+ Add Tenant</Link>
       </div>
 
-      {/* Search */}
+      {/* Status filter + search */}
       <div className="filter-search-row">
+        <select
+          className="input filter-dropdown"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          aria-label="Filter tenants by status"
+        >
+          <option value="">All tenants</option>
+          <option value="current">Current</option>
+          <option value="previous">Previous</option>
+        </select>
         <SearchBar
           placeholder="Search name, phone, email, ID…"
           value={search}
@@ -75,7 +91,7 @@ export default function Tenants() {
           <Link to="/owner/tenants/add" className="btn btn-primary">Add First Tenant</Link>
         </div>
       ) : filtered.length === 0 ? (
-        <p className="text-muted">No tenants match your search.</p>
+        <p className="text-muted">No tenants match your filters.</p>
       ) : (
         <>
           {/* Desktop Table */}

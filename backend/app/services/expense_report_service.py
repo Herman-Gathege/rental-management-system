@@ -1,4 +1,4 @@
-#backend\app\services\expense_report_service.py
+# backend/app/services/expense_report_service.py
 """
 Expense reporting & profitability (Sprint 5).
 
@@ -436,9 +436,11 @@ def rent_roll(db, *, org_id, property_ids, active_only=True) -> list:
     if property_ids is not None:
         q = q.filter(Unit.property_id.in_(property_ids))
 
-    # Active report includes active, terminated and transferred leases
+    # Active report includes active, terminated, ended and transferred
+    # leases. Dec 2026 (Item C): "ended" added so the Reports status filter
+    # can show leases that ran to their end date.
     if active_only:
-        q = q.filter(Lease.status.in_(["active", "terminated", "transferred"]))
+        q = q.filter(Lease.status.in_(["active", "terminated", "ended", "transferred"]))
 
     q = q.order_by(
         Property.name.asc(),
