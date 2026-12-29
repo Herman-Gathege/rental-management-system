@@ -1,15 +1,7 @@
 import { useRef } from "react";
 import { FiSearch, FiX } from "react-icons/fi";
+import { TextField, InputAdornment, IconButton } from "@mui/material";
 
-/**
- * Standardized search bar used across all tables and lists.
- *
- * Layout uses a flex container (not absolute positioning) so the leading
- * search icon and trailing clear (×) button stay locked at the exact same
- * position across every screen size. The clear button is always rendered
- * in its fixed slot (muted/disabled when empty, active when typing) so it
- * never pops in unexpectedly or shifts layout.
- */
 export default function SearchBar({
   id,
   value = "",
@@ -43,34 +35,39 @@ export default function SearchBar({
   };
 
   return (
-    <div
-      className={`search-bar ${hasValue ? "has-value" : ""} ${className}`.trim()}
+    <TextField
+      id={id}
+      type="search"
+      size="small"
+      value={value}
+      onChange={onChange}
+      placeholder={placeholder}
+      aria-label={ariaLabel || placeholder}
+      className={className}
       style={style}
-    >
-      <FiSearch className="search-bar-icon" size={16} aria-hidden="true" />
-      <input
-        {...inputProps}
-        ref={inputRef}
-        id={id}
-        type="search"
-        className="search-bar-input"
-        placeholder={placeholder}
-        aria-label={ariaLabel || placeholder}
-        value={value}
-        onChange={onChange}
-        onKeyDown={handleKeyDown}
-      />
-      <button
-        type="button"
-        className="search-bar-clear"
-        onClick={handleClear}
-        disabled={!hasValue}
-        tabIndex={hasValue ? 0 : -1}
-        aria-label="Clear search"
-        title={hasValue ? "Clear search" : undefined}
-      >
-        <FiX size={15} aria-hidden="true" />
-      </button>
-    </div>
+      inputRef={inputRef}
+      onKeyDown={handleKeyDown}
+      InputProps={{
+        startAdornment: (
+          <InputAdornment position="start">
+            <FiSearch size={16} aria-hidden="true" />
+          </InputAdornment>
+        ),
+        endAdornment: (
+          <InputAdornment position="end">
+            <IconButton
+              size="small"
+              onClick={handleClear}
+              disabled={!hasValue}
+              aria-label="Clear search"
+              tabIndex={hasValue ? 0 : -1}
+            >
+              <FiX size={15} aria-hidden="true" />
+            </IconButton>
+          </InputAdornment>
+        ),
+        inputProps: { ...inputProps, "aria-label": ariaLabel || placeholder },
+      }}
+    />
   );
 }

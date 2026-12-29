@@ -1,31 +1,24 @@
-// frontend/src/components/DateInput.jsx
-//
-// Date input with a calendar icon (Item E).
-// Dec 2026: any other props (disabled, id, name, required…) are passed
-// through to the <input>, so pages can keep their existing behaviour.
-import { FiCalendar } from "react-icons/fi";
+import { DatePicker } from "@mui/x-date-pickers";
+import dayjs from "dayjs";
 
 export default function DateInput({ value, onChange, ariaLabel, min, max, label, ...rest }) {
-  const inner = (
-    <div className="date-input-wrap">
-      <FiCalendar className="date-input-icon" aria-hidden="true" />
-      <input
-        type="date"
-        className="input date-input"
-        value={value}
-        onChange={onChange}
-        aria-label={ariaLabel}
-        min={min}
-        max={max}
-        {...rest}
-      />
-    </div>
-  );
-  if (!label) return inner;
   return (
-    <label className="date-input-field">
-      <span className="date-input-label">{label}</span>
-      {inner}
-    </label>
+    <DatePicker
+      label={label}
+      value={value ? dayjs(value) : null}
+      onChange={(v) =>
+        onChange({ target: { value: v ? v.format("YYYY-MM-DD") : "" } })
+      }
+      minDate={min ? dayjs(min) : undefined}
+      maxDate={max ? dayjs(max) : undefined}
+      format="MM/DD/YYYY"
+      slotProps={{
+        textField: {
+          size: "small",
+          inputProps: ariaLabel ? { "aria-label": ariaLabel } : {},
+          ...rest,
+        },
+      }}
+    />
   );
 }

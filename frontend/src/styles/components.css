@@ -1445,13 +1445,7 @@
   gap: 8px;
   width: 100%;
   max-width: 360px;
-  height: 44px;
-  padding: 0 6px 0 12px;
-  background: #ffffff;
-  border: 1px solid #d1d5db;
-  border-radius: 10px;
   box-sizing: border-box;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .search-bar:hover {
