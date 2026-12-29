@@ -1,4 +1,4 @@
-//frontend\src\features\bulk-upload\BulkUpload.jsx
+// frontend/src/features/bulk-upload/BulkUpload.jsx
 //
 // Bulk Upload page (Sprint 7 cleanup, Batch 2).
 //
@@ -31,10 +31,12 @@
 // from Bundle 3 (water_deposit_rate, water_deposit_basis, garbage_deposit,
 // electricity_deposit, service_charge_deposit). The preview shows them per
 // row; old files without these columns work exactly as before.
+//
+// Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 
 import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
+import PageHeader from "../../components/PageHeader";
 import {
   downloadPropertiesTemplate,
   downloadPropertiesTemplateXlsx,
@@ -137,22 +139,11 @@ export default function BulkUpload() {
   return (
     <section className="properties-page">
       <SEO title="Bulk Upload · AlphaOne" />
-      <div className="flex items-center gap-sm mb-sm">
-        <Link to="/owner/dashboard" className="text-sm checklist-back-link">
-          ← Dashboard
-        </Link>
-      </div>
-
-      <div className="properties-header">
-        <div>
-          <h2>Bulk Upload</h2>
-          <p className="text-muted text-sm">
-            Import properties, units, and tenants from CSV or Excel files.
-            Download a template, fill it in, preview it, then confirm. Invalid
-            rows are skipped and reported — valid rows still get imported.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        crumbs={[{ label: "Bulk Upload" }]}
+        title="Bulk Upload"
+        subtitle="Import properties, units, and tenants from CSV or Excel files. Download a template, fill it in, preview it, then confirm. Invalid rows are skipped and reported — valid rows still get imported."
+      />
 
       <div className="card detail-card mt-md">
         <PreviewableUploadPanel

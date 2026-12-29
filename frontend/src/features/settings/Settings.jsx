@@ -1,7 +1,9 @@
-//frontend\src\features\settings\Settings.jsx
+// frontend/src/features/settings/Settings.jsx
+// Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 import { Link } from "react-router-dom";
 import { FiCheckSquare, FiClock, FiTag, FiTruck } from "react-icons/fi";
 import SEO from "../../components/SEO";
+import PageHeader from "../../components/PageHeader";
 
 export default function Settings() {
   const settingsTiles = [
@@ -39,10 +41,11 @@ export default function Settings() {
   return (
     <section className="properties-page">
       <SEO title="Settings · AlphaOne" />
-      <h2>Settings</h2>
-      <p className="text-muted">
-        Manage organization-level configuration for your property portfolio.
-      </p>
+      <PageHeader
+        crumbs={[{ label: "Settings" }]}
+        title="Settings"
+        subtitle="Manage organization-level configuration for your property portfolio."
+      />
 
       <div className="settings-tiles">
         {settingsTiles.map((tile) => (

@@ -1,4 +1,5 @@
-//frontend\src\features\tickets\Tickets.jsx
+// frontend/src/features/tickets/Tickets.jsx
+// Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 //
 // Ticket list (Sprint 6). Shared by owner/finance/manager/tenant — the backend
 // scopes what each role sees. Mirrors the Expenses/Leases list pattern:
@@ -12,6 +13,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useProperty } from "../../context/PropertyContext";
 import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
+import PageHeader from "../../components/PageHeader";
 
 const STATUSES = ["", "open", "assigned", "in_progress", "waiting", "resolved", "closed"];
 const PRIORITIES = ["", "low", "medium", "high", "critical"];
@@ -114,14 +116,17 @@ export default function Tickets() {
   return (
     <section className="properties-page">
       <SEO title="Tickets · AlphaOne" />
-      <div className="properties-header">
-        <h2>Tickets</h2>
-        {canCreate && (
-          <Link to={`${base}/tickets/create`} className="btn btn-primary btn-sm">
-            + New Ticket
-          </Link>
-        )}
-      </div>
+      <PageHeader
+        crumbs={[{ label: "Tickets" }]}
+        title="Tickets"
+        actions={
+          canCreate ? (
+            <Link to={`${base}/tickets/create`} className="btn btn-primary btn-sm">
+              + New Ticket
+            </Link>
+          ) : undefined
+        }
+      />
 
       {/* Filters + Search */}
       <div className="filter-search-row">

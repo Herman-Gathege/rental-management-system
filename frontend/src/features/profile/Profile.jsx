@@ -1,4 +1,4 @@
-//frontend/src/features/profile/Profile.jsx
+// frontend/src/features/profile/Profile.jsx
 //
 // Profile page (Sprint 4.5 profile menu). Role-agnostic — reachable by every
 // role under their own prefix (/owner/profile, /finance/profile, etc.).
@@ -10,6 +10,8 @@
 // the /tenants/me/documents endpoints, which resolve the tenant from the
 // logged-in user — a tenant can only ever see their own documents. Owners/PMs
 // continue to view tenant documents on the EditTenant page.
+//
+// Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 
 import { useState, useEffect } from "react";
 import { useAuth } from "../../context/AuthContext";
@@ -20,6 +22,7 @@ import {
   deleteMyDocument,
 } from "../../api/tenants";
 import SEO from "../../components/SEO";
+import PageHeader from "../../components/PageHeader";
 
 const DOC_TYPE_LABELS = {
   national_id_front: "National ID (Front)",
@@ -160,7 +163,7 @@ export default function Profile() {
   return (
     <div className="p-6">
       <SEO title="Profile · AlphaOne" />
-      <div className="text-lg font-bold mb-md">Profile</div>
+      <PageHeader crumbs={[{ label: "Profile" }]} title="Profile" />
 
       {/* Tab strip — tenants only (Account | Documents) */}
       {isTenant && (

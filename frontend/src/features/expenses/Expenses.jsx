@@ -1,4 +1,5 @@
-//frontend\src\features\expenses\Expenses.jsx
+// frontend/src/features/expenses/Expenses.jsx
+// Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 //
 // Expense list (Sprint 5). Shared by owner/finance/manager — the backend scopes
 // what each role sees (Landlord/Finance org-wide, PM their assigned properties).
@@ -12,6 +13,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useProperty } from "../../context/PropertyContext";
 import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
+import PageHeader from "../../components/PageHeader";
 import SearchBar from "../../components/ui/SearchBar";
 
 const STATUS_FILTERS = ["", "draft", "submitted", "approved", "paid"];
@@ -106,12 +108,15 @@ export default function Expenses() {
   return (
     <section className="properties-page">
       <SEO title="Expenses · AlphaOne" />
-      <div className="properties-header">
-        <h2>Expenses</h2>
-        <Link to={`${base}/expenses/create`} className="btn btn-primary btn-sm">
-          + Add Expense
-        </Link>
-      </div>
+      <PageHeader
+        crumbs={[{ label: "Expenses" }]}
+        title="Expenses"
+        actions={
+          <Link to={`${base}/expenses/create`} className="btn btn-primary btn-sm">
+            + Add Expense
+          </Link>
+        }
+      />
 
       {/* Status filter + search */}
       <div className="filter-search-row mb-md">

@@ -1,8 +1,11 @@
-//frontend\src\features\history\History.jsx
+// frontend/src/features/history/History.jsx
+// Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 import { useEffect, useState } from "react";
 import { getAuditLogs } from "../../api/audit";
 import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
+import SEO from "../../components/SEO";
+import PageHeader from "../../components/PageHeader";
 
 const ENTITY_TYPES = [
   "",
@@ -72,7 +75,11 @@ export default function History() {
 
   return (
     <section className="properties-page">
-      <h2>Activity History</h2>
+      <SEO title="Activity History · AlphaOne" />
+      <PageHeader
+        crumbs={[{ label: "Settings", to: "/owner/settings" }, { label: "Activity History" }]}
+        title="Activity History"
+      />
 
       {/* Filter buttons */}
       <div className="flex gap-sm flex-wrap mb-md">

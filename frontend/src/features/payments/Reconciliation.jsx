@@ -1,4 +1,5 @@
-//frontend/src/features/payments/Reconciliation.jsx
+// frontend/src/features/payments/Reconciliation.jsx
+// Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 //
 // Payment reconciliation queue — Sprint 7 cleanup (Batch 3).
 //
@@ -11,8 +12,6 @@
 // If your API signatures differ, adjust the two imports below.
 
 import { useState, useEffect, useMemo } from "react";
-import { Link } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
 import {
   listReviewItems,
   applyReviewItem,
@@ -23,6 +22,7 @@ import { getTenants } from "../../api/tenants";
 import { getLeases } from "../../api/leases";
 import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
+import PageHeader from "../../components/PageHeader";
 // FiX was used for the Reject button but never imported, which crashed the
 // page as soon as a pending item rendered (Dec 2026 fix).
 import { FiCheck, FiTrash2, FiX } from "react-icons/fi";
@@ -48,6 +48,17 @@ const SOURCE_LABEL = {
   csv: "CSV",
 };
 
+// Status filter options. This list was referenced below but never defined,
+// which crashed the page with "STATUS_TABS is not defined" (Dec 2026 fix).
+// Keys match the backend's list filter (pending_review / applied / rejected
+// / all).
+const STATUS_TABS = [
+  { key: "pending_review", label: "Pending" },
+  { key: "applied", label: "Applied" },
+  { key: "rejected", label: "Rejected" },
+  { key: "all", label: "All statuses" },
+];
+
 const SOURCE_TABS = [
   { key: "", label: "All sources" },
   { key: "whatsapp", label: "WhatsApp" },
@@ -55,18 +66,7 @@ const SOURCE_TABS = [
   { key: "csv", label: "CSV" },
 ];
 
-// Role → base path so back-link + nav feel right for both owner and finance.
-function dashboardBase(role) {
-  switch ((role || "").toLowerCase()) {
-    case "finance": return "/finance";
-    default:        return "/owner";
-  }
-}
-
 export default function Reconciliation() {
-  const { user } = useAuth();
-  const base = dashboardBase(user?.role);
-
   const [statusFilter, setStatusFilter] = useState("pending_review");
   const [sourceFilter, setSourceFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -146,21 +146,11 @@ export default function Reconciliation() {
   return (
     <section className="properties-page">
       <SEO title="Payment Review · AlphaOne" />
-      <div className="flex items-center gap-sm mb-sm">
-        <Link to={`${base}/dashboard`} className="text-sm checklist-back-link">
-          ← Dashboard
-        </Link>
-      </div>
-
-      <div className="properties-header">
-        <div>
-          <h2>Payment Review</h2>
-          <p className="text-muted text-sm">
-            Candidate payments that couldn't be auto-matched. Fix and apply,
-            reject, or delete.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        crumbs={[{ label: "Payment Review" }]}
+        title="Payment Review"
+        subtitle="Candidate payments that couldn't be auto-matched. Fix and apply, reject, or delete."
+      />
 
       {/* Status + source filters + search */}
       <div className="filter-search-row">

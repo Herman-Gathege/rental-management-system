@@ -1,3 +1,4 @@
+// frontend/src/features/reports/Reports.jsx
 //
 // Landlord / Finance Financial Reports
 // Sprint 6.2
@@ -8,6 +9,7 @@
 // • Vendor
 // • Property Profitability
 //
+// Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 
 import { useEffect, useState } from "react";
 
@@ -29,6 +31,7 @@ import ProfitTable from "./ProfitTable";
 import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
 import SEO from "../../components/SEO";
+import PageHeader from "../../components/PageHeader";
 
 const RENT_ROLL_PER_PAGE = 25;
 
@@ -194,25 +197,25 @@ export default function Reports() {
 
       {/* Header */}
 
-      <div className="properties-header">
-
-        <h2>Reports</h2>
-
-        <button
-          className="btn btn-primary"
-          onClick={handleDownload}
-          disabled={
-            downloading ||
-            loading ||
-            rows.length === 0
-          }
-        >
-          {downloading
-            ? "Preparing..."
-            : "Download CSV"}
-        </button>
-
-      </div>
+      <PageHeader
+        crumbs={[{ label: "Reports" }]}
+        title="Reports"
+        actions={
+          <button
+            className="btn btn-primary"
+            onClick={handleDownload}
+            disabled={
+              downloading ||
+              loading ||
+              rows.length === 0
+            }
+          >
+            {downloading
+              ? "Preparing..."
+              : "Download CSV"}
+          </button>
+        }
+      />
 
       {/* Report Tabs */}
 

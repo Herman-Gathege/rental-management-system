@@ -1,4 +1,5 @@
-/*frontend\src\features\team\team.jsx*/
+// frontend/src/features/team/Team.jsx
+// Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -10,6 +11,7 @@ import {
 import SearchBar from "../../components/ui/SearchBar";
 import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
+import PageHeader from "../../components/PageHeader";
 
 const INVITABLE_ROLES = ["PROPERTY_MANAGER", "FINANCE", "TENANT"];
 
@@ -118,8 +120,11 @@ export default function Team() {
   return (
     <section className="team-page">
       <SEO title="Team · AlphaOne" />
-      <h2>Team</h2>
-      <p className="text-muted">{org?.name}</p>
+      <PageHeader
+        crumbs={[{ label: "Team" }]}
+        title="Team"
+        subtitle={org?.name}
+      />
 
       {success && <div className="success-banner">{success}</div>}
       {error && <div className="error-text">{error}</div>}

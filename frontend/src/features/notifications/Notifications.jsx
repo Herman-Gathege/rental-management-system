@@ -1,9 +1,11 @@
-//frontend\src\features\notifications\Notifications.jsx
+// frontend/src/features/notifications/Notifications.jsx
 //
 // Notifications page — the sidebar "Notifications" menu destination for every
 // role. Shows notifications with read/unread filter, search, and pagination,
 // plus mark-read and mark-all-read. The unread count badge in the page title
 // stays live.
+//
+// Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -14,6 +16,7 @@ import {
 import SearchBar from "../../components/ui/SearchBar";
 import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
+import PageHeader from "../../components/PageHeader";
 
 const PER_PAGE = 25;
 
@@ -111,8 +114,10 @@ export default function Notifications() {
   return (
     <div className="p-6">
       <SEO title="Notifications · AlphaOne" />
-      <div className="flex items-center justify-between mb-md">
-        <div className="text-lg font-bold">
+      <PageHeader
+        crumbs={[{ label: "Notifications" }]}
+        title={
+          <>
           Notifications
           {unreadCount > 0 && (
             <span
@@ -130,13 +135,16 @@ export default function Notifications() {
               {unreadCount}
             </span>
           )}
-        </div>
-        {unreadCount > 0 && (
-          <button className="btn btn-secondary btn-sm" onClick={handleMarkAll}>
-            Mark all read
-          </button>
-        )}
-      </div>
+          </>
+        }
+        actions={
+          unreadCount > 0 ? (
+            <button className="btn btn-secondary btn-sm" onClick={handleMarkAll}>
+              Mark all read
+            </button>
+          ) : undefined
+        }
+      />
 
       {/* Filters + Search */}
       <div className="filter-search-row">
