@@ -14,6 +14,10 @@
 #
 # Dec 2026 (Item E): list_charges takes optional from_date / to_date on
 # due_date (additive), applied server-side so they work with pagination.
+#
+# Dec 2026 (Item 9): generate-monthly skips leases on units that are blocked,
+# under repair or frozen — no rent or utility charges for them. The response
+# reports how many were skipped this way ("excluded").
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
@@ -27,7 +31,7 @@ from app.api.deps import get_current_user, require_money_role
 from app.models.users import User
 from app.models.organization_member import OrganizationMember
 from app.models.lease import Lease
-from app.models.unit import Unit
+from app.models.unit import Unit, UNBILLED_STATUSES
 from app.models.property import Property
 from app.models.tenant import Tenant
 from app.models.charge import Charge
@@ -155,9 +159,14 @@ def generate_monthly_charges(
     scoped = visible_lease_ids(db, current_user, membership)
     if scoped is not None:
         if not scoped:
-            return {"message": "Billing complete: 0 charges created, 0 already existed", "created": 0, "skipped": 0}
+            return {"message": "Billing complete: 0 charges created, 0 already existed", "created": 0, "skipped": 0, "excluded": 0}
         lease_query = lease_query.filter(Lease.id.in_(scoped))
-    active_leases = lease_query.all()
+
+    # Item 9: leave out units that are blocked, under repair or frozen.
+    lease_query = lease_query.join(Unit, Unit.id == Lease.unit_id)
+    unbilled = or_(Unit.status.in_(UNBILLED_STATUSES), Unit.is_frozen == True)  # noqa: E712
+    excluded = lease_query.filter(unbilled).count()
+    active_leases = lease_query.filter(~unbilled).all()
 
     # Collect the IDs of newly-created charges so we can fire one
     # rent_due_reminder per tenant in a single background task batch.
@@ -295,7 +304,10 @@ def generate_monthly_charges(
     if new_charge_ids:
         background_tasks.add_task(notify_rent_due_for_charges, new_charge_ids)
 
-    return {"message": f"Billing complete: {created} charges created, {skipped} already existed", "created": created, "skipped": skipped}
+    message = f"Billing complete: {created} charges created, {skipped} already existed"
+    if excluded:
+        message += f", {excluded} unit{'s' if excluded != 1 else ''} not billed (blocked, under repair or frozen)"
+    return {"message": message, "created": created, "skipped": skipped, "excluded": excluded}
 
 
 @router.get("/")

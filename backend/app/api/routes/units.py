@@ -10,6 +10,10 @@
 # only an active lease) — deleting it would take its leases, charges and
 # payments with it, or fail with a server error. Other links (tickets,
 # expenses) give a clear 400 instead of a 500.
+#
+# Dec 2026 (Item 9): responses include status (available / blocked /
+# under_repair) and is_frozen; the landlord sets them through PUT. A null
+# status or freeze flag in the payload means "leave as is".
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -60,6 +64,9 @@ def unit_response(u, db):
         "size_sqm": u.size_sqm, "rent_amount": float(u.rent_amount),
         "is_active": u.is_active, "created_at": u.created_at,
         "occupancy_status": occupancy, "tenant_name": tenant_name,
+        # Item 9
+        "status": u.status or "available",
+        "is_frozen": bool(u.is_frozen),
     }
 
 
@@ -109,8 +116,13 @@ def update_unit(unit_id: str, payload: UnitUpdate, current_user: User = Depends(
     unit = db.query(Unit).join(Property, Unit.property_id == Property.id).filter(Unit.id == unit_id, Property.organization_id == membership.organization_id).first()
     if not unit:
         raise HTTPException(status_code=404, detail="Unit not found")
-    old_values = {"name": unit.name, "rent_amount": float(unit.rent_amount), "description": unit.description, "bedrooms": unit.bedrooms, "bathrooms": unit.bathrooms}
+    old_values = {"name": unit.name, "rent_amount": float(unit.rent_amount), "description": unit.description, "bedrooms": unit.bedrooms, "bathrooms": unit.bathrooms,
+                  "status": unit.status, "is_frozen": bool(unit.is_frozen)}
     update_data = payload.dict(exclude_unset=True)
+    # Item 9: null means "leave as is" (both columns are NOT NULL).
+    for k in ("status", "is_frozen"):
+        if k in update_data and update_data[k] is None:
+            update_data.pop(k)
     for key, value in update_data.items():
         setattr(unit, key, value)
     log_action(db, membership.organization_id, current_user.id, "update", "unit", unit.id, f"Updated unit: {unit.name}", old_values=old_values, new_values=update_data)

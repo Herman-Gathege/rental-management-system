@@ -15,6 +15,8 @@
 // the list replaces the old back link.
 // Dec 2026 (Item 7): "Delete" (landlord only). The server refuses a unit
 // with lease history and says why.
+// Dec 2026 (Item 9): shows the unit status (available / blocked / under
+// repair) and whether it's frozen (left out of monthly billing).
 
 import { useEffect, useState } from "react";
 import { useParams, useLocation, useNavigate, Link } from "react-router-dom";
@@ -159,6 +161,20 @@ export default function UnitDetail() {
           <div className="info-item">
             <label>Current Tenant</label>
             <span>{unit.tenant_name || "—"}</span>
+          </div>
+          <div className="info-item">
+            <label>Unit Status</label>
+            <span>
+              {{ blocked: "Blocked", under_repair: "Under repair" }[unit.status] || "Available"}
+            </span>
+          </div>
+          <div className="info-item">
+            <label>Billing</label>
+            <span>
+              {unit.is_frozen || unit.status === "blocked" || unit.status === "under_repair"
+                ? "Not billed (blocked, under repair or frozen)"
+                : "Billed monthly"}
+            </span>
           </div>
         </div>
       </div>

@@ -1,7 +1,10 @@
-#backend\app\schemas\rental.py
+# backend/app/schemas/rental.py
+#
+# Dec 2026 (Item 9): units carry status (available / blocked / under_repair)
+# and is_frozen. Update accepts both; anything else for status is rejected.
 
 from pydantic import BaseModel
-from typing import Optional
+from typing import Literal, Optional
 from datetime import date, datetime
 
 
@@ -25,6 +28,9 @@ class UnitUpdate(BaseModel):
     size_sqm: Optional[float] = None
     rent_amount: Optional[float] = None
     is_active: Optional[bool] = None
+    # Item 9
+    status: Optional[Literal["available", "blocked", "under_repair"]] = None
+    is_frozen: Optional[bool] = None
 
 
 class UnitOut(BaseModel):
@@ -40,6 +46,9 @@ class UnitOut(BaseModel):
     created_at: datetime
     occupancy_status: Optional[str] = None
     tenant_name: Optional[str] = None
+    # Item 9
+    status: str = "available"
+    is_frozen: bool = False
 
     class Config:
         from_attributes = True

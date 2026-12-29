@@ -1,6 +1,8 @@
 // frontend/src/features/units/Units.jsx
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 // Dec 2026 (Batch B, Item 1): Export (Excel / PDF) of the current filtered rows.
+// Dec 2026 (Item 9): unit status (blocked / under repair) and frozen units —
+// extra filter options, badges, and export columns.
 import { useEffect, useMemo, useState } from "react";
 import { getUnits } from "../../api/units";
 import { useProperty } from "../../context/PropertyContext";
@@ -11,11 +13,33 @@ import PageHeader from "../../components/PageHeader";
 import ExportMenu from "../../components/ExportMenu";
 import Pagination from "../../components/Pagination";
 
+const UNIT_STATUS_LABEL = { blocked: "Blocked", under_repair: "Under repair" };
+
+// Badges for a unit's status / freeze (nothing for an available, unfrozen unit).
+function UnitFlags({ u }) {
+  return (
+    <>
+      {UNIT_STATUS_LABEL[u.status] && (
+        <span className="status-pill status-partial" style={{ marginLeft: 6 }}>
+          {UNIT_STATUS_LABEL[u.status]}
+        </span>
+      )}
+      {u.is_frozen && (
+        <span className="status-pill status-paid" style={{ marginLeft: 6 }}>
+          Frozen
+        </span>
+      )}
+    </>
+  );
+}
+
 const EXPORT_COLUMNS = [
   { label: "Unit", value: (u) => u.name },
   { label: "Property", value: (u) => u.property_name },
   { label: "Rent (KES)", value: (u) => Number(u.rent_amount || 0) },
   { label: "Status", value: (u) => u.occupancy_status },
+  { label: "Unit status", value: (u) => UNIT_STATUS_LABEL[u.status] || "Available" },
+  { label: "Frozen", value: (u) => (u.is_frozen ? "Yes" : "No") },
   { label: "Tenant", value: (u) => u.tenant_name || "" },
 ];
 
@@ -62,9 +86,17 @@ export default function Units() {
   }, [search, statusFilter]);
 
   const filtered = useMemo(() => {
-    const byStatus = statusFilter
-      ? units.filter((u) => u.occupancy_status === statusFilter)
-      : units;
+    // Occupied / Vacant use occupancy; Blocked / Under repair use the unit's
+    // status; Frozen uses the freeze flag (Item 9).
+    const matches = (u) => {
+      if (!statusFilter) return true;
+      if (statusFilter === "occupied" || statusFilter === "vacant") {
+        return u.occupancy_status === statusFilter;
+      }
+      if (statusFilter === "frozen") return !!u.is_frozen;
+      return u.status === statusFilter;
+    };
+    const byStatus = units.filter(matches);
     if (!search) return byStatus;
     const q = search.toLowerCase();
     return byStatus.filter((u) =>
@@ -119,6 +151,9 @@ export default function Units() {
               <option value="">All</option>
               <option value="occupied">Occupied</option>
               <option value="vacant">Vacant</option>
+              <option value="blocked">Blocked</option>
+              <option value="under_repair">Under repair</option>
+              <option value="frozen">Frozen</option>
             </select>
 
             <SearchBar
@@ -155,6 +190,7 @@ export default function Units() {
                           <span className={`status-pill ${u.occupancy_status === "occupied" ? "status-ok" : "status-owed"}`}>
                             {u.occupancy_status}
                           </span>
+                          <UnitFlags u={u} />
                         </td>
                         <td>{u.tenant_name || "—"}</td>
                         <td>
@@ -183,6 +219,9 @@ export default function Units() {
                       </span>
                     </div>
                     <div className="text-sm">{u.property_name}</div>
+                    {(UNIT_STATUS_LABEL[u.status] || u.is_frozen) && (
+                      <div className="text-sm"><UnitFlags u={u} /></div>
+                    )}
                     <div className="text-sm">KES {Number(u.rent_amount).toLocaleString()}</div>
                     {u.tenant_name && <div className="text-sm text-muted">Tenant: {u.tenant_name}</div>}
                     <Link
