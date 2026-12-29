@@ -1,4 +1,4 @@
-//frontend/src/features/bulk-upload/HistoricalImportPanel.jsx
+// frontend/src/features/bulk-upload/HistoricalImportPanel.jsx
 //
 // Historical data import — Sprint 7.5 (Dec 2026), workstream A.
 //
@@ -12,6 +12,11 @@
 //     so a stale preview can never approve a different import.
 //   - Payments must be typed rent/deposit in the file; the UI never guesses.
 //   - No tenant emails are sent.
+//
+// Dec 2026 (Item F): styling only — matches the Properties / Units / Tenants
+// panels on the Bulk Upload page: same heading, button row ("Upload Here"
+// file button), and tables use .properties-table. State, handlers, API calls
+// and the import flow are unchanged.
 
 import { useRef, useState } from "react";
 import {
@@ -38,9 +43,6 @@ const fmtDate = (v) => {
   return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 };
 
-const cell = { padding: "0.5rem", verticalAlign: "top" };
-const headRow = { borderBottom: "2px solid #e5e7eb", textAlign: "left" };
-const bodyRow = { borderBottom: "1px solid #f3f4f6" };
 const GREEN = "#16a34a";
 const RED = "#dc2626";
 const AMBER = "#b45309";
@@ -48,7 +50,7 @@ const GREY = "#6b7280";
 
 function ResultCell({ row }) {
   return (
-    <td style={cell}>
+    <td>
       {row.status === "ready" && <span style={{ color: GREEN, fontWeight: 500 }}>READY</span>}
       {row.status === "duplicate" && (
         <span style={{ color: GREY, fontWeight: 500 }}>ALREADY IMPORTED — skipped</span>
@@ -193,13 +195,13 @@ export default function HistoricalImportPanel() {
 
   return (
     <div>
-      <h3>Historical data (past tenants, leases &amp; payments)</h3>
+      <h3>Historical Import</h3>
       <p className="text-sm text-muted">
         Import up to two years of rental history: former and current tenants,
         each tenancy as its own dated lease, and every rent and deposit payment.
         Monthly rent charges are generated from each lease up to the cut-off.
         Properties and units must already exist. Nothing is saved until the
-        preview has no errors and you confirm. <strong>No messages are sent to tenants.</strong>
+        preview has no errors and you confirm. No messages are sent to tenants.
       </p>
 
       <div className="flex gap-sm items-center flex-wrap mt-md">
@@ -220,7 +222,17 @@ export default function HistoricalImportPanel() {
           />
         </label>
 
-        <input type="file" accept=".xlsx" onChange={handleFileChange} disabled={busy} ref={fileInputRef} />
+        <label className="btn btn-secondary btn-sm">
+          Upload Here
+          <input
+            type="file"
+            accept=".xlsx"
+            onChange={handleFileChange}
+            disabled={busy}
+            ref={fileInputRef}
+            style={{ display: "none" }}
+          />
+        </label>
 
         <button className="btn btn-secondary btn-sm" onClick={handlePreview} disabled={!file || !cutoff || busy}>
           {previewing ? "Checking…" : "Preview"}
@@ -232,6 +244,8 @@ export default function HistoricalImportPanel() {
           </button>
         )}
       </div>
+
+      {file && <p className="text-sm text-muted mt-sm">Selected file: {file.name}</p>}
 
       <p className="text-xs text-muted mt-xs">
         Live billing should start the month after the cut-off. Default: history through 30 Nov 2026, live from December 2026.
@@ -256,7 +270,7 @@ export default function HistoricalImportPanel() {
           </div>
 
           {s.error_count > 0 && (
-            <div className="info-banner-warning mb-sm" style={{ padding: "0.75rem 1rem" }}>
+            <div className="info-banner-warning mb-sm">
               <p className="text-sm">
                 <strong>{s.error_count} row(s) have errors.</strong> The import is all-or-nothing, so
                 fix them in your Excel file and preview again.
@@ -277,28 +291,28 @@ export default function HistoricalImportPanel() {
             <summary className="text-sm text-bold" style={{ cursor: "pointer" }}>
               Leases sheet ({preview.leases.length} rows)
             </summary>
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+            <div className="properties-table-wrapper mt-sm">
+              <table className="properties-table">
                 <thead>
-                  <tr style={headRow}>
-                    <th style={cell}>Row</th>
-                    <th style={cell}>Ref</th>
-                    <th style={cell}>Tenant</th>
-                    <th style={cell}>Unit</th>
-                    <th style={cell}>Period</th>
-                    <th style={cell}>Rent / Deposit</th>
-                    <th style={cell}>Will do</th>
-                    <th style={cell}>Rent charges</th>
-                    <th style={cell}>Paid in file (rent / deposit)</th>
-                    <th style={cell}>Result</th>
+                  <tr>
+                    <th>Row</th>
+                    <th>Ref</th>
+                    <th>Tenant</th>
+                    <th>Unit</th>
+                    <th>Period</th>
+                    <th>Rent / Deposit</th>
+                    <th>Will do</th>
+                    <th>Rent charges</th>
+                    <th>Paid in file (rent / deposit)</th>
+                    <th>Result</th>
                   </tr>
                 </thead>
                 <tbody>
                   {sortRows(preview.leases).map((r) => (
-                    <tr key={`L${r.row_number}`} style={bodyRow}>
-                      <td style={cell}>{r.row_number}</td>
-                      <td style={cell}>{r.lease_ref || "—"}</td>
-                      <td style={cell}>
+                    <tr key={`L${r.row_number}`}>
+                      <td>{r.row_number}</td>
+                      <td>{r.lease_ref || "—"}</td>
+                      <td>
                         {r.tenant_name || "—"}
                         {r.tenant_match && (
                           <div className="text-xs text-muted">
@@ -306,19 +320,19 @@ export default function HistoricalImportPanel() {
                           </div>
                         )}
                       </td>
-                      <td style={cell}>{r.unit || "—"}</td>
-                      <td style={cell}>
+                      <td>{r.unit || "—"}</td>
+                      <td>
                         {fmtDate(r.start_date)} → {r.end_date ? fmtDate(r.end_date) : "ongoing"}
                       </td>
-                      <td style={cell}>
+                      <td>
                         {money(r.rent_amount)}
                         <div className="text-xs text-muted">dep {money(r.deposit_amount)}</div>
                       </td>
-                      <td style={cell}>{r.action || "—"}</td>
-                      <td style={cell}>
+                      <td>{r.action || "—"}</td>
+                      <td>
                         {r.rent_charges_count} · {money(r.rent_charges_total)}
                       </td>
-                      <td style={cell}>
+                      <td>
                         {money(r.rent_paid_in_file)}
                         <div className="text-xs text-muted">{money(r.deposit_paid_in_file)}</div>
                       </td>
@@ -334,32 +348,32 @@ export default function HistoricalImportPanel() {
             <summary className="text-sm text-bold" style={{ cursor: "pointer" }}>
               Payments sheet ({preview.payments.length} rows)
             </summary>
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+            <div className="properties-table-wrapper mt-sm">
+              <table className="properties-table">
                 <thead>
-                  <tr style={headRow}>
-                    <th style={cell}>Row</th>
-                    <th style={cell}>Lease ref</th>
-                    <th style={cell}>Tenant</th>
-                    <th style={cell}>Date</th>
-                    <th style={cell}>Amount</th>
-                    <th style={cell}>Type</th>
-                    <th style={cell}>Method</th>
-                    <th style={cell}>Reference</th>
-                    <th style={cell}>Result</th>
+                  <tr>
+                    <th>Row</th>
+                    <th>Lease ref</th>
+                    <th>Tenant</th>
+                    <th>Date</th>
+                    <th>Amount</th>
+                    <th>Type</th>
+                    <th>Method</th>
+                    <th>Reference</th>
+                    <th>Result</th>
                   </tr>
                 </thead>
                 <tbody>
                   {sortRows(preview.payments).map((r) => (
-                    <tr key={`P${r.row_number}`} style={bodyRow}>
-                      <td style={cell}>{r.row_number}</td>
-                      <td style={cell}>{r.lease_ref || "—"}</td>
-                      <td style={cell}>{r.tenant_name || "—"}</td>
-                      <td style={cell}>{fmtDate(r.payment_date)}</td>
-                      <td style={cell}>{money(r.amount)}</td>
-                      <td style={cell}>{r.payment_type || "—"}</td>
-                      <td style={cell}>{r.payment_method || "—"}</td>
-                      <td style={cell}>{r.reference || "—"}</td>
+                    <tr key={`P${r.row_number}`}>
+                      <td>{r.row_number}</td>
+                      <td>{r.lease_ref || "—"}</td>
+                      <td>{r.tenant_name || "—"}</td>
+                      <td>{fmtDate(r.payment_date)}</td>
+                      <td>{money(r.amount)}</td>
+                      <td>{r.payment_type || "—"}</td>
+                      <td>{r.payment_method || "—"}</td>
+                      <td>{r.reference || "—"}</td>
                       <ResultCell row={r} />
                     </tr>
                   ))}
@@ -369,7 +383,7 @@ export default function HistoricalImportPanel() {
           </details>
 
           {s.can_commit && (
-            <div className="mt-md" style={{ borderTop: "1px solid #e5e7eb", paddingTop: "0.75rem" }}>
+            <div className="mt-md">
               <label className="flex items-center gap-sm text-sm">
                 <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
                 <span>
@@ -392,8 +406,8 @@ export default function HistoricalImportPanel() {
 
       {result && (
         <div className="mt-md">
-          <div className="text-sm text-bold" style={{ color: GREEN }}>
-            ✓ History imported through {fmtDate(result.cutoff_date)}.
+          <div className="success-banner">
+            History imported through {fmtDate(result.cutoff_date)}.
           </div>
           <div className="flex gap-md flex-wrap mt-sm mb-sm">
             <Stat label="New tenants" value={result.tenants_created} />
@@ -406,46 +420,46 @@ export default function HistoricalImportPanel() {
           </div>
 
           <div className="text-sm text-bold mt-sm">Reconciliation — check these against your records</div>
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+          <div className="properties-table-wrapper mt-sm">
+            <table className="properties-table">
               <thead>
-                <tr style={headRow}>
-                  <th style={cell}>Ref</th>
-                  <th style={cell}>Tenant</th>
-                  <th style={cell}>Unit</th>
-                  <th style={cell}>Period</th>
-                  <th style={cell}>Rent charged</th>
-                  <th style={cell}>Rent paid</th>
-                  <th style={cell}>Arrears</th>
-                  <th style={cell}>Credit</th>
-                  <th style={cell}>Deposit required</th>
-                  <th style={cell}>Deposit paid</th>
+                <tr>
+                  <th>Ref</th>
+                  <th>Tenant</th>
+                  <th>Unit</th>
+                  <th>Period</th>
+                  <th>Rent charged</th>
+                  <th>Rent paid</th>
+                  <th>Arrears</th>
+                  <th>Credit</th>
+                  <th>Deposit required</th>
+                  <th>Deposit paid</th>
                 </tr>
               </thead>
               <tbody>
                 {result.reconciliation.map((r) => (
-                  <tr key={r.lease_id} style={bodyRow}>
-                    <td style={cell}>{r.lease_ref}</td>
-                    <td style={cell}>{r.tenant_name}</td>
-                    <td style={cell}>{r.unit}</td>
-                    <td style={cell}>{r.period}</td>
-                    <td style={cell}>{money(r.rent_charged)}</td>
-                    <td style={cell}>{money(r.rent_paid)}</td>
-                    <td style={{ ...cell, color: parseFloat(r.rent_arrears) > 0 ? RED : "inherit" }}>
+                  <tr key={r.lease_id}>
+                    <td>{r.lease_ref}</td>
+                    <td>{r.tenant_name}</td>
+                    <td>{r.unit}</td>
+                    <td>{r.period}</td>
+                    <td>{money(r.rent_charged)}</td>
+                    <td>{money(r.rent_paid)}</td>
+                    <td style={{ color: parseFloat(r.rent_arrears) > 0 ? RED : "inherit" }}>
                       {money(r.rent_arrears)}
                     </td>
-                    <td style={cell}>{money(r.rent_credit)}</td>
-                    <td style={cell}>{money(r.deposit_required)}</td>
-                    <td style={cell}>{money(r.deposit_paid)}</td>
+                    <td>{money(r.rent_credit)}</td>
+                    <td>{money(r.deposit_required)}</td>
+                    <td>{money(r.deposit_paid)}</td>
                   </tr>
                 ))}
                 <tr style={{ fontWeight: 600 }}>
-                  <td style={cell} colSpan={4}>Totals</td>
-                  <td style={cell}>{money(result.totals.rent_charged)}</td>
-                  <td style={cell}>{money(result.totals.rent_paid)}</td>
-                  <td style={cell} colSpan={2}></td>
-                  <td style={cell}>{money(result.totals.deposit_required)}</td>
-                  <td style={cell}>{money(result.totals.deposit_paid)}</td>
+                  <td colSpan={4}>Totals</td>
+                  <td>{money(result.totals.rent_charged)}</td>
+                  <td>{money(result.totals.rent_paid)}</td>
+                  <td colSpan={2}></td>
+                  <td>{money(result.totals.deposit_required)}</td>
+                  <td>{money(result.totals.deposit_paid)}</td>
                 </tr>
               </tbody>
             </table>
