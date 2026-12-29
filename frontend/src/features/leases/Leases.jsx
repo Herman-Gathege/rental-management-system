@@ -1,5 +1,6 @@
 // frontend/src/features/leases/Leases.jsx
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
+// Dec 2026 (Batch B, Item 1): Export (Excel / PDF) of the current filtered rows.
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { getLeases } from "../../api/leases";
@@ -7,7 +8,18 @@ import { useProperty } from "../../context/PropertyContext";
 import SearchBar from "../../components/ui/SearchBar";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
+import ExportMenu from "../../components/ExportMenu";
 import Pagination from "../../components/Pagination";
+
+const EXPORT_COLUMNS = [
+  { label: "Tenant", value: (l) => l.tenant_name },
+  { label: "Unit", value: (l) => l.unit_name },
+  { label: "Property", value: (l) => l.property_name },
+  { label: "Rent (KES)", value: (l) => Number(l.rent_amount || 0) },
+  { label: "Start", value: (l) => String(l.start_date || "").slice(0, 10) },
+  { label: "End", value: (l) => String(l.end_date || "").slice(0, 10) },
+  { label: "Status", value: (l) => l.status },
+];
 
 export default function Leases() {
   const { activeProperty } = useProperty();
@@ -87,11 +99,19 @@ export default function Leases() {
         }
         title={isExpiredView ? "Expired Leases" : "Leases"}
         actions={
-          !isExpiredView ? (
-            <Link to="/owner/leases/create" className="btn btn-primary btn-sm">
-              + Create Lease
-            </Link>
-          ) : undefined
+          <div className="flex gap-sm">
+            <ExportMenu
+              columns={EXPORT_COLUMNS}
+              rows={filtered}
+              filename={isExpiredView ? "expired-leases" : "leases"}
+              title={isExpiredView ? "Expired Leases" : "Leases"}
+            />
+            {!isExpiredView && (
+              <Link to="/owner/leases/create" className="btn btn-primary btn-sm">
+                + Create Lease
+              </Link>
+            )}
+          </div>
         }
       />
 

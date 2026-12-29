@@ -2,6 +2,7 @@
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 // Dec 2026 (Item E): From / To filter on the due date, applied on the server
 // so it works with pagination.
+// Dec 2026 (Batch B, Item 1): Export (Excel / PDF) of the current filtered rows.
 // Bundle 3 (Dec 2026): deposit rows show which deposit they are
 // ("Water deposit", "Garbage deposit", ...) from the server's deposit_label.
 import { useEffect, useState } from "react";
@@ -13,6 +14,7 @@ import useServerPagination from "../../hooks/useServerPagination";
 import EditChargeModal from "./EditChargeModal";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
+import ExportMenu from "../../components/ExportMenu";
 import DateInput from "../../components/DateInput";
 import SearchBar from "../../components/ui/SearchBar";
 
@@ -72,6 +74,18 @@ const typeLabel = (c) => c.charge_type || "rent";
 // Text shown in the badge: the specific deposit label when there is one.
 const typeText = (c) =>
   c.charge_type === "deposit" && c.deposit_label ? c.deposit_label : typeLabel(c);
+
+const EXPORT_COLUMNS = [
+  { label: "Tenant", value: (c) => c.tenant_name },
+  { label: "Unit", value: (c) => c.unit_name },
+  { label: "Property", value: (c) => c.property_name },
+  { label: "Amount (KES)", value: (c) => Number(c.amount || 0) },
+  { label: "Paid (KES)", value: (c) => Number(c.amount_paid || 0) },
+  { label: "Balance (KES)", value: (c) => (hasCredit(c) ? -Number(c.account_credit) : Number(c.balance || 0)) },
+  { label: "Due Date", value: (c) => String(c.due_date || "").slice(0, 10) },
+  { label: "Status", value: (c) => c.status },
+  { label: "Type", value: (c) => typeText(c) },
+];
 
 export default function Billing() {
   const { activeProperty } = useProperty();
@@ -176,13 +190,29 @@ export default function Billing() {
         crumbs={[{ label: "Billing & Charges" }]}
         title="Billing & Charges"
         actions={
-          <button
-            className="btn btn-primary btn-sm"
-            onClick={handleGenerate}
-            disabled={generating}
-          >
-            {generating ? "Generating..." : "Generate Monthly Charges"}
-          </button>
+          <div className="flex gap-sm">
+            {/* Paginated list: the export fetches every row matching the
+                current filters, not just the page on screen. */}
+            <ExportMenu
+              columns={EXPORT_COLUMNS}
+              getRows={() =>
+                getCharges(statusFilter || null, null, activeProperty?.id || null, null, null, search || null, {
+                  from_date: fromDate || null,
+                  to_date: toDate || null,
+                })
+              }
+              disabled={total === 0}
+              filename="charges"
+              title="Billing & Charges"
+            />
+            <button
+              className="btn btn-primary btn-sm"
+              onClick={handleGenerate}
+              disabled={generating}
+            >
+              {generating ? "Generating..." : "Generate Monthly Charges"}
+            </button>
+          </div>
         }
       />
 

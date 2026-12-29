@@ -2,12 +2,14 @@
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 // Dec 2026 (Item E): From / To date filter, applied on the server so it
 // works with pagination.
+// Dec 2026 (Batch B, Item 1): Export (Excel / PDF) of the current filtered rows.
 import { useEffect, useState } from "react";
 import { getAuditLogs } from "../../api/audit";
 import Pagination from "../../components/Pagination";
 import useServerPagination from "../../hooks/useServerPagination";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
+import ExportMenu from "../../components/ExportMenu";
 import DateInput from "../../components/DateInput";
 
 const ENTITY_TYPES = [
@@ -40,6 +42,26 @@ const fmtDateTime = (s) => {
   const d = parseUTC(s);
   return d ? d.toLocaleString() : "—";
 };
+
+const EXPORT_COLUMNS = [
+  { label: "Date", value: (l) => fmtDateTime(l.created_at) },
+  { label: "Action", value: (l) => l.action },
+  { label: "Entity", value: (l) => l.entity_type },
+  { label: "Description", value: (l) => l.description || "" },
+  { label: "By", value: (l) => l.user_email || "" },
+];
+
+// Paginated list: fetch every entry matching the filters, 200 at a time
+// (the server's page-size limit).
+async function fetchAllLogs(entityType, filters) {
+  const all = [];
+  for (let offset = 0; ; offset += 200) {
+    const res = await getAuditLogs(entityType, null, 200, offset, filters);
+    all.push(...(res.items || []));
+    if (all.length >= (res.total || 0) || (res.items || []).length === 0) break;
+  }
+  return all;
+}
 
 export default function History() {
   const [logs, setLogs] = useState([]);
@@ -87,6 +109,17 @@ export default function History() {
       <PageHeader
         crumbs={[{ label: "Settings", to: "/owner/settings" }, { label: "Activity History" }]}
         title="Activity History"
+        actions={
+          <ExportMenu
+            columns={EXPORT_COLUMNS}
+            getRows={() =>
+              fetchAllLogs(filter || null, { from_date: fromDate || null, to_date: toDate || null })
+            }
+            disabled={total === 0}
+            filename="activity-history"
+            title="Activity History"
+          />
+        }
       />
 
       {/* Filter buttons */}

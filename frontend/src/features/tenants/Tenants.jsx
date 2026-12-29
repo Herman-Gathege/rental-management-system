@@ -3,13 +3,23 @@
 // Dec 2026 (Item B): status filter — All / Current / Previous. "Current" =
 // the tenant has an active lease (has_active_lease from the API).
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
+// Dec 2026 (Batch B, Item 1): Export (Excel / PDF) of the current filtered rows.
 import { useEffect, useMemo, useState } from "react";
 import { getTenants } from "../../api/tenants";
 import { Link } from "react-router-dom";
 import SearchBar from "../../components/ui/SearchBar";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
+import ExportMenu from "../../components/ExportMenu";
 import Pagination from "../../components/Pagination";
+
+const EXPORT_COLUMNS = [
+  { label: "Name", value: (t) => t.full_name },
+  { label: "Phone", value: (t) => t.phone },
+  { label: "Email", value: (t) => t.email || "" },
+  { label: "ID Number", value: (t) => t.id_number || "" },
+  { label: "Status", value: (t) => (t.has_active_lease ? "Current" : "Previous") },
+];
 
 export default function Tenants() {
   const [tenants, setTenants] = useState([]);
@@ -61,7 +71,12 @@ export default function Tenants() {
       <PageHeader
         crumbs={[{ label: "Tenants" }]}
         title="Tenants"
-        actions={<Link to="/owner/tenants/add" className="btn btn-primary btn-sm">+ Add Tenant</Link>}
+        actions={
+          <div className="flex gap-sm">
+            <ExportMenu columns={EXPORT_COLUMNS} rows={filtered} filename="tenants" title="Tenants" />
+            <Link to="/owner/tenants/add" className="btn btn-primary btn-sm">+ Add Tenant</Link>
+          </div>
+        }
       />
 
       {/* Status filter + search */}

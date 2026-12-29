@@ -1,5 +1,6 @@
 // frontend/src/features/payments/Reconciliation.jsx
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
+// Dec 2026 (Batch B, Item 1): Export (Excel / PDF) of the current filtered rows.
 //
 // Payment reconciliation queue — Sprint 7 cleanup (Batch 3).
 //
@@ -23,6 +24,7 @@ import { getLeases } from "../../api/leases";
 import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
+import ExportMenu from "../../components/ExportMenu";
 // FiX was used for the Reject button but never imported, which crashed the
 // page as soon as a pending item rendered (Dec 2026 fix).
 import { FiCheck, FiTrash2, FiX } from "react-icons/fi";
@@ -64,6 +66,17 @@ const SOURCE_TABS = [
   { key: "whatsapp", label: "WhatsApp" },
   { key: "email", label: "Email" },
   { key: "csv", label: "CSV" },
+];
+
+const EXPORT_COLUMNS = [
+  { label: "Source", value: (it) => SOURCE_LABEL[it.source] || it.source },
+  { label: "Date", value: (it) => String(it.payment_date || it.message_timestamp || "").slice(0, 10) },
+  { label: "Amount (KES)", value: (it) => Number(it.amount || 0) },
+  { label: "Reference", value: (it) => it.reference || it.extracted_reference || "" },
+  { label: "Payer", value: (it) => it.payer_phone || it.payer_name || "" },
+  { label: "Tenant", value: (it) => it.tenant_name || "" },
+  { label: "Flag", value: (it) => FLAG_LABEL[it.flag_reason] || it.flag_reason || "" },
+  { label: "Status", value: (it) => (it.status === "pending_review" ? "pending" : it.status) },
 ];
 
 export default function Reconciliation() {
@@ -150,6 +163,9 @@ export default function Reconciliation() {
         crumbs={[{ label: "Payment Review" }]}
         title="Payment Review"
         subtitle="Candidate payments that couldn't be auto-matched. Fix and apply, reject, or delete."
+        actions={
+          <ExportMenu columns={EXPORT_COLUMNS} rows={filteredItems} filename="payment-review" title="Payment Review" />
+        }
       />
 
       {/* Status + source filters + search */}

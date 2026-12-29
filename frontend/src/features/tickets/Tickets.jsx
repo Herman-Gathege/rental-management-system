@@ -1,6 +1,7 @@
 // frontend/src/features/tickets/Tickets.jsx
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 // Dec 2026 (Item E): From / To date filter on the date opened.
+// Dec 2026 (Batch B, Item 1): Export (Excel / PDF) of the current filtered rows.
 //
 // Ticket list (Sprint 6). Shared by owner/finance/manager/tenant — the backend
 // scopes what each role sees. Mirrors the Expenses/Leases list pattern:
@@ -15,6 +16,7 @@ import { useProperty } from "../../context/PropertyContext";
 import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
+import ExportMenu from "../../components/ExportMenu";
 import DateInput from "../../components/DateInput";
 
 const STATUSES = ["", "open", "assigned", "in_progress", "waiting", "resolved", "closed"];
@@ -63,6 +65,15 @@ const inDateRange = (value, from, to) => {
 
 const fmtDate = (d) =>
   d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+
+const EXPORT_COLUMNS = [
+  { label: "Title", value: (t) => t.title },
+  { label: "Category", value: (t) => (t.category || "").replace(/_/g, " ") },
+  { label: "Priority", value: (t) => t.priority || "" },
+  { label: "Property", value: (t) => t.property_name || "" },
+  { label: "Status", value: (t) => (t.status || "").replace(/_/g, " ") },
+  { label: "Opened", value: (t) => String(t.opened_at || t.created_at || "").slice(0, 10) },
+];
 
 export default function Tickets() {
   const { user } = useAuth();
@@ -136,11 +147,14 @@ export default function Tickets() {
         crumbs={[{ label: "Tickets" }]}
         title="Tickets"
         actions={
-          canCreate ? (
-            <Link to={`${base}/tickets/create`} className="btn btn-primary btn-sm">
-              + New Ticket
-            </Link>
-          ) : undefined
+          <div className="flex gap-sm">
+            <ExportMenu columns={EXPORT_COLUMNS} rows={filtered} filename="tickets" title="Tickets" />
+            {canCreate && (
+              <Link to={`${base}/tickets/create`} className="btn btn-primary btn-sm">
+                + New Ticket
+              </Link>
+            )}
+          </div>
         }
       />
 

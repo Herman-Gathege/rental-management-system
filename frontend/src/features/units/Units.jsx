@@ -1,5 +1,6 @@
 // frontend/src/features/units/Units.jsx
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
+// Dec 2026 (Batch B, Item 1): Export (Excel / PDF) of the current filtered rows.
 import { useEffect, useMemo, useState } from "react";
 import { getUnits } from "../../api/units";
 import { useProperty } from "../../context/PropertyContext";
@@ -7,7 +8,16 @@ import { Link, useLocation } from "react-router-dom";
 import SearchBar from "../../components/ui/SearchBar";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
+import ExportMenu from "../../components/ExportMenu";
 import Pagination from "../../components/Pagination";
+
+const EXPORT_COLUMNS = [
+  { label: "Unit", value: (u) => u.name },
+  { label: "Property", value: (u) => u.property_name },
+  { label: "Rent (KES)", value: (u) => Number(u.rent_amount || 0) },
+  { label: "Status", value: (u) => u.occupancy_status },
+  { label: "Tenant", value: (u) => u.tenant_name || "" },
+];
 
 export default function Units() {
   const { activeProperty } = useProperty();
@@ -82,9 +92,12 @@ export default function Units() {
         title="Units"
         subtitle={activeProperty ? activeProperty.name : undefined}
         actions={
-          <Link to="/owner/units/add" className="btn btn-primary btn-sm">
-            + Add Unit
-          </Link>
+          <div className="flex gap-sm">
+            <ExportMenu columns={EXPORT_COLUMNS} rows={filtered} filename="units" title="Units" />
+            <Link to="/owner/units/add" className="btn btn-primary btn-sm">
+              + Add Unit
+            </Link>
+          </div>
         }
       />
 

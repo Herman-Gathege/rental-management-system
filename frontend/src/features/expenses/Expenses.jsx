@@ -1,6 +1,7 @@
 // frontend/src/features/expenses/Expenses.jsx
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 // Dec 2026 (Item E): From / To date filter on expense_date.
+// Dec 2026 (Batch B, Item 1): Export (Excel / PDF) of the current filtered rows.
 //
 // Expense list (Sprint 5). Shared by owner/finance/manager — the backend scopes
 // what each role sees (Landlord/Finance org-wide, PM their assigned properties).
@@ -15,6 +16,7 @@ import { useProperty } from "../../context/PropertyContext";
 import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
+import ExportMenu from "../../components/ExportMenu";
 import DateInput from "../../components/DateInput";
 import SearchBar from "../../components/ui/SearchBar";
 
@@ -59,6 +61,16 @@ function dashboardBase(role) {
       return "/owner";
   }
 }
+
+const EXPORT_COLUMNS = [
+  { label: "Date", value: (e) => String(e.expense_date || "").slice(0, 10) },
+  { label: "Title", value: (e) => e.title },
+  { label: "Property", value: (e) => e.property_name || "" },
+  { label: "Category", value: (e) => e.category_name || "" },
+  { label: "Vendor", value: (e) => e.vendor_name || "" },
+  { label: "Amount (KES)", value: (e) => Number(e.amount || 0) },
+  { label: "Status", value: (e) => e.status },
+];
 
 export default function Expenses() {
   const { user } = useAuth();
@@ -128,9 +140,12 @@ export default function Expenses() {
         crumbs={[{ label: "Expenses" }]}
         title="Expenses"
         actions={
-          <Link to={`${base}/expenses/create`} className="btn btn-primary btn-sm">
-            + Add Expense
-          </Link>
+          <div className="flex gap-sm">
+            <ExportMenu columns={EXPORT_COLUMNS} rows={filteredExpenses} filename="expenses" title="Expenses" />
+            <Link to={`${base}/expenses/create`} className="btn btn-primary btn-sm">
+              + Add Expense
+            </Link>
+          </div>
         }
       />
 

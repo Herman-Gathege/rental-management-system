@@ -1,5 +1,6 @@
 // frontend/src/features/properties/Properties.jsx
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
+// Dec 2026 (Batch B, Item 1): Export (Excel / PDF) of the current filtered rows.
 
 import { useEffect, useMemo, useState } from "react";
 import { getProperties } from "../../api/properties";
@@ -7,7 +8,16 @@ import { Link } from "react-router-dom";
 import SearchBar from "../../components/ui/SearchBar";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
+import ExportMenu from "../../components/ExportMenu";
 import Pagination from "../../components/Pagination";
+
+const EXPORT_COLUMNS = [
+  { label: "Name", value: (p) => p.name },
+  { label: "Address", value: (p) => p.address },
+  { label: "City", value: (p) => p.city },
+  { label: "Country", value: (p) => p.country },
+  { label: "Created", value: (p) => String(p.created_at || "").slice(0, 10) },
+];
 
 export default function Properties() {
   const [properties, setProperties] = useState([]);
@@ -58,9 +68,12 @@ export default function Properties() {
         crumbs={[{ label: "Properties" }]}
         title="Properties"
         actions={
-          <Link to="/owner/properties/new" className="btn btn-primary btn-sm">
-            + Add Property
-          </Link>
+          <div className="flex gap-sm">
+            <ExportMenu columns={EXPORT_COLUMNS} rows={filtered} filename="properties" title="Properties" />
+            <Link to="/owner/properties/new" className="btn btn-primary btn-sm">
+              + Add Property
+            </Link>
+          </div>
         }
       />
 

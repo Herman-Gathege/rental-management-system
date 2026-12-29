@@ -5,6 +5,7 @@
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
 // Dec 2026 (Item D/E): method, type and From / To date filters, applied on the
 // server so they work with pagination.
+// Dec 2026 (Batch B, Item 1): Export (Excel / PDF) of the current filtered rows.
 import { useEffect, useState } from "react";
 import { getPayments } from "../../api/payments";
 import { useProperty } from "../../context/PropertyContext";
@@ -15,11 +16,21 @@ import useServerPagination from "../../hooks/useServerPagination";
 import EditPaymentModal from "./EditPaymentModal";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
+import ExportMenu from "../../components/ExportMenu";
 import DateInput from "../../components/DateInput";
 import { FiEdit2 } from "react-icons/fi";
 import SearchBar from "../../components/ui/SearchBar";
 
 const PER_PAGE = 25;
+
+const EXPORT_COLUMNS = [
+  { label: "Tenant", value: (p) => p.tenant_name },
+  { label: "Amount (KES)", value: (p) => Number(p.amount || 0) },
+  { label: "Method", value: (p) => (p.payment_method || "").toUpperCase() },
+  { label: "Type", value: (p) => p.payment_type || "rent" },
+  { label: "Reference", value: (p) => p.reference || "" },
+  { label: "Date", value: (p) => String(p.payment_date || "").slice(0, 10) },
+];
 
 export default function Payments() {
   const { activeProperty } = useProperty();
@@ -119,11 +130,29 @@ export default function Payments() {
         crumbs={[{ label: "Payment History" }]}
         title="Payment History"
         actions={
-          canRecord ? (
-            <Link to={recordPath} className="btn btn-primary btn-sm">
-              + Record Payment
-            </Link>
-          ) : undefined
+          <div className="flex gap-sm">
+            {/* Paginated list: the export fetches every row matching the
+                current filters, not just the page on screen. */}
+            <ExportMenu
+              columns={EXPORT_COLUMNS}
+              getRows={() =>
+                getPayments(null, null, activeProperty?.id || null, null, null, search || null, {
+                  payment_method: methodFilter || null,
+                  payment_type: typeFilter || null,
+                  from_date: fromDate || null,
+                  to_date: toDate || null,
+                })
+              }
+              disabled={total === 0}
+              filename="payments"
+              title="Payment History"
+            />
+            {canRecord && (
+              <Link to={recordPath} className="btn btn-primary btn-sm">
+                + Record Payment
+              </Link>
+            )}
+          </div>
         }
       />
 
