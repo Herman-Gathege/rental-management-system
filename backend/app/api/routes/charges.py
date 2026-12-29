@@ -21,7 +21,7 @@
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
-from sqlalchemy import func, or_
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 import uuid
 from datetime import date, datetime
@@ -163,10 +163,20 @@ def generate_monthly_charges(
         lease_query = lease_query.filter(Lease.id.in_(scoped))
 
     # Item 9: leave out units that are blocked, under repair or frozen.
-    lease_query = lease_query.join(Unit, Unit.id == Lease.unit_id)
-    unbilled = or_(Unit.status.in_(UNBILLED_STATUSES), Unit.is_frozen == True)  # noqa: E712
+    # Outer join + an explicit "no unit row" case, so a lease whose unit
+    # can't be found is still billed exactly as before (an inner join, or a
+    # NOT over NULL columns, would silently drop it).
+    lease_query = lease_query.outerjoin(Unit, Unit.id == Lease.unit_id)
+    unbilled = and_(
+        Unit.id.isnot(None),
+        or_(Unit.status.in_(UNBILLED_STATUSES), Unit.is_frozen == True),  # noqa: E712
+    )
+    billable = or_(
+        Unit.id.is_(None),
+        and_(Unit.status.notin_(UNBILLED_STATUSES), Unit.is_frozen == False),  # noqa: E712
+    )
     excluded = lease_query.filter(unbilled).count()
-    active_leases = lease_query.filter(~unbilled).all()
+    active_leases = lease_query.filter(billable).all()
 
     # Collect the IDs of newly-created charges so we can fire one
     # rent_due_reminder per tenant in a single background task batch.
