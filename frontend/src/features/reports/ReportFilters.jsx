@@ -2,8 +2,11 @@
 //
 // Dec 2026 (Item C): Lease Status adds "Ended" for leases that ran to their
 // end date (the rent roll now returns them).
+// Dec 2026 (Item E): From / To use the shared DateInput. The values and how
+// they're sent are unchanged.
 import React from "react";
 import SearchBar from "../../components/ui/SearchBar";
+import DateInput from "../../components/DateInput";
 
 export default function ReportFilters({
   properties = [],
@@ -100,10 +103,9 @@ export default function ReportFilters({
                 From
               </label>
 
-              <input
+              <DateInput
                 id="start"
-                type="date"
-                className="input"
+                ariaLabel="From date"
                 value={startDate}
                 onChange={(e) =>
                   setStartDate(e.target.value)
@@ -116,10 +118,9 @@ export default function ReportFilters({
                 To
               </label>
 
-              <input
+              <DateInput
                 id="end"
-                type="date"
-                className="input"
+                ariaLabel="To date"
                 value={endDate}
                 onChange={(e) =>
                   setEndDate(e.target.value)

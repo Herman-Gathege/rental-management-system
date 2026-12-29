@@ -1,5 +1,6 @@
 // frontend/src/features/expenses/Expenses.jsx
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
+// Dec 2026 (Item E): From / To date filter on expense_date.
 //
 // Expense list (Sprint 5). Shared by owner/finance/manager — the backend scopes
 // what each role sees (Landlord/Finance org-wide, PM their assigned properties).
@@ -14,6 +15,7 @@ import { useProperty } from "../../context/PropertyContext";
 import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
+import DateInput from "../../components/DateInput";
 import SearchBar from "../../components/ui/SearchBar";
 
 const STATUS_FILTERS = ["", "draft", "submitted", "approved", "paid"];
@@ -21,6 +23,17 @@ const STATUS_FILTERS = ["", "draft", "submitted", "approved", "paid"];
 const money = (n) => "KES " + Number(n || 0).toLocaleString();
 
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString() : "—");
+
+// Item E: inclusive date-range check on a YYYY-MM-DD (or ISO datetime)
+// value. Compares the date part as text, so there's no timezone shift.
+const inDateRange = (value, from, to) => {
+  if (!from && !to) return true;
+  const d = String(value || "").slice(0, 10);
+  if (!d) return false;
+  if (from && d < from) return false;
+  if (to && d > to) return false;
+  return true;
+};
 
 // Map an expense status to one of the existing status-pill modifier classes.
 const statusClass = (status) => {
@@ -57,6 +70,8 @@ export default function Expenses() {
   const [expenses, setExpenses] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [page, setPage] = useState(1);
   const PER_PAGE = 25;
   const [loading, setLoading] = useState(true);
@@ -86,18 +101,19 @@ export default function Expenses() {
   useEffect(() => {
     setPage(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, search]);
+  }, [statusFilter, search, fromDate, toDate]);
 
   // Client-side search filter over the fetched items.
   const filteredExpenses = useMemo(() => {
-    if (!search) return expenses;
     const q = search.toLowerCase();
-    return expenses.filter((e) =>
-      [e.title, e.description, e.category_name, e.vendor_name,
+    return expenses.filter((e) => {
+      if (!inDateRange(e.expense_date, fromDate, toDate)) return false;
+      if (!q) return true;
+      return [e.title, e.description, e.category_name, e.vendor_name,
        e.reference, e.status, String(e.amount)].some((v) =>
-        v != null && String(v).toLowerCase().includes(q))
-    );
-  }, [expenses, search]);
+        v != null && String(v).toLowerCase().includes(q));
+    });
+  }, [expenses, search, fromDate, toDate]);
 
   const totalPages = Math.max(1, Math.ceil(filteredExpenses.length / PER_PAGE));
   const paginated = filteredExpenses.slice(
@@ -133,6 +149,19 @@ export default function Expenses() {
           <option value="paid">Paid</option>
         </select>
 
+        <DateInput
+          ariaLabel="From date"
+          value={fromDate}
+          max={toDate || undefined}
+          onChange={(e) => setFromDate(e.target.value)}
+        />
+        <DateInput
+          ariaLabel="To date"
+          value={toDate}
+          min={fromDate || undefined}
+          onChange={(e) => setToDate(e.target.value)}
+        />
+
         <SearchBar
           placeholder="Search title, category, vendor…"
           value={search}
@@ -144,7 +173,7 @@ export default function Expenses() {
         <p>Loading expenses...</p>
       ) : error ? (
         <p className="error-text">{error}</p>
-      ) : expenses.length === 0 ? (
+      ) : expenses.length === 0 && !fromDate && !toDate ? (
         <div className="empty-state">
           <p>No expenses found.</p>
           <p className="text-muted">
@@ -154,6 +183,8 @@ export default function Expenses() {
             Add First Expense
           </Link>
         </div>
+      ) : filteredExpenses.length === 0 ? (
+        <p className="text-muted">No expenses match your filters.</p>
       ) : (
         <>
           {/* Desktop table */}

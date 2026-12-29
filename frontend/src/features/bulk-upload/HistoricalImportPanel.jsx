@@ -17,6 +17,8 @@
 // panels on the Bulk Upload page: same heading, button row ("Upload Here"
 // file button), and tables use .properties-table. State, handlers, API calls
 // and the import flow are unchanged.
+// Dec 2026 (Item E): the cut-off date uses the shared DateInput (same value,
+// max, handler and disabled state as before).
 
 import { useRef, useState } from "react";
 import {
@@ -26,6 +28,7 @@ import {
   downloadBlob,
 } from "../../api/bulkUploads";
 import { rowsToCSV, downloadCSV } from "../../utils/csvExport";
+import DateInput from "../../components/DateInput";
 
 const DEFAULT_CUTOFF = "2026-11-30";
 
@@ -211,14 +214,12 @@ export default function HistoricalImportPanel() {
 
         <label className="text-sm flex items-center gap-sm">
           History up to
-          <input
-            type="date"
-            className="input"
+          <DateInput
+            ariaLabel="History up to"
             value={cutoff}
             max={new Date().toISOString().split("T")[0]}
             onChange={handleCutoffChange}
             disabled={busy}
-            style={{ width: "auto" }}
           />
         </label>
 

@@ -1,5 +1,6 @@
 // frontend/src/features/tickets/Tickets.jsx
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
+// Dec 2026 (Item E): From / To date filter on the date opened.
 //
 // Ticket list (Sprint 6). Shared by owner/finance/manager/tenant — the backend
 // scopes what each role sees. Mirrors the Expenses/Leases list pattern:
@@ -14,6 +15,7 @@ import { useProperty } from "../../context/PropertyContext";
 import Pagination from "../../components/Pagination";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
+import DateInput from "../../components/DateInput";
 
 const STATUSES = ["", "open", "assigned", "in_progress", "waiting", "resolved", "closed"];
 const PRIORITIES = ["", "low", "medium", "high", "critical"];
@@ -48,6 +50,17 @@ function dashboardBase(role) {
   }
 }
 
+// Item E: inclusive date-range check on a YYYY-MM-DD (or ISO datetime)
+// value. Compares the date part as text, so there's no timezone shift.
+const inDateRange = (value, from, to) => {
+  if (!from && !to) return true;
+  const d = String(value || "").slice(0, 10);
+  if (!d) return false;
+  if (from && d < from) return false;
+  if (to && d > to) return false;
+  return true;
+};
+
 const fmtDate = (d) =>
   d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 
@@ -62,6 +75,8 @@ export default function Tickets() {
   const [statusFilter, setStatusFilter] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("");
   const [search, setSearch] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -87,15 +102,16 @@ export default function Tickets() {
   useEffect(() => {
     setPage(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, statusFilter, priorityFilter]);
+  }, [search, statusFilter, priorityFilter, fromDate, toDate]);
 
   const filteredByFilters = useMemo(() => {
     return tickets.filter((t) => {
       if (statusFilter && t.status !== statusFilter) return false;
       if (priorityFilter && t.priority !== priorityFilter) return false;
+      if (!inDateRange(t.opened_at || t.created_at, fromDate, toDate)) return false;
       return true;
     });
-  }, [tickets, statusFilter, priorityFilter]);
+  }, [tickets, statusFilter, priorityFilter, fromDate, toDate]);
 
   const filtered = useMemo(() => {
     if (!search) return filteredByFilters;
@@ -153,6 +169,19 @@ export default function Tickets() {
             <option key={p} value={p}>{p}</option>
           ))}
         </select>
+
+        <DateInput
+          ariaLabel="From date"
+          value={fromDate}
+          max={toDate || undefined}
+          onChange={(e) => setFromDate(e.target.value)}
+        />
+        <DateInput
+          ariaLabel="To date"
+          value={toDate}
+          min={fromDate || undefined}
+          onChange={(e) => setToDate(e.target.value)}
+        />
 
         <SearchBar
           placeholder="Search title, description, category, tenant…"

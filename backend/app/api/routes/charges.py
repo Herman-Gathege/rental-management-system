@@ -11,6 +11,11 @@
 # Dec 2026 Item 12: status=outstanding returns every charge type that still
 # owes a balance (rent, water, garbage, electricity, service charge) except
 # deposits.
+#
+# Dec 2026 (Item E): list_charges takes optional from_date / to_date on
+# due_date (additive), applied server-side so they work with pagination.
+from typing import Optional
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
@@ -303,6 +308,10 @@ def list_charges(
     offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    # Item E: due-date range. Plain None defaults so direct calls in tests
+    # don't need to pass them.
+    from_date: Optional[date] = None,
+    to_date: Optional[date] = None,
 ):
     """
     List charges.
@@ -346,6 +355,10 @@ def list_charges(
 
     if lease_id:
         query = query.filter(Charge.lease_id == lease_id)
+    if from_date:
+        query = query.filter(Charge.due_date >= from_date)
+    if to_date:
+        query = query.filter(Charge.due_date <= to_date)
     if property_id:
         lease_ids = db.query(Lease.id).join(Unit, Lease.unit_id == Unit.id).filter(Unit.property_id == property_id).subquery()
         query = query.filter(Charge.lease_id.in_(lease_ids))

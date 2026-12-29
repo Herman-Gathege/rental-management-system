@@ -1,4 +1,4 @@
-#backend\app\api\routes\payments.py
+# backend/app/api/routes/payments.py
 #
 # Dec 2026 — role scoping (services/access_scope.py):
 #   - record: landlord or finance only; finance only on leases in their
@@ -7,6 +7,12 @@
 #   - list / get: landlord sees the whole org; finance and property managers
 #     only payments on leases in their assigned properties; a tenant only
 #     their own.
+#
+# Dec 2026 (Item D): list_payments takes optional payment_method,
+# payment_type, from_date and to_date filters (additive — omitted = no
+# filter). Applied server-side so they work with pagination.
+from typing import Optional
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -173,10 +179,19 @@ def list_payments(
     limit: int = Query(None, ge=1, le=200),
     offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    # Item D filters. Plain None defaults (still query params in FastAPI) so
+    # tests calling the route function directly don't need to pass them.
+    payment_method: Optional[str] = None,
+    payment_type: Optional[str] = None,
+    from_date: Optional[date] = None,
+    to_date: Optional[date] = None,
 ):
     """
     List payments.
+
+    Filters (Item D): payment_method (mpesa / cash / bank), payment_type
+    (rent / deposit), from_date / to_date on payment_date (inclusive).
 
     Pagination (Sprint 6.2 #3): when `limit` is provided, returns a paginated
     envelope { items, total, limit, offset }. When `limit` is omitted, returns
@@ -202,6 +217,15 @@ def list_payments(
             .filter(Unit.property_id == property_id).subquery()
         )
         query = query.filter(Payment.lease_id.in_(lease_ids))
+
+    if payment_method:
+        query = query.filter(Payment.payment_method == payment_method)
+    if payment_type:
+        query = query.filter(Payment.payment_type == payment_type)
+    if from_date:
+        query = query.filter(Payment.payment_date >= from_date)
+    if to_date:
+        query = query.filter(Payment.payment_date <= to_date)
 
     # Full-dataset search across tenant name, reference and method.
     if search and search.strip():
