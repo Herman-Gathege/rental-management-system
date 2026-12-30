@@ -1,10 +1,15 @@
-//frontend/src/features/auth/RegisterInvite.jsx
+// frontend/src/features/auth/RegisterInvite.jsx
+//
+// Dec 2026: the password field has a show / hide eye button (PasswordField),
+// same as the landlord sign-up. This page serves every invited role —
+// property managers, finance and tenants.
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import API from "../../api/client";
 import { checkPasswordStrength } from "../../utils/passwordStrength";
 import SEO from "../../components/SEO";
 import AuthShell from "../../components/auth/AuthShell";
+import PasswordField from "../../components/auth/PasswordField";
 
 export default function RegisterInvite() {
   const { token } = useParams();
@@ -152,9 +157,7 @@ export default function RegisterInvite() {
 
           {error && <div className="error-text">{error}</div>}
 
-          <input
-            className="input"
-            type="password"
+          <PasswordField
             placeholder="Password"
             autoComplete="new-password"
             required

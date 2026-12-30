@@ -1,10 +1,14 @@
-//frontend/src/features/auth/Register.jsx
+// frontend/src/features/auth/Register.jsx
+//
+// Dec 2026: the "Show / Hide" link under the password is now an eye button
+// inside the field (PasswordField), shared with the invite page.
 import { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { checkPasswordStrength } from "../../utils/passwordStrength";
 import SEO from "../../components/SEO";
 import AuthShell from "../../components/auth/AuthShell";
+import PasswordField from "../../components/auth/PasswordField";
 
 export default function Register() {
   const { register, login } = useAuth();
@@ -18,7 +22,6 @@ export default function Register() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
 
   const pw = useMemo(
     () => checkPasswordStrength(form.password, form.email),
@@ -104,24 +107,14 @@ export default function Register() {
           </div>
 
           <label htmlFor="register-password">Password</label>
-          <input
+          <PasswordField
             id="register-password"
-            className="input"
-            type={showPassword ? "text" : "password"}
             placeholder="Password"
             autoComplete="new-password"
             required
             value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })}
           />
-          <button
-            type="button"
-            className="btn-link"
-            onClick={() => setShowPassword((v) => !v)}
-            aria-label={showPassword ? "Hide password" : "Show password"}
-          >
-            {showPassword ? "Hide" : "Show"}
-          </button>
 
           {form.password && <PasswordStrength pw={pw} />}
 

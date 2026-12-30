@@ -1,3 +1,4 @@
+//frontend\src\components\auth\AuthShell.jsx
 import { useNavigate, Link } from "react-router-dom";
 import { FiArrowLeft, FiHome } from "react-icons/fi";
 
