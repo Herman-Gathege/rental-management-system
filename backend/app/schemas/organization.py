@@ -1,4 +1,5 @@
 # backend\app\schemas\organization.py
+# Dec 2026: NotificationSettingsUpdate for the landlord email alerts settings.
 from pydantic import BaseModel, EmailStr
 from typing import Optional
 from datetime import datetime
@@ -19,6 +20,16 @@ class OrganizationDetail(BaseModel):
     organization: OrganizationOut
     members: list
     my_role: str
+
+
+# ─── Notification settings (Dec 2026) ───
+
+class NotificationSettingsUpdate(BaseModel):
+    # Email the landlord's in-app alerts to their sign-up email. None = unchanged.
+    landlord_email_alerts: Optional[bool] = None
+    # Extra inbox that gets a copy of the landlord's alerts.
+    # None = unchanged, "" = remove it. Checked in the route.
+    notification_email: Optional[str] = None
 
 
 # ─── Invitation ───

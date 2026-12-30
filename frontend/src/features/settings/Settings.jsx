@@ -1,7 +1,8 @@
 // frontend/src/features/settings/Settings.jsx
 // Dec 2026 (Item A): page title + breadcrumb via <PageHeader>.
+// Dec 2026: Notifications tile (landlord email alerts).
 import { Link } from "react-router-dom";
-import { FiCheckSquare, FiClock, FiTag, FiTruck } from "react-icons/fi";
+import { FiBell, FiCheckSquare, FiClock, FiTag, FiTruck } from "react-icons/fi";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
 
@@ -29,13 +30,20 @@ export default function Settings() {
       colorClass: "",
     },
     {
+      title: "Notifications",
+      description: "Get your alerts by email and add an organization email for copies.",
+      icon: <FiBell size={24} aria-hidden="true" />,
+      link: "/owner/settings/notifications",
+      colorClass: "",
+    },
+    {
       title: "Activity History",
       description: "View a log of all changes made across the system.",
       icon: <FiClock size={24} aria-hidden="true" />,
       link: "/owner/history",
       colorClass: "tile-purple",
     },
-    // Future tiles can be added here: billing defaults, notifications, etc.
+    // Future tiles can be added here: billing defaults, etc.
   ];
 
   return (

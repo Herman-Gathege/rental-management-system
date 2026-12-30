@@ -1,4 +1,5 @@
 //frontend\src\routes\AppRoutes.jsx
+// Dec 2026: /owner/settings/notifications (landlord email alerts).
 import { Routes, Route } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
 import PublicHome from "../pages/public/PublicHome";
@@ -68,6 +69,7 @@ import Settings from "../features/settings/Settings";
 import ChecklistTemplate from "../features/settings/ChecklistTemplate";
 import ExpenseCategoriesSettings from "../features/settings/ExpenseCategoriesSettings";
 import VendorsSettings from "../features/settings/VendorsSettings";
+import NotificationSettings from "../features/settings/NotificationSettings";
 
 /* Profile (Sprint 4.5 profile menu — role-agnostic) */
 import Profile from "../features/profile/Profile";
@@ -227,6 +229,7 @@ export default function AppRoutes() {
         <Route path="settings/checklist" element={<ChecklistTemplate />} />
         <Route path="settings/expense-categories" element={<ExpenseCategoriesSettings />} />
         <Route path="settings/vendors" element={<VendorsSettings />} />
+        <Route path="settings/notifications" element={<NotificationSettings />} />
 
         {/* Notifications */}
         <Route path="notifications" element={<Notifications />} />

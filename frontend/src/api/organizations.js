@@ -1,4 +1,5 @@
-//frontend\src\api\organizations.js
+// frontend/src/api/organizations.js
+// Dec 2026: notification settings (landlord email alerts).
 
 import API from "./client";
 
@@ -23,5 +24,18 @@ export const acceptInvitation = async (token) => {
 /* LIST pending invitations */
 export const getInvitations = async () => {
   const { data } = await API.get("/organizations/invitations");
+  return data;
+};
+
+/* GET notification settings (landlord only) */
+export const getNotificationSettings = async () => {
+  const { data } = await API.get("/organizations/notification-settings");
+  return data;
+};
+
+/* UPDATE notification settings (landlord only).
+   payload: { landlord_email_alerts: bool, notification_email: string ("" removes it) } */
+export const updateNotificationSettings = async (payload) => {
+  const { data } = await API.put("/organizations/notification-settings", payload);
   return data;
 };

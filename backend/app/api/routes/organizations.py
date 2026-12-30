@@ -1,4 +1,9 @@
 #backend\app\api\routes\organizations.py
+#
+# Dec 2026: GET/PUT /organizations/notification-settings — the landlord turns
+# their alert emails on/off and sets an optional organization notification
+# email. Importing landlord_email_alerts also switches on the email hook
+# (see app/services/landlord_email_alerts.py).
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
@@ -12,7 +17,7 @@ from app.models.role import Role
 from app.models.organization import Organization
 from app.models.organization_member import OrganizationMember
 from app.models.organization_invitation import OrganizationInvitation
-from app.schemas.organization import InviteRequest, InvitationOut
+from app.schemas.organization import InviteRequest, InvitationOut, NotificationSettingsUpdate
 from app.schemas.auth import RegisterInviteSchema
 from app.core.roles import LANDLORD, ALL_ROLES, TENANT
 from app.core.password_policy import validate_password
@@ -22,6 +27,7 @@ from app.services import password_history_service
 from app.services import audit_service
 from app.core.security import hash_password
 from app.core.jwt import create_access_token
+from app.services.landlord_email_alerts import clean_notification_email
 
 
 router = APIRouter(prefix="/organizations", tags=["Organizations"])
@@ -70,6 +76,88 @@ def get_my_organization(
         ],
         "my_role": membership.role.name
     }
+
+
+# ─── Notification settings (Dec 2026 — landlord email alerts) ───
+
+def _landlord_org(db: Session, current_user: User) -> Organization:
+    membership = (
+        db.query(OrganizationMember)
+        .filter(OrganizationMember.user_id == current_user.id)
+        .first()
+    )
+    if not membership:
+        raise HTTPException(status_code=403, detail="You do not belong to any organization")
+    if not membership.role or membership.role.name.upper() != LANDLORD:
+        raise HTTPException(status_code=403, detail="Only landlords can change notification settings")
+    org = db.query(Organization).filter(Organization.id == membership.organization_id).first()
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    return org
+
+
+def _notification_settings_payload(org: Organization, current_user: User) -> dict:
+    return {
+        "organization_name": org.name,
+        "landlord_email": current_user.email,
+        "landlord_email_alerts": bool(
+            org.landlord_email_alerts if org.landlord_email_alerts is not None else True
+        ),
+        "notification_email": org.notification_email,
+    }
+
+
+@router.get("/notification-settings")
+def get_notification_settings(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    org = _landlord_org(db, current_user)
+    return _notification_settings_payload(org, current_user)
+
+
+@router.put("/notification-settings")
+def update_notification_settings(
+    payload: NotificationSettingsUpdate,
+    request: Request = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    org = _landlord_org(db, current_user)
+
+    old_values = {
+        "landlord_email_alerts": org.landlord_email_alerts,
+        "notification_email": org.notification_email,
+    }
+
+    if payload.notification_email is not None:
+        try:
+            org.notification_email = clean_notification_email(payload.notification_email)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    if payload.landlord_email_alerts is not None:
+        org.landlord_email_alerts = bool(payload.landlord_email_alerts)
+
+    audit_service.log_action(
+        db=db,
+        organization_id=org.id,
+        user_id=current_user.id,
+        action="update",
+        entity_type="organization",
+        entity_id=org.id,
+        description="Updated notification settings",
+        old_values=old_values,
+        new_values={
+            "landlord_email_alerts": org.landlord_email_alerts,
+            "notification_email": org.notification_email,
+        },
+        ip_address=audit_service.get_client_ip(request) if request is not None else None,
+    )
+
+    db.commit()
+    db.refresh(org)
+    return _notification_settings_payload(org, current_user)
 
 
 # ─── Invite User to Organization ───
