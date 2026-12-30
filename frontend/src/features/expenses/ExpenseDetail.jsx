@@ -1,4 +1,6 @@
 // frontend/src/features/expenses/ExpenseDetail.jsx
+// Dec 2026: file links go through fileUrl() so links saved with localhost
+// open on the live site.
 //
 // Expense detail (Sprint 5). Shows the full record, the workflow action buttons
 // (submit / approve / reject / pay) shown per role + status, and the receipts
@@ -22,6 +24,7 @@ import {
 } from "../../api/expenses";
 import { useAuth } from "../../context/AuthContext";
 import PageHeader from "../../components/PageHeader";
+import { fileUrl } from "../../utils/fileUrl";
 
 const money = (n) =>
   "KES " + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2 });
@@ -328,7 +331,7 @@ export default function ExpenseDetail() {
                 </div>
                 <div className="flex gap-sm">
                   <a
-                    href={a.file_url}
+                    href={fileUrl(a.file_url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-secondary btn-sm"

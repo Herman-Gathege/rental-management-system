@@ -1,4 +1,6 @@
 // frontend/src/features/tenants/EditTenant.jsx
+// Dec 2026: file links go through fileUrl() so links saved with localhost
+// open on the live site.
 // Dec 2026 (Item A): breadcrumb + title via <PageHeader>. This page is the
 // tenant detail page (the Tenants list "View" button opens it).
 // Dec 2026 (Item 7): "Delete tenant" (landlord only). The server refuses a
@@ -16,6 +18,7 @@ import {
 } from "../../api/tenants";
 import CollapsibleSection from "../../components/CollapsibleSection";
 import PageHeader from "../../components/PageHeader";
+import { fileUrl } from "../../utils/fileUrl";
 
 // ID types limited to one document each (re-uploading replaces). Mirrors
 // SINGLETON_DOCUMENT_TYPES on the backend. "other" allows multiple.
@@ -290,7 +293,7 @@ export default function EditTenant() {
                 </div>
                 <div className="flex gap-sm">
                   <a
-                    href={doc.file_url}
+                    href={fileUrl(doc.file_url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-secondary btn-sm"
@@ -466,7 +469,7 @@ function DocSlot({ label, documentType, doc, onUpload, onDelete, uploadingType }
         </div>
         <div className="flex gap-sm">
           <a
-            href={doc.file_url}
+            href={fileUrl(doc.file_url)}
             target="_blank"
             rel="noopener noreferrer"
             className="btn btn-secondary btn-sm"

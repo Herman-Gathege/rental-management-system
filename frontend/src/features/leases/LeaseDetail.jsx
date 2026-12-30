@@ -1,4 +1,6 @@
 // frontend/src/features/leases/LeaseDetail.jsx
+// Dec 2026: file links go through fileUrl() so links saved with localhost
+// open on the live site.
 //
 // Bundle 2 (Dec 2026) — transfer a tenant between units:
 //   - "Transfer to another unit" card for Landlord + Property Manager on an
@@ -32,6 +34,7 @@ import {
   updateLease,
 } from "../../api/leases";
 import { getUnits } from "../../api/units";
+import { fileUrl } from "../../utils/fileUrl";
 
 // Today's date as YYYY-MM-DD in the user's own timezone (toISOString would
 // give the UTC date, which is yesterday for Kenyan users before 3am).
@@ -737,7 +740,7 @@ export default function LeaseDetail() {
 
                     <div className="flex gap-sm">
                       <a
-                        href={url}
+                        href={fileUrl(url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="btn btn-secondary btn-sm"
@@ -746,7 +749,7 @@ export default function LeaseDetail() {
                       </a>
 
                       <a
-                        href={url}
+                        href={fileUrl(url)}
                         download
                         className="btn btn-secondary btn-sm"
                       >

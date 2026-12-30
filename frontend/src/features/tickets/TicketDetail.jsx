@@ -1,4 +1,6 @@
 // frontend/src/features/tickets/TicketDetail.jsx
+// Dec 2026: file links go through fileUrl() so links saved with localhost
+// open on the live site.
 //
 // Ticket detail (Sprint 6). Shows ticket info, role-aware lifecycle action
 // buttons (Pizza Inn stages), an assignee picker (Landlord/PM), the message
@@ -42,6 +44,7 @@ import {
 import { getMyOrganization } from "../../api/organizations";
 import { useAuth } from "../../context/AuthContext";
 import PageHeader from "../../components/PageHeader";
+import { fileUrl } from "../../utils/fileUrl";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────
 
@@ -628,7 +631,7 @@ export default function TicketDetail() {
                 </div>
                 <div className="flex gap-sm">
                   <a
-                    href={a.file_url}
+                    href={fileUrl(a.file_url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-secondary btn-sm"

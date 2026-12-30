@@ -1,4 +1,6 @@
 // frontend/src/features/profile/Profile.jsx
+// Dec 2026: file links go through fileUrl() so links saved with localhost
+// open on the live site.
 //
 // Profile page (Sprint 4.5 profile menu). Role-agnostic — reachable by every
 // role under their own prefix (/owner/profile, /finance/profile, etc.).
@@ -23,6 +25,7 @@ import {
 } from "../../api/tenants";
 import SEO from "../../components/SEO";
 import PageHeader from "../../components/PageHeader";
+import { fileUrl } from "../../utils/fileUrl";
 
 const DOC_TYPE_LABELS = {
   national_id_front: "National ID (Front)",
@@ -344,7 +347,7 @@ export default function Profile() {
 
                     <div className="flex gap-sm">
                       <a
-                        href={d.file_url}
+                        href={fileUrl(d.file_url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="btn btn-secondary btn-sm"
@@ -352,7 +355,7 @@ export default function Profile() {
                         View
                       </a>
                       <a
-                        href={d.file_url}
+                        href={fileUrl(d.file_url)}
                         download
                         className="btn btn-secondary btn-sm"
                       >
