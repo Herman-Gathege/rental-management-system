@@ -1,3 +1,4 @@
+#backend\app\services\email_service.py
 """
 Transactional email via Resend.
 
