@@ -13,6 +13,8 @@
 // Dec 2026 (Batch B, Item 1): Export (Excel / PDF) of the report on screen,
 // with the current filters. The rent roll export fetches every matching row,
 // not just the page shown.
+// Dec 2026: the separate "Download CSV" button is gone — CSV is now an
+// option in the Export menu (same columns and filters).
 
 import { useEffect, useState } from "react";
 
@@ -23,7 +25,6 @@ import {
   getCollectionReport,
   getVendorReport,
   getProfitByProperty,
-  downloadReportCsv,
 } from "../../api/reports";
 
 import ReportFilters from "./ReportFilters";
@@ -119,8 +120,6 @@ export default function Reports() {
 
   const [loading, setLoading] = useState(false);
 
-  const [downloading, setDownloading] = useState(false);
-
   const [error, setError] = useState("");
 
   // Rent Roll is server-paginated (Group D); the other reports return full
@@ -214,25 +213,6 @@ export default function Reports() {
     page,
   ]);
 
-  const handleDownload = async () => {
-    setDownloading(true);
-
-    try {
-      const path =
-        active === "profit"
-          ? "profit-by-property"
-          : active;
-
-      await downloadReportCsv(path, opts());
-    } catch {
-      setError(
-        "Could not download the CSV."
-      );
-    } finally {
-      setDownloading(false);
-    }
-  };
-
   return (
     <section className="properties-page">
       <SEO title="Reports · AlphaOne" />
@@ -243,7 +223,6 @@ export default function Reports() {
         crumbs={[{ label: "Reports" }]}
         title="Reports"
         actions={
-          <div className="flex gap-sm">
           <ExportMenu
             columns={EXPORT_COLUMNS[active]}
             // Rent roll is paginated: without a limit the server returns
@@ -254,20 +233,6 @@ export default function Reports() {
             filename={`report-${active}`}
             title={`${current.label} Report`}
           />
-          <button
-            className="btn btn-primary"
-            onClick={handleDownload}
-            disabled={
-              downloading ||
-              loading ||
-              rows.length === 0
-            }
-          >
-            {downloading
-              ? "Preparing..."
-              : "Download CSV"}
-          </button>
-          </div>
         }
       />
 

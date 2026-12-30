@@ -1,6 +1,6 @@
 // frontend/src/components/ExportMenu.jsx
 //
-// "Export" button with an Excel / PDF menu (Batch B, Item 1).
+// "Export" button with an Excel / CSV / PDF menu (Batch B, Item 1).
 //
 // Props:
 //   columns  [{ label, value: (row) => any }] — match the visible table
@@ -10,10 +10,12 @@
 //   filename base file name, e.g. "payments" (a date is added)
 //   title    heading printed on the PDF
 //   disabled e.g. when the list is empty
+//
+// Dec 2026: CSV (.csv) added — same columns and rows as the Excel export.
 import { useEffect, useRef, useState } from "react";
-import { FiDownload, FiChevronDown, FiFileText, FiFile } from "react-icons/fi";
+import { FiDownload, FiChevronDown, FiFileText, FiFile, FiList } from "react-icons/fi";
 import { Button, Menu, MenuItem, CircularProgress } from "@mui/material";
-import { exportExcel, exportPdf } from "../utils/exportTable";
+import { exportExcel, exportCsv, exportPdf } from "../utils/exportTable";
 
 export default function ExportMenu({ columns, rows, getRows, filename, title, disabled }) {
   const [anchorEl, setAnchorEl] = useState(null);
@@ -43,6 +45,7 @@ export default function ExportMenu({ columns, rows, getRows, filename, title, di
       const list = Array.isArray(data) ? data : data?.items || [];
       const args = { columns, rows: list, filename, title, sheetName: title || filename };
       if (kind === "xlsx") exportExcel(args);
+      else if (kind === "csv") exportCsv(args);
       else exportPdf(args);
     } catch (err) {
       setError(err?.response?.data?.detail || "Export failed. Please try again.");
@@ -76,6 +79,10 @@ export default function ExportMenu({ columns, rows, getRows, filename, title, di
         <MenuItem onClick={() => run("xlsx")} disabled={busy}>
           <FiFileText size={14} aria-hidden="true" style={{ marginRight: 8 }} />
           Excel (.xlsx)
+        </MenuItem>
+        <MenuItem onClick={() => run("csv")} disabled={busy}>
+          <FiList size={14} aria-hidden="true" style={{ marginRight: 8 }} />
+          CSV (.csv)
         </MenuItem>
         <MenuItem onClick={() => run("pdf")} disabled={busy}>
           <FiFile size={14} aria-hidden="true" style={{ marginRight: 8 }} />

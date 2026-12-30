@@ -1,7 +1,7 @@
 // frontend/src/utils/exportTable.js
 //
 // Table export helper (Batch B, Item 1). Turns { columns, rows } into an
-// Excel (.xlsx) or PDF (.pdf) download.
+// Excel (.xlsx), CSV (.csv) or PDF (.pdf) download.
 //
 //   columns: [{ label: "Tenant", value: (row) => row.tenant_name }, ...]
 //   rows:    the rows to export — callers pass the CURRENT filtered rows.
@@ -46,6 +46,27 @@ export function exportExcel({ columns, rows, filename, sheetName = "Sheet1" }) {
   // Sheet names are limited to 31 characters and can't contain : \ / ? * [ ]
   XLSX.utils.book_append_sheet(book, sheet, sheetName.replace(/[:\\/?*[\]]/g, "").slice(0, 31));
   XLSX.writeFile(book, `${stamped(filename)}.xlsx`);
+}
+
+// CSV: RFC 4180 quoting, CRLF line endings, and a UTF-8 BOM so Excel shows
+// characters like "—" and "·" correctly when the file is double-clicked.
+const csvCell = (v) => {
+  const s = v === null || v === undefined ? "" : String(v);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+export function exportCsv({ columns, rows, filename }) {
+  const { head, body } = buildMatrix(columns, rows);
+  const text = [head, ...body].map((r) => r.map(csvCell).join(",")).join("\r\n");
+  const blob = new Blob(["\uFEFF" + text], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${stamped(filename)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 export function exportPdf({ columns, rows, filename, title }) {
