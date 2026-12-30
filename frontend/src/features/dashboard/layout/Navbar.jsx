@@ -207,7 +207,10 @@ export default function Navbar({ mobileOpen = false, onMobileMenuClick }) {
       </div>
 
       {/* CENTER */}
-      <div className="flex flex-col items-center text-sm hidden-mobile gap-1">
+      <div
+        className="flex flex-col items-center text-sm hidden-mobile"
+        style={{ gap: '4px' }}
+      >
         <span className="text-muted">{formattedDate}</span>
         <span className="text-bold">{formattedTime}</span>
       </div>
