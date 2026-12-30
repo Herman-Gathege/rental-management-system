@@ -1,4 +1,8 @@
-//frontend\src\features\inspections\ConductInspection.jsx
+// frontend/src/features/inspections/ConductInspection.jsx
+//
+// Dec 2026: photo links and thumbnails go through fileUrl() so photos saved
+// with a localhost link show on the live site. Removing a photo still sends
+// the stored URL, which is what the server matches on.
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import SignatureCanvas from "react-signature-canvas";
@@ -13,6 +17,7 @@ import {
   addInspectionNote,
 } from "../../api/inspections";
 import { getLease } from "../../api/leases";
+import { fileUrl } from "../../utils/fileUrl";
 
 // const CONDITIONS = [
 //   { value: "good", label: "Good" },
@@ -562,12 +567,12 @@ function InspectionItemCard({
                 {moveInItem.photo_urls.map((url) => (
                   <a
                     key={url}
-                    href={url}
+                    href={fileUrl(url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="move-in-photo-thumb"
                   >
-                    <img src={url} alt="Move-in" />
+                    <img src={fileUrl(url)} alt="Move-in" />
                   </a>
                 ))}
               </div>
@@ -651,8 +656,8 @@ function InspectionItemCard({
         <div className="inspection-photos-grid">
           {item.photo_urls.map((url) => (
             <div key={url} className="inspection-photo-thumb">
-              <a href={url} target="_blank" rel="noopener noreferrer">
-                <img src={url} alt="Inspection" />
+              <a href={fileUrl(url)} target="_blank" rel="noopener noreferrer">
+                <img src={fileUrl(url)} alt="Inspection" />
               </a>
               {!isLocked && (
                 <button
