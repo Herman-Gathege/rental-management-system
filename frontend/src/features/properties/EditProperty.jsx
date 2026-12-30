@@ -1,12 +1,16 @@
-//frontend\src\features\properties\EditProperty.jsx
+// frontend/src/features/properties/EditProperty.jsx
 //
 // Bundle 3 (Dec 2026): "Optional deposits" switches. Each one turns on an
 // optional deposit field on this property's leases (water, garbage,
 // electricity, service charge). All off by default; leases already carrying
 // a deposit keep it if a switch is later turned off.
+//
+// Dec 2026: breadcrumb header (Dashboard > Properties > name > Edit). The
+// name in the crumb is the saved one, so it doesn't change while typing.
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getProperty, updateProperty } from "../../api/properties";
+import PageHeader from "../../components/PageHeader";
 
 const DEPOSIT_SWITCHES = [
   { key: "offers_water_deposit", label: "Water deposit", hint: "Worked out per lease as rate per unit × basis." },
@@ -28,6 +32,7 @@ export default function EditProperty() {
     offers_electricity_deposit: false,
     offers_service_charge_deposit: false,
   });
+  const [savedName, setSavedName] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -36,6 +41,7 @@ export default function EditProperty() {
     const fetch = async () => {
       try {
         const data = await getProperty(propertyId);
+        setSavedName(data.name || "");
         setForm({
           name: data.name,
           address: data.address,
@@ -75,7 +81,14 @@ export default function EditProperty() {
 
   return (
     <section className="properties-page">
-      <h2>Edit Property</h2>
+      <PageHeader
+        crumbs={[
+          { label: "Properties", to: "/owner/properties" },
+          { label: savedName || "Property", to: `/owner/properties/${propertyId}` },
+          { label: "Edit" },
+        ]}
+        title="Edit Property"
+      />
       {error && <div className="error-text">{error}</div>}
       <div className="property-form card">
         <div className="form-group"><label>Name</label><input className="input" name="name" value={form.name} onChange={handleChange} /></div>

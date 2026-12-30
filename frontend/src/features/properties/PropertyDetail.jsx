@@ -3,9 +3,11 @@
 // the list replaces the old back link.
 // Dec 2026 (Item 7): "Delete property" (landlord only). The server refuses a
 // property that still has units and says why.
+// Dec 2026: "Edit property" (landlord only) opens the existing edit page, and
+// an "Optional deposits" card shows which deposits this property offers.
 
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import {
   getProperty,
@@ -18,6 +20,13 @@ import {
 import { getMyOrganization } from "../../api/organizations";
 import PageHeader from "../../components/PageHeader";
 // import "./Properties.css";
+
+const DEPOSIT_SWITCHES = [
+  { key: "offers_water_deposit", label: "Water deposit" },
+  { key: "offers_garbage_deposit", label: "Garbage deposit" },
+  { key: "offers_electricity_deposit", label: "Electricity deposit" },
+  { key: "offers_service_charge_deposit", label: "Service charge deposit" },
+];
 
 export default function PropertyDetail() {
   const { propertyId } = useParams();
@@ -149,13 +158,21 @@ export default function PropertyDetail() {
         title={property.name}
         actions={
           isLandlord ? (
-            <button
-              className="btn btn-danger btn-sm"
-              onClick={handleDeleteProperty}
-              disabled={deleting}
-            >
-              {deleting ? "Deleting…" : "Delete property"}
-            </button>
+            <div className="flex gap-sm">
+              <Link
+                to={`/owner/properties/${propertyId}/edit`}
+                className="btn btn-primary btn-sm"
+              >
+                Edit property
+              </Link>
+              <button
+                className="btn btn-danger btn-sm"
+                onClick={handleDeleteProperty}
+                disabled={deleting}
+              >
+                {deleting ? "Deleting…" : "Delete property"}
+              </button>
+            </div>
           ) : undefined
         }
       />
@@ -182,6 +199,32 @@ export default function PropertyDetail() {
             <label>Created</label>
             <span>{new Date(property.created_at).toLocaleDateString()}</span>
           </div>
+        </div>
+      </div>
+
+      {/* Optional deposits (Bundle 3 switches, edited on the edit page) */}
+      <div className="card mt-md">
+        <div className="flex items-center justify-between">
+          <h3>Optional Deposits</h3>
+          {isLandlord && (
+            <Link to={`/owner/properties/${propertyId}/edit`} className="btn-link">
+              Change
+            </Link>
+          )}
+        </div>
+        <p className="text-sm text-muted">
+          The base deposit is always charged. These extra deposits appear on
+          new leases at this property when switched on.
+        </p>
+        <div className="flex gap-sm flex-wrap mt-sm">
+          {DEPOSIT_SWITCHES.map((d) => (
+            <span
+              key={d.key}
+              className={`status-pill ${property[d.key] ? "status-ok" : "status-paid"}`}
+            >
+              {d.label}: {property[d.key] ? "On" : "Off"}
+            </span>
+          ))}
         </div>
       </div>
 
