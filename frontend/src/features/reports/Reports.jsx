@@ -15,6 +15,10 @@
 // not just the page shown.
 // Dec 2026: the separate "Download CSV" button is gone — CSV is now an
 // option in the Export menu (same columns and filters).
+// Dec 2026: the report is picked from a "Report" dropdown in the filters
+// (the four buttons are gone), and every report — Rent Roll included — takes
+// a From / To date range. Status and search only apply to the Rent Roll, so
+// they're cleared when switching to another report.
 
 import { useEffect, useState } from "react";
 
@@ -82,7 +86,8 @@ const REPORTS = [
   {
     key: "rent-roll",
     label: "Rent Roll",
-    hasDates: false,
+    // Leases running at any point in the range (server-side).
+    hasDates: true,
   },
   {
     key: "collection",
@@ -236,31 +241,20 @@ export default function Reports() {
         }
       />
 
-      {/* Report Tabs */}
-
-      <div className="flex gap-sm flex-wrap mb-md">
-
-        {REPORTS.map((report) => (
-          <button
-            key={report.key}
-            className={`btn btn-sm ${
-              active === report.key
-                ? "btn-primary"
-                : "btn-secondary"
-            }`}
-            onClick={() =>
-              setActive(report.key)
-            }
-          >
-            {report.label}
-          </button>
-        ))}
-
-      </div>
-
       {/* Filters */}
 
       <ReportFilters
+        reports={REPORTS}
+        reportType={active}
+        setReportType={(key) => {
+          // Status and tenant search only apply to the Rent Roll.
+          if (key !== "rent-roll") {
+            setStatus("");
+            setSearch("");
+          }
+          setActive(key);
+        }}
+
         properties={properties}
 
         propertyId={propertyId}

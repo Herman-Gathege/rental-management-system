@@ -4,11 +4,20 @@
 // end date (the rent roll now returns them).
 // Dec 2026 (Item E): From / To use the shared DateInput. The values and how
 // they're sent are unchanged.
+// Dec 2026: the report picker is a dropdown here (it replaces the Rent Roll /
+// Collection / Vendor / Profitability buttons), and From / To show for every
+// report. Lease Status and Tenant Search only apply to the Rent Roll, so they
+// only show there. The MUI DateInput carries its own "From" / "To" label, so
+// the separate labels above the date fields are gone.
 import React from "react";
 import SearchBar from "../../components/ui/SearchBar";
 import DateInput from "../../components/DateInput";
 
 export default function ReportFilters({
+  reports = [],
+  reportType,
+  setReportType,
+
   properties = [],
   propertyId,
   setPropertyId,
@@ -25,18 +34,35 @@ export default function ReportFilters({
   endDate,
   setEndDate,
 
-  showDates = false,
+  showDates = true,
 }) {
+  const isRentRoll = reportType === "rent-roll";
+
   return (
     <div className="card mb-md">
       <div
         className="grid gap-md"
-        style={{
-          gridTemplateColumns: showDates
-            ? "repeat(auto-fit,minmax(220px,1fr))"
-            : "repeat(auto-fit,minmax(250px,1fr))",
-        }}
+        style={{ gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", alignItems: "end" }}
       >
+        {/* Report */}
+        {reports.length > 0 && (
+          <div className="form-group">
+            <label htmlFor="report-type">Report</label>
+            <select
+              id="report-type"
+              className="input"
+              value={reportType}
+              onChange={(e) => setReportType(e.target.value)}
+            >
+              {reports.map((r) => (
+                <option key={r.key} value={r.key}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         {/* Property */}
         <div className="form-group">
           <label htmlFor="property">
@@ -62,52 +88,53 @@ export default function ReportFilters({
           </select>
         </div>
 
-        {/* Status */}
-        <div className="form-group">
-          <label htmlFor="status">
-            Lease Status
-          </label>
+        {/* Status (rent roll only) */}
+        {isRentRoll && (
+          <div className="form-group">
+            <label htmlFor="status">
+              Lease Status
+            </label>
 
-          <select
-            id="status"
-            className="input"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            <option value="">All</option>
-            <option value="active">Active</option>
-            <option value="ended">Ended</option>
-            <option value="terminated">Terminated</option>
-          </select>
-        </div>
+            <select
+              id="status"
+              className="input"
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+            >
+              <option value="">All</option>
+              <option value="active">Active</option>
+              <option value="ended">Ended</option>
+              <option value="terminated">Terminated</option>
+            </select>
+          </div>
+        )}
 
-        {/* Search */}
-        <div className="form-group">
-          <label htmlFor="search">
-            Tenant Search
-          </label>
+        {/* Search (rent roll only) */}
+        {isRentRoll && (
+          <div className="form-group">
+            <label htmlFor="search">
+              Tenant Search
+            </label>
 
-          <SearchBar
-            id="search"
-            placeholder="Search tenant…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
+            <SearchBar
+              id="search"
+              placeholder="Search tenant…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        )}
 
         {/* Date filters */}
         {showDates && (
           <>
             <div className="form-group">
-              <label htmlFor="start">
-                From
-              </label>
-
               <DateInput
                 id="start"
                 ariaLabel="From date"
-          label="From"
+                label="From"
                 value={startDate}
+                max={endDate || undefined}
                 onChange={(e) =>
                   setStartDate(e.target.value)
                 }
@@ -115,15 +142,12 @@ export default function ReportFilters({
             </div>
 
             <div className="form-group">
-              <label htmlFor="end">
-                To
-              </label>
-
               <DateInput
                 id="end"
                 ariaLabel="To date"
-          label="To"
+                label="To"
                 value={endDate}
+                min={startDate || undefined}
                 onChange={(e) =>
                   setEndDate(e.target.value)
                 }
