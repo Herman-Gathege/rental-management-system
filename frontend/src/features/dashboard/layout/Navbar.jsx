@@ -211,8 +211,18 @@ export default function Navbar({ mobileOpen = false, onMobileMenuClick }) {
         className="flex flex-col items-center text-sm hidden-mobile"
         style={{ gap: '4px' }}
       >
-        <span className="text-muted">{formattedDate}</span>
-        <span className="text-bold">{formattedTime}</span>
+        <span
+          className="text-muted"
+          style={{ display: 'block', marginBottom: '6px' }}
+        >
+          {formattedDate}
+        </span>
+        <span
+          className="text-bold"
+          style={{ display: 'block' }}
+        >
+          {formattedTime}
+        </span>
       </div>
 
       {/* RIGHT */}
