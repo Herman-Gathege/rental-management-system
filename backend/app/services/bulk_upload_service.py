@@ -39,6 +39,10 @@ Bundle 4 (Dec 2026) — optional deposit columns on the tenant upload:
   - A deposit the unit's property hasn't switched on rejects that row.
   - Each filled deposit gets its own deposit charge on the uploaded lease,
     created by deposit_service exactly as the lease form does.
+
+Dec 2026 — blocked units: a row that would put an active (or
+pending-inspection) lease on a unit that's Blocked or Under repair is
+rejected with the reason. Ended / terminated rows (past leases) are allowed.
 """
 from __future__ import annotations
 
@@ -67,6 +71,25 @@ from app.services.deposit_service import (
     OPTIONAL_DEPOSITS,
     create_lease_deposit_charges,
 )
+from app.services.unit_availability import unit_block_reason
+
+# Lease statuses that put a tenant in the unit now (blocked units refuse these).
+_OCCUPYING_STATUSES = {"active", "pending_inspection"}
+
+
+def _load_blocked_units(db: Session, organization_id: str) -> dict:
+    """unit_id -> reason, for units in this org that can't take a tenant."""
+    out = {}
+    for unit in (
+        db.query(Unit)
+        .join(Property, Property.id == Unit.property_id)
+        .filter(Property.organization_id == organization_id)
+        .all()
+    ):
+        reason = unit_block_reason(unit)
+        if reason:
+            out[unit.id] = reason
+    return out
 
 
 class _SpreadsheetReader:
@@ -987,6 +1010,7 @@ def _validate_lease_row(
     active_lease_unit_ids: set[str],
     seen_lease_unit_ids_in_csv: set[str],
     property_deposit_settings: Optional[dict] = None,
+    blocked_units: Optional[dict] = None,
 ) -> tuple[Optional[dict], str, str]:
     property_name = _clean(row.get("property_name"))
     unit_name = _clean(row.get("unit"))
@@ -1068,6 +1092,10 @@ def _validate_lease_row(
 
     if unit_id in active_lease_unit_ids or unit_id in seen_lease_unit_ids_in_csv:
         return None, identifier, f"Unit {unit_name} already has an active lease"
+
+    # Dec 2026: no tenant on a blocked / under-repair unit.
+    if lease_status in _OCCUPYING_STATUSES and blocked_units and unit_id in blocked_units:
+        return None, identifier, blocked_units[unit_id]
 
     optional_values, optional_display, deposit_error = _parse_optional_deposits(
         row,
@@ -1225,6 +1253,7 @@ def parse_and_import_tenants(
     unit_lookup: dict[tuple[str, str], str] = {}
     property_name_to_id: dict[str, str] = {}
     property_deposit_settings: dict = {}
+    blocked_units: dict = {}
     if lease_mode:
         for (pid, pname) in (
             db.query(Property.id, Property.name)
@@ -1246,6 +1275,7 @@ def parse_and_import_tenants(
             db.query(Lease.unit_id).filter(Lease.status == "active").all()
         }
         property_deposit_settings = _load_property_deposit_settings(db, organization_id)
+        blocked_units = _load_blocked_units(db, organization_id)
 
     # ── Duplicates within the CSV ──────────────────────────────────────
     seen_phone_in_csv: set[str] = set()
@@ -1286,7 +1316,7 @@ def parse_and_import_tenants(
             lease_data, lease_identifier, lease_error = _validate_lease_row(
                 row, i, property_name_to_id, unit_lookup,
                 active_lease_unit_ids, seen_lease_unit_ids_in_csv,
-                property_deposit_settings,
+                property_deposit_settings, blocked_units,
             )
             if lease_error:
                 result.skipped.append(RowResult(i, identifier, lease_error))
@@ -1492,6 +1522,7 @@ def build_tenant_preview(
     property_name_to_id: dict[str, str] = {}
     active_lease_unit_ids: set[str] = set()
     property_deposit_settings: dict = {}
+    blocked_units: dict = {}
     if lease_mode:
         for (pid, pname) in (
             db.query(Property.id, Property.name)
@@ -1513,6 +1544,7 @@ def build_tenant_preview(
             db.query(Lease.unit_id).filter(Lease.status == "active").all()
         }
         property_deposit_settings = _load_property_deposit_settings(db, organization_id)
+        blocked_units = _load_blocked_units(db, organization_id)
 
     seen_phone_in_csv: set[str] = set()
     seen_alt_phone_in_csv: set[str] = set()
@@ -1560,7 +1592,7 @@ def build_tenant_preview(
             lease_data, lease_identifier, lease_error = _validate_lease_row(
                 row, i, property_name_to_id, unit_lookup,
                 active_lease_unit_ids, seen_lease_unit_ids_in_csv,
-                property_deposit_settings,
+                property_deposit_settings, blocked_units,
             )
             if lease_error:
                 rows.append({

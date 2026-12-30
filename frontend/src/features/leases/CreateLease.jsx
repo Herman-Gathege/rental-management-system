@@ -1,4 +1,4 @@
-//frontend\src\features\leases\CreateLease.jsx
+// frontend/src/features/leases/CreateLease.jsx
 //
 // Bundle 3 (Dec 2026):
 //   - Base deposit is required (0 allowed for no deposit).
@@ -15,6 +15,10 @@
 //     (instead of grid-2 / grid-3), and water shows a worked example once a
 //     rate is entered.
 //   - A starting meter reading of 0 is accepted (a new meter starts at 0).
+//
+// Dec 2026: vacant units that are Blocked or Under repair still show in the
+// unit list, greyed out with the reason, and can't be picked (the server
+// refuses them too).
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { createLease, uploadSignedLease } from "../../api/leases";
@@ -29,6 +33,9 @@ const OPTIONAL_DEPOSITS = [
   { field: "electricity_deposit", switch: "offers_electricity_deposit", label: "Electricity deposit" },
   { field: "service_charge_deposit", switch: "offers_service_charge_deposit", label: "Service charge deposit" },
 ];
+
+const BLOCK_LABEL = { blocked: "Blocked", under_repair: "Under repair" };
+const isBlocked = (u) => !!BLOCK_LABEL[u.status];
 
 const toNum = (v) => (v === "" || v === null || v === undefined ? null : Number(v));
 
@@ -342,12 +349,19 @@ export default function CreateLease() {
                 required
               >
                 <option value="">Select unit...</option>
-                {units.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name} — {u.property_name} (KES{" "}
-                    {Number(u.rent_amount).toLocaleString()})
-                  </option>
-                ))}
+                {units.map((u) =>
+                  isBlocked(u) ? (
+                    <option key={u.id} value={u.id} disabled>
+                      {u.name} — {u.property_name} · {BLOCK_LABEL[u.status]}
+                      {u.status_note ? ` (${u.status_note})` : ""}
+                    </option>
+                  ) : (
+                    <option key={u.id} value={u.id}>
+                      {u.name} — {u.property_name} (KES{" "}
+                      {Number(u.rent_amount).toLocaleString()})
+                    </option>
+                  ),
+                )}
               </select>
             </div>
 

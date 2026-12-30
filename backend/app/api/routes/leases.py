@@ -1,4 +1,4 @@
-#backend\app\api\routes\leases.py
+# backend/app/api/routes/leases.py
 #
 # Bundle 2 (Dec 2026) — transfer a tenant between units:
 #   - POST /leases/{lease_id}/transfer  (Landlord + Property Manager only)
@@ -19,6 +19,10 @@
 #     only leases in their assigned properties; a tenant only their own.
 #   - create / update / move-in / signed documents: landlord, or a property
 #     manager on an assigned property. Move-out and terminate: landlord only.
+#
+# Dec 2026 — blocked units: a unit that's Blocked or Under repair can't take a
+# new lease (create) or a transferred tenant (transfer target). 400 with the
+# reason, from services/unit_availability.py.
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, UploadFile, File
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -41,6 +45,7 @@ from app.services.audit_service import log_action
 from app.services.inspection_service import create_inspection_for_lease
 from app.services.billing_service import recompute_lease_settlement, deposit_remaining
 from app.services.lease_transfer_service import transfer_lease, TransferError
+from app.services.unit_availability import unit_block_reason
 from app.services.deposit_service import (
     DepositError,
     OPTIONAL_INPUT_FIELDS,
@@ -200,6 +205,11 @@ def create_lease(
     if not unit:
         raise HTTPException(status_code=404, detail="Unit not found")
     require_unit_in_scope(db, current_user, membership, unit)
+
+    # Dec 2026: no tenant on a blocked / under-repair unit.
+    blocked = unit_block_reason(unit)
+    if blocked:
+        raise HTTPException(status_code=400, detail=blocked)
 
     # Verify tenant belongs to this org
     tenant = (
@@ -520,6 +530,18 @@ def transfer_lease_route(
                 status_code=403,
                 detail="You can only transfer tenants in properties assigned to you.",
             )
+
+    # Dec 2026: the new unit can't be blocked / under repair. (A missing
+    # target unit is left to the transfer service, which reports it.)
+    target_unit = (
+        db.query(Unit)
+        .join(Property, Unit.property_id == Property.id)
+        .filter(Unit.id == payload.target_unit_id, Property.organization_id == org_id)
+        .first()
+    )
+    blocked = unit_block_reason(target_unit)
+    if blocked:
+        raise HTTPException(status_code=400, detail=blocked)
 
     try:
         result = transfer_lease(

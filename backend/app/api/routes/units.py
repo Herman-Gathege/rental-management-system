@@ -14,6 +14,10 @@
 # Dec 2026 (Item 9): responses include status (available / blocked /
 # under_repair) and is_frozen; the landlord sets them through PUT. A null
 # status or freeze flag in the payload means "leave as is".
+#
+# Dec 2026: status_note — the reason a unit is blocked / under repair. It's
+# trimmed (max 200 characters), and cleared when the unit goes back to
+# Available.
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -67,6 +71,7 @@ def unit_response(u, db):
         # Item 9
         "status": u.status or "available",
         "is_frozen": bool(u.is_frozen),
+        "status_note": u.status_note,
     }
 
 
@@ -123,6 +128,13 @@ def update_unit(unit_id: str, payload: UnitUpdate, current_user: User = Depends(
     for k in ("status", "is_frozen"):
         if k in update_data and update_data[k] is None:
             update_data.pop(k)
+    if "status_note" in update_data:
+        note = (update_data["status_note"] or "").strip()
+        update_data["status_note"] = note[:200] or None
+    # Back to Available: the block reason no longer applies.
+    if update_data.get("status", unit.status) == "available":
+        update_data["status_note"] = None
+    old_values["status_note"] = unit.status_note
     for key, value in update_data.items():
         setattr(unit, key, value)
     log_action(db, membership.organization_id, current_user.id, "update", "unit", unit.id, f"Updated unit: {unit.name}", old_values=old_values, new_values=update_data)

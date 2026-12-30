@@ -1,6 +1,8 @@
 // frontend/src/features/leases/LeaseDetail.jsx
 // Dec 2026: file links go through fileUrl() so links saved with localhost
 // open on the live site.
+// Dec 2026: in the transfer dialog, vacant units that are Blocked or Under
+// repair are shown greyed out with the reason and can't be picked.
 //
 // Bundle 2 (Dec 2026) — transfer a tenant between units:
 //   - "Transfer to another unit" card for Landlord + Property Manager on an
@@ -348,11 +350,19 @@ function TransferDialog({ lease, onClose, onDone }) {
               disabled={submitting}
             >
               <option value="">Select a vacant unit…</option>
-              {units.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name} — {money(u.rent_amount)}/mo
-                </option>
-              ))}
+              {units.map((u) => {
+                const block = { blocked: "Blocked", under_repair: "Under repair" }[u.status];
+                return block ? (
+                  <option key={u.id} value={u.id} disabled>
+                    {u.name} — {block}
+                    {u.status_note ? ` (${u.status_note})` : ""}
+                  </option>
+                ) : (
+                  <option key={u.id} value={u.id}>
+                    {u.name} — {money(u.rent_amount)}/mo
+                  </option>
+                );
+              })}
             </select>
           )}
         </div>

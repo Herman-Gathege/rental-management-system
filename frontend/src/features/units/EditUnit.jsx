@@ -3,6 +3,9 @@
 // Dec 2026 (Item 9): unit status (Available / Blocked / Under repair) and a
 // separate "Freeze" switch. Blocked, under-repair and frozen units are left
 // out of the monthly billing run.
+// Dec 2026: an optional reason note for Blocked / Under repair (e.g.
+// "Construction until March"). Blocked and under-repair units can't take a
+// tenant; the note is cleared when the unit goes back to Available.
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getUnit, updateUnit } from "../../api/units";
@@ -14,6 +17,7 @@ export default function EditUnit() {
   const [form, setForm] = useState({
     name: "", description: "", bedrooms: "", bathrooms: "", size_sqm: "",
     rent_amount: "", is_active: true, status: "available", is_frozen: false,
+    status_note: "",
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -33,6 +37,7 @@ export default function EditUnit() {
           is_active: data.is_active,
           status: data.status || "available",
           is_frozen: !!data.is_frozen,
+          status_note: data.status_note || "",
         });
       } catch (err) {
         setError("Failed to load unit");
@@ -62,6 +67,7 @@ export default function EditUnit() {
         is_active: form.is_active,
         status: form.status,
         is_frozen: form.is_frozen,
+        status_note: form.status === "available" ? null : form.status_note.trim() || null,
       };
       await updateUnit(unitId, payload);
       navigate("/owner/units");
@@ -101,6 +107,22 @@ export default function EditUnit() {
             <option value="blocked">Blocked</option>
             <option value="under_repair">Under repair</option>
           </select>
+          {form.status !== "available" && (
+            <>
+              <input
+                className="input mt-sm"
+                name="status_note"
+                maxLength={200}
+                placeholder="Reason (optional), e.g. Construction until March"
+                value={form.status_note}
+                onChange={handleChange}
+                aria-label="Reason the unit is blocked"
+              />
+              <p className="text-sm text-muted">
+                A tenant can't be added to this unit until it's set back to Available.
+              </p>
+            </>
+          )}
         </div>
         <div className="form-group">
           <label>

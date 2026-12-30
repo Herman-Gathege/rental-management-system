@@ -5,6 +5,10 @@
 #   is_frozen — excluded from monthly billing, independent of status
 # Blocked, under-repair and frozen units are skipped by the monthly billing
 # run (see routes/charges.py generate_monthly_charges).
+#
+# Dec 2026: status_note — optional reason shown with a blocked / under-repair
+# unit (e.g. "Construction until March"). Blocked and under-repair units
+# can't take a new tenant (services/unit_availability.py).
 
 import uuid
 from sqlalchemy import Column, String, Integer, Float, Numeric, Boolean, DateTime, ForeignKey, text
@@ -34,6 +38,7 @@ class Unit(Base):
     # Item 9
     status = Column(String, nullable=False, default="available", server_default="available")
     is_frozen = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    status_note = Column(String, nullable=True)
 
     # Relationships
     property = relationship("Property", backref="units")

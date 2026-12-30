@@ -17,6 +17,7 @@
 // with lease history and says why.
 // Dec 2026 (Item 9): shows the unit status (available / blocked / under
 // repair) and whether it's frozen (left out of monthly billing).
+// Dec 2026: shows the block reason, and that a blocked unit can't take a tenant.
 
 import { useEffect, useState } from "react";
 import { useParams, useLocation, useNavigate, Link } from "react-router-dom";
@@ -166,6 +167,10 @@ export default function UnitDetail() {
             <label>Unit Status</label>
             <span>
               {{ blocked: "Blocked", under_repair: "Under repair" }[unit.status] || "Available"}
+              {unit.status_note && unit.status !== "available" ? ` — ${unit.status_note}` : ""}
+              {(unit.status === "blocked" || unit.status === "under_repair") && (
+                <div className="text-sm text-muted">Can't take a new tenant</div>
+              )}
             </span>
           </div>
           <div className="info-item">

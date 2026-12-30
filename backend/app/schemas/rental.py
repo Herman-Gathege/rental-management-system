@@ -2,6 +2,7 @@
 #
 # Dec 2026 (Item 9): units carry status (available / blocked / under_repair)
 # and is_frozen. Update accepts both; anything else for status is rejected.
+# Dec 2026: status_note — optional reason for a blocked / under-repair unit.
 
 from pydantic import BaseModel
 from typing import Literal, Optional
@@ -31,6 +32,7 @@ class UnitUpdate(BaseModel):
     # Item 9
     status: Optional[Literal["available", "blocked", "under_repair"]] = None
     is_frozen: Optional[bool] = None
+    status_note: Optional[str] = None
 
 
 class UnitOut(BaseModel):
@@ -49,6 +51,7 @@ class UnitOut(BaseModel):
     # Item 9
     status: str = "available"
     is_frozen: bool = False
+    status_note: Optional[str] = None
 
     class Config:
         from_attributes = True

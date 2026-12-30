@@ -3,6 +3,7 @@
 // Dec 2026 (Batch B, Item 1): Export (Excel / PDF) of the current filtered rows.
 // Dec 2026 (Item 9): unit status (blocked / under repair) and frozen units —
 // extra filter options, badges, and export columns.
+// Dec 2026: the block reason (status_note) shows on the badge and in exports.
 import { useEffect, useMemo, useState } from "react";
 import { getUnits } from "../../api/units";
 import { useProperty } from "../../context/PropertyContext";
@@ -20,8 +21,13 @@ function UnitFlags({ u }) {
   return (
     <>
       {UNIT_STATUS_LABEL[u.status] && (
-        <span className="status-pill status-partial" style={{ marginLeft: 6 }}>
+        <span
+          className="status-pill status-partial"
+          style={{ marginLeft: 6 }}
+          title={u.status_note || undefined}
+        >
           {UNIT_STATUS_LABEL[u.status]}
+          {u.status_note ? ` · ${u.status_note}` : ""}
         </span>
       )}
       {u.is_frozen && (
@@ -39,6 +45,7 @@ const EXPORT_COLUMNS = [
   { label: "Rent (KES)", value: (u) => Number(u.rent_amount || 0) },
   { label: "Status", value: (u) => u.occupancy_status },
   { label: "Unit status", value: (u) => UNIT_STATUS_LABEL[u.status] || "Available" },
+  { label: "Status reason", value: (u) => u.status_note || "" },
   { label: "Frozen", value: (u) => (u.is_frozen ? "Yes" : "No") },
   { label: "Tenant", value: (u) => u.tenant_name || "" },
 ];
