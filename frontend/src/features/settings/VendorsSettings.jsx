@@ -1,6 +1,9 @@
-//frontend\src\features\settings\VendorsSettings.jsx
+// frontend/src/features/settings/VendorsSettings.jsx
+//
+// Dec 2026: breadcrumb header (Dashboard > Settings > Vendors) replaces the
+// old back link. The Settings crumb follows the role (/owner or /finance).
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import PageHeader from "../../components/PageHeader";
 import {
   getVendors,
   createVendor,
@@ -104,22 +107,11 @@ export default function VendorsSettings() {
 
   return (
     <section className="properties-page">
-      {/* Back link */}
-      <div className="flex items-center gap-sm mb-sm">
-        <Link to={`${base}/settings`} className="text-sm checklist-back-link">
-          ← Settings
-        </Link>
-      </div>
-
-      <div className="properties-header">
-        <div>
-          <h2 className="mb-xs">Vendors</h2>
-          <p className="text-sm text-muted">
-            Suppliers and service providers you record expenses against (e.g.
-            KPLC, plumbers, security firms).
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        crumbs={[{ label: "Settings", to: `${base}/settings` }, { label: "Vendors" }]}
+        title="Vendors"
+        subtitle="Suppliers and service providers you record expenses against (e.g. KPLC, plumbers, security firms)."
+      />
 
       {error && <div className="error-text">{error}</div>}
 

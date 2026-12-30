@@ -1,6 +1,10 @@
-//frontend\src\features\settings\ChecklistTemplate.jsx
+// frontend/src/features/settings/ChecklistTemplate.jsx
+//
+// Dec 2026: breadcrumb header (Dashboard > Settings > Inspection Checklist)
+// replaces the old back link, and "Reset to Defaults" sizes to its text —
+// the small-button width was cutting the label off.
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import PageHeader from "../../components/PageHeader";
 import {
   getChecklistItems,
   createChecklistItem,
@@ -112,26 +116,22 @@ export default function ChecklistTemplate() {
 
   return (
     <section className="properties-page">
-      {/* Back link */}
-      <div className="flex items-center gap-sm mb-sm">
-        <Link to="/owner/settings" className="text-sm checklist-back-link">
-          ← Settings
-        </Link>
-      </div>
-
-      {/* Header */}
-      <div className="properties-header">
-        <div>
-          <h2 className="mb-xs">Inspection Checklist</h2>
-          <p className="text-sm text-muted">
-            Items inspectors check during move-in and move-out. Used to compare the state of a unit
-            before and after a tenancy so damage deductions can be assessed against the deposit.
-          </p>
-        </div>
-        <button className="btn btn-secondary btn-sm" onClick={handleReset}>
-          Reset to Defaults
-        </button>
-      </div>
+      <PageHeader
+        crumbs={[{ label: "Settings", to: "/owner/settings" }, { label: "Inspection Checklist" }]}
+        title="Inspection Checklist"
+        subtitle="Items inspectors check during move-in and move-out. Used to compare the state of a unit before and after a tenancy so damage deductions can be assessed against the deposit."
+        actions={
+          <button
+            className="btn btn-secondary btn-sm"
+            onClick={handleReset}
+            // Size to the label: the shared small-button width is too narrow
+            // for "Reset to Defaults".
+            style={{ width: "auto", minWidth: "max-content", whiteSpace: "nowrap", paddingInline: 16 }}
+          >
+            Reset to Defaults
+          </button>
+        }
+      />
 
       {error && <div className="error-text">{error}</div>}
 

@@ -1,6 +1,9 @@
-//frontend\src\features\settings\ExpenseCategoriesSettings.jsx
+// frontend/src/features/settings/ExpenseCategoriesSettings.jsx
+//
+// Dec 2026: breadcrumb header (Dashboard > Settings > Expense Categories) replaces the
+// old back link. The Settings crumb follows the role (/owner or /finance).
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import PageHeader from "../../components/PageHeader";
 import {
   getExpenseCategories,
   createExpenseCategory,
@@ -82,23 +85,11 @@ export default function ExpenseCategoriesSettings() {
 
   return (
     <section className="properties-page">
-      {/* Back link */}
-      <div className="flex items-center gap-sm mb-sm">
-        <Link to={`${base}/settings`} className="text-sm checklist-back-link">
-          ← Settings
-        </Link>
-      </div>
-
-      <div className="properties-header">
-        <div>
-          <h2 className="mb-xs">Expense Categories</h2>
-          <p className="text-sm text-muted">
-            Standard categories used when recording expenses. Categories can't be
-            deleted (they're attached to past expenses) — disable one to hide it
-            from new expenses while keeping its history.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        crumbs={[{ label: "Settings", to: `${base}/settings` }, { label: "Expense Categories" }]}
+        title="Expense Categories"
+        subtitle="Standard categories used when recording expenses. Categories can't be deleted (they're attached to past expenses) — disable one to hide it from new expenses while keeping its history."
+      />
 
       {error && <div className="error-text">{error}</div>}
 
