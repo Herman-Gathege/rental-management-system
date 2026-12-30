@@ -4,6 +4,9 @@
 // financeNavigation (it used to share the manager menu). Everything else is
 // unchanged.
 //
+// Dec 2026: the clock pauses while a dropdown (<select>) has focus — its
+// per-second repaint made long open dropdown lists flicker.
+//
 // Sprint 4.5 tenant portal: tenants now get their own property switcher
 // (TenantPropertySwitcher), sourced from their leases rather than the org.
 //
@@ -72,9 +75,24 @@ export default function Navbar({ mobileOpen = false, onMobileMenuClick }) {
   // ----------------------------
   // TIME HANDLING
   // ----------------------------
+  // Dec 2026: the clock repaints the sticky navbar every second. A long
+  // native dropdown list (e.g. Expense category) can open upward over the
+  // navbar, and that repaint makes the open list flicker. So the clock holds
+  // still while a <select> has focus, and catches up as soon as it loses it.
   useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
+    const tick = () => {
+      if (document.activeElement?.tagName === "SELECT") return;
+      setCurrentTime(new Date());
+    };
+    const timer = setInterval(tick, 1000);
+    const onFocusOut = (e) => {
+      if (e.target?.tagName === "SELECT") setCurrentTime(new Date());
+    };
+    document.addEventListener("focusout", onFocusOut);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("focusout", onFocusOut);
+    };
   }, []);
 
   // ----------------------------
